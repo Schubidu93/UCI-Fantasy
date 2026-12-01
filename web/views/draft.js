@@ -377,7 +377,10 @@ function SnakeRoom({ c, d, lots, remaining, load }) {
   const free = c.people.filter((r) => !c.owner[pid(r)] && !r.inactive && rank(r) && selectable(r, c.league));
   const next = [];
   for (let p = d.lot_no + 1; p <= Math.min(total, d.lot_no + 6); p++) next.push([p, snakeManager(order, p)]);
-  const pick = (r) => (myTurn || adminConfirm(r, picker?.team_name, 'draften')) && a.run(async () => { await rpc('draft_snake_pick', { p_league: L, p_rider: pid(r) }); await load(); });
+  // Pick erst nach „Ja“ (Vertippen auf dem Handy); bei einem neuen Pick (z. B. Uhr abgelaufen) verfällt die Frage
+  const [pending, setPending] = useState(null);
+  useEffect(() => setPending(null), [d.lot_no]);
+  const pick = (r) => { setPending(null); a.run(async () => { await rpc('draft_snake_pick', { p_league: L, p_rider: pid(r) }); await load(); }); };
 
   return html`<div class="draft">
     <section class="card auction">
@@ -400,7 +403,13 @@ function SnakeRoom({ c, d, lots, remaining, load }) {
       ${(myTurn || c.isAdmin) && d.status === 'running'
         ? html`<p class="muted small">${myTurn ? `Wähle deinen ${SPORT.oneAcc}.` : `Admin-Modus: Du bist nicht dran – ein Pick hier geht an ${picker?.team_name}.`}${" "}
             Läuft die Uhr ab, wird automatisch der beste freie ${SPORT.one} ${SPORT.bestBy} gewählt.</p>
-          <${RiderPicker} people=${free} limit=${40} action="Wählen" onPick=${pick} />`
+          ${pending
+            ? html`<div class="confirm-pick">
+                <p>${myTurn ? '' : html`<strong>Admin-Modus:</strong> `}<strong>${pending.name}</strong>${myTurn ? ' draften?' : ` für ${picker?.team_name} draften?`}</p>
+                <div class="row"><button class="primary" disabled=${a.busy} onClick=${() => pick(pending)}>Ja, draften</button>
+                  <button class="ghost" onClick=${() => setPending(null)}>Nein</button></div>
+              </div>`
+            : html`<${RiderPicker} people=${free} limit=${40} action="Wählen" onPick=${setPending} />`}`
         : html`<p class="muted">Warte auf den Pick von ${picker?.team_name} …</p>`}
       <${Msg} msg=${a.msg} />
     </section>
