@@ -21,7 +21,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Supabase-Zugang eintragen
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -41,8 +41,8 @@ jobs:
             "s#(from '(\./|\.\./)[^']+\.js)'#\1?v=$V'#g"
           sed -i -E "s#(src|href)=\"(app\.js|style\.css|sport/style\.css|vendor/supabase\.js|manifest\.webmanifest)\"#\1=\"\2?v=$V\"#g" web/index.html
           grep -c "?v=$V" web/app.js web/index.html
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: web
 
@@ -54,4 +54,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
