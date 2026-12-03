@@ -33,7 +33,8 @@ TYPE_LABEL = {"sprint": "Massensprint", "hilly": "kleine Gruppe", "hard": "schwe
               "gc": "Gesamtwertung", "points": "Punktewertung", "kom": "Bergwertung"}
 HALF_LIFE = 365          # Tage
 SHRINK = 2.0             # so viele „leere“ Starts zieht jede Stärke zur Mitte
-ALPHA = 9.0              # wie stark die Stärke gegenüber dem Zufall zählt
+ALPHA = float(os.environ.get("FORECAST_ALPHA", "9"))    # wie stark die Stärke gegenüber dem Zufall zählt
+BLEND = float(os.environ.get("FORECAST_BLEND", "0"))    # Anteil der Gesamtstärke (alle Typen) an der Typ-Stärke
 P_REPEAT = 0.75          # Startwahrscheinlichkeit, wenn im Vorjahr dabei
 
 
@@ -220,8 +221,11 @@ def strengths(data, cutoff):
             w = 0.5 ** ((cutoff - ev["date"]).days / HALF_LIFE)
             placed = dict((a, r) for r, a in ev["results"])
             for a in started | set(placed):
-                num[a][ev["kind"]] += w * place_score(placed.get(a, 99))
+                sc = w * place_score(placed.get(a, 99))
+                num[a][ev["kind"]] += sc
                 den[a][ev["kind"]] += w
+                num[a]["all"] += sc
+                den[a]["all"] += w
     out = {}
     for a in den:
         out[a] = {t: num[a][t] / (den[a][t] + SHRINK) for t in den[a]}
@@ -272,7 +276,9 @@ def simulate(template, probs, strength, sims=400, seed=1):
     def order(starters, kind):
         def util(a):
             u = rng.random() or 1e-12
-            return ALPHA * strength.get(a, {}).get(kind, 0.0) - math.log(-math.log(u))   # Gumbel-Zufall
+            st = strength.get(a, {})
+            s = (1 - BLEND) * st.get(kind, 0.0) + BLEND * st.get("all", 0.0)
+            return ALPHA * s - math.log(-math.log(u))   # Gumbel-Zufall
         return sorted(starters, key=util, reverse=True)
 
     for _ in range(sims):
@@ -307,16 +313,25 @@ def forecast_race(data, comp_id, cutoff, sims):
 
 # ---- 5. Rückblick ----------------------------------------------------------------------------------
 
+def _avg_ranks(v):
+    """Ränge mit Durchschnitt bei Gleichstand (viele Fahrer haben 0 Punkte)."""
+    idx = sorted(range(len(v)), key=lambda i: v[i])
+    r = [0.0] * len(v)
+    i = 0
+    while i < len(idx):
+        j = i
+        while j + 1 < len(idx) and v[idx[j + 1]] == v[idx[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            r[idx[k]] = (i + j) / 2
+        i = j + 1
+    return r
+
+
 def spearman(xs, ys):
-    def ranks(v):
-        idx = sorted(range(len(v)), key=lambda i: v[i])
-        r = [0.0] * len(v)
-        for pos, i in enumerate(idx):
-            r[i] = pos
-        return r
     if len(xs) < 3:
         return float("nan")
-    rx, ry = ranks(xs), ranks(ys)
+    rx, ry = _avg_ranks(xs), _avg_ranks(ys)
     mx, my = sum(rx) / len(rx), sum(ry) / len(ry)
     cov = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
     vx = math.sqrt(sum((a - mx) ** 2 for a in rx))
@@ -324,20 +339,25 @@ def spearman(xs, ys):
     return cov / (vx * vy) if vx and vy else float("nan")
 
 
+def captured(pred, actual, n=15):
+    """Anteil der Punkte, die die n vorhergesagten Besten wirklich geholt haben – gemessen an den n echten Besten."""
+    best = sum(sorted(actual.values(), reverse=True)[:n]) or 1.0
+    top = sorted(pred, key=pred.get, reverse=True)[:n]
+    return sum(actual.get(a, 0.0) for a in top) / best
+
+
 def backtest(data, comp_id, sims):
     start = date.fromisoformat(data.comps[comp_id]["start_date"])
     fc = forecast_race(data, comp_id, start, sims)
     if not fc:
         return None
-    actual = data.actual_points(comp_id)
-    riders = set(actual) | {a for a, p in fc["points"].items() if p >= 1}
-    pred = [fc["points"].get(a, 0.0) for a in riders]
+    actual = {a: p for a, p in data.actual_points(comp_id).items() if p > 0}
+    naive = {a: p for a, p in data.actual_points(fc["prev"]).items() if p > 0}
+    riders = set(actual) | set(naive) | {a for a, p in fc["points"].items() if p >= 1}
     act = [actual.get(a, 0.0) for a in riders]
-    top_pred = {a for a, _ in sorted(fc["points"].items(), key=lambda x: -x[1])[:10]}
-    top_act = {a for a, _ in sorted(actual.items(), key=lambda x: -x[1])[:10]}
-    prev_pts = data.actual_points(fc["prev"])
-    naive = [prev_pts.get(a, 0.0) for a in riders]
-    return {"rho": spearman(pred, act), "rho_naive": spearman(naive, act), "top10": len(top_pred & top_act)}
+    return {"rho": spearman([fc["points"].get(a, 0.0) for a in riders], act),
+            "rho_naive": spearman([naive.get(a, 0.0) for a in riders], act),
+            "cap": captured(fc["points"], actual), "cap_naive": captured(naive, actual)}
 
 
 # ---- Bericht ---------------------------------------------------------------------------------------
@@ -361,14 +381,15 @@ def report(db, genders=("men", "women"), sims=400, today=None):
                 rows.append((data.comps[c]["name"], b))
         if rows:
             out += ["### Rückblick: Wie gut hätte die Vorhersage 2026 getroffen?", "",
-                    "| Rennen | Rangfolge-Übereinstimmung (0–1) | nur Vorjahrespunkte | Top-10 getroffen |", "|---|---|---|---|"]
+                    "Punkte-Treffer: Wie viel der Punkte der 15 echten Besten holten die 15 vorhergesagten Besten? "
+                    "Rangfolge: Übereinstimmung der ganzen Reihenfolge (0 = Zufall, 1 = perfekt). "
+                    "Vergleich: einfach die Punkte im selben Rennen im Vorjahr.", "",
+                    "| Rennen | Punkte-Treffer | Vorjahr | Rangfolge | Vorjahr |", "|---|---|---|---|---|"]
             for n, b in rows:
-                out.append(f"| {n} | {b['rho']:.2f} | {b['rho_naive']:.2f} | {b['top10']}/10 |")
-            ok = [b for _, b in rows if not math.isnan(b["rho"])]
-            if ok:
-                out.append(f"| **Durchschnitt** | **{sum(b['rho'] for b in ok) / len(ok):.2f}** | "
-                           f"**{sum(b['rho_naive'] for b in ok if not math.isnan(b['rho_naive'])) / len(ok):.2f}** | "
-                           f"**{sum(b['top10'] for b in ok) / len(ok):.1f}/10** |")
+                out.append(f"| {n} | {b['cap'] * 100:.0f} % | {b['cap_naive'] * 100:.0f} % | {b['rho']:.2f} | {b['rho_naive']:.2f} |")
+            avg = lambda k: sum(b[k] for _, b in rows if not math.isnan(b[k])) / max(1, sum(1 for _, b in rows if not math.isnan(b[k])))
+            out.append(f"| **Durchschnitt** | **{avg('cap') * 100:.0f} %** | **{avg('cap_naive') * 100:.0f} %** | "
+                       f"**{avg('rho'):.2f}** | **{avg('rho_naive'):.2f}** |")
             out.append("")
         # Vorhersage kommender Rennen
         future = sorted((c for c, v in data.comps.items() if date.fromisoformat(v["start_date"]) >= today),
@@ -400,8 +421,30 @@ def report(db, genders=("men", "women"), sims=400, today=None):
     return "\n".join(out)
 
 
+def tune(db, sims):
+    """Rückblick 2026 für mehrere Einstellungen (ALPHA, BLEND) – Durchschnitt je Einstellung."""
+    global ALPHA, BLEND
+    out = ["| Geschlecht | ALPHA | BLEND | Punkte-Treffer | Rangfolge |", "|---|---|---|---|---|"]
+    for gender in ("men", "women"):
+        data = Data(*load(db, gender))
+        past = [c for c, v in data.comps.items() if v["start_date"][:4] == "2026" and c in data.races]
+        naive = [b for b in (backtest(data, c, 10) for c in past) if b]
+        out.append(f"| {gender} | Vorjahr | – | {sum(b['cap_naive'] for b in naive) / len(naive) * 100:.0f} % | "
+                   f"{sum(b['rho_naive'] for b in naive) / len(naive):.2f} |")
+        for alpha in (5, 9, 15, 25, 40, 60):
+            for blend in (0.0, 0.3, 0.6):
+                ALPHA, BLEND = alpha, blend
+                bs = [b for b in (backtest(data, c, sims) for c in past) if b]
+                out.append(f"| {gender} | {alpha} | {blend} | {sum(b['cap'] for b in bs) / len(bs) * 100:.0f} % | "
+                           f"{sum(b['rho'] for b in bs if not math.isnan(b['rho'])) / len(bs):.2f} |")
+    return "\n".join(out)
+
+
 def main():
     import db
+    if os.environ.get("FORECAST_TUNE"):
+        print(tune(db, int(os.environ.get("SIMS", "200"))))
+        return
     dump = os.environ.get("FORECAST_DUMP")
     if dump:            # Rohdaten für die Abstimmung des Modells speichern (Datei als Artefakt)
         import json

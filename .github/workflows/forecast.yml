@@ -8,6 +8,10 @@ on:
       sims:
         description: "Durchläufe je Rennen (mehr = genauer, langsamer)"
         default: "400"
+      tune:
+        description: "Abstimmung: Rückblick für mehrere Einstellungen"
+        type: boolean
+        default: false
       dump:
         description: "Nur Rohdaten speichern (für die Abstimmung des Modells)"
         type: boolean
@@ -30,6 +34,7 @@ jobs:
         working-directory: datasync
         env:
           SIMS: ${{ inputs.sims || '400' }}
+          FORECAST_TUNE: ${{ inputs.tune && '1' || '' }}
           FORECAST_DUMP: ${{ inputs.dump && format('{0}/rohdaten.json', github.workspace) || '' }}
           FORECAST_OUT: ${{ github.workspace }}/vorhersage.md
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
