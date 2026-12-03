@@ -7,8 +7,10 @@ const COLORS = ['#2a6fdb', '#e8590c', '#2f9e44', '#c2255c', '#7048e8', '#0c8599'
 export function Table({ c }) {
   const table = useLoad(() => rpc('league_table', { p_league: c.league.id }), [c.league.id]);
   const pts = useLoad(() => rpc('league_points', { p_league: c.league.id }), [c.league.id]);
+  const duel = c.league.table_mode === 'duel';
+  const duels = useLoad(() => (duel ? rpc('league_duels', { p_league: c.league.id }) : Promise.resolve([])), [c.league.id, duel]);
   const [view, setView] = useState('total');
-  if (!table.data || !pts.data) return html`<${Loading} error=${table.error || pts.error} />`;
+  if (!table.data || !pts.data || !duels.data) return html`<${Loading} error=${table.error || pts.error || duels.error} />`;
 
   const mds = c.matchdays.filter((m) => m.status !== 'planned');
   const faab = c.league.waiver_mode === 'faab';   // Budget zählt nach dem Draft nur noch für FAAB-Gebote
@@ -23,9 +25,19 @@ export function Table({ c }) {
       <div class="row between"><h2>Tabelle</h2>
         <div class="seg small">
           <button class=${view === 'total' ? 'active' : ''} onClick=${() => setView('total')}>Gesamt</button>
+          ${duel && html`<button class=${view === 'duel' ? 'active' : ''} onClick=${() => setView('duel')}>Duelle</button>`}
           <button class=${view === 'md' ? 'active' : ''} onClick=${() => setView('md')}>Pro Spieltag</button>
         </div></div>
-      ${view === 'total' ? html`<table class="tbl">
+      ${view === 'total' && duel ? html`<table class="tbl">
+        <thead><tr><th>#</th><th>Team</th><th class="num" title="Duell-Punkte: Sieg 3, Unentschieden 1">Pkt.</th>
+          <th class="num" title="Siege – Unentschieden – Niederlagen">S-U-N</th><th class="num">Punkte</th></tr></thead>
+        <tbody>${table.data.map((r) => html`<tr key=${r.manager_id} class=${r.manager_id === c.me?.id ? 'me' : ''}>
+          <td>${r.position}</td><td>${r.team_name}</td><td class="num"><strong>${r.duel_points}</strong></td>
+          <td class="num">${r.duel_wins}-${r.duel_draws}-${r.duel_losses}</td><td class="num">${fmtPts(r.total)}</td></tr>`)}</tbody>
+      </table>
+      <p class="muted small">Duelle je Spieltag: Sieg 3, Unentschieden 1 Punkt. Gleichstand: zuerst mehr Gesamtpunkte, dann Spieltagssiege.</p>`
+      : view === 'duel' ? html`<${Duels} c=${c} duels=${duels.data} />`
+      : view === 'total' ? html`<table class="tbl">
         <thead><tr><th>#</th><th>Team</th><th class="num">Punkte</th><th class="num" title="Spieltagssiege">Siege</th>
           <th class="num" title="bester Spieltag">Bester</th>${faab && html`<th class="num" title="Restbudget für FAAB-Gebote">Budget</th>`}</tr></thead>
         <tbody>${table.data.map((r) => html`<tr key=${r.manager_id} class=${r.manager_id === c.me?.id ? 'me' : ''}>
@@ -46,6 +58,31 @@ export function Table({ c }) {
     </section>
     ${mds.length > 0 && html`<section class="card"><h3>Verlauf</h3><${Chart} c=${c} teams=${table.data} mds=${mds} sum=${sum} /></section>`}
   </div>`;
+}
+
+// Duelle je Spieltag (Spielplan reihum): abgeschlossene mit Ergebnis, laufende mit Zwischenstand, kommende als Vorschau
+function Duels({ c, duels }) {
+  const mds = c.matchdays;
+  const today = new Date().toISOString().slice(0, 10);
+  const team = (id) => c.managerMap[id]?.team_name || '–';
+  return html`<div class="stack">${mds.map((m) => {
+    const games = duels.filter((d) => d.matchday_id === m.id && d.manager_id < d.opponent_id);
+    if (!games.length) return null;
+    const live = m.starts_on <= today && m.ends_on >= today, upcoming = m.starts_on > today;
+    return html`<div key=${m.id}>
+      <div class="row between"><strong>${m.name}</strong><span class="muted small">${upcoming ? `ab ${fmtDate(m.starts_on)}` : live ? 'läuft' : fmtDate(m.ends_on)}</span></div>
+      <ul class="list compact">${games.map((g) => {
+        const mine = [g.manager_id, g.opponent_id].includes(c.me?.id);
+        const win = (a, b) => !upcoming && !live && Number(a) > Number(b);
+        return html`<li key=${g.manager_id} class=${mine ? 'me' : ''}>
+          <span class=${win(g.points, g.opp_points) ? 'strong' : ''}>${team(g.manager_id)}</span>
+          <span class="num">${upcoming ? '–' : `${fmtPts(g.points)} : ${fmtPts(g.opp_points)}`}</span>
+          <span class=${win(g.opp_points, g.points) ? 'strong' : ''}>${team(g.opponent_id)}</span></li>`;
+      })}</ul>
+      ${(() => { const free = c.managers.filter((x) => !duels.some((d) => d.matchday_id === m.id && d.manager_id === x.id));
+        return free.length ? html`<p class="muted small">Spielfrei: ${free.map((x) => x.team_name).join(', ')}</p>` : ''; })()}
+    </div>`;
+  })}</div>`;
 }
 
 // Kumulierte Punkte pro Spieltag als Linien

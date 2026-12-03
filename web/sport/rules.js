@@ -108,8 +108,11 @@ export function Rules({ c }) {
       </ul>
       <h4 class="rule-sub">Tabelle und Nachrichten</h4>
       <ul>
-        <li>Gleichstand: mehr Spieltagssiege, dann bester Einzelspieltag${draftCosts(l) ? ', dann weniger Budget ausgegeben' : ''}.</li>
-        <li>Push: „Neue Punkte“, Wochen-Zusammenfassung (montags 9 Uhr), Waiver-Ergebnisse und alles rund um Tausche.</li>
+        ${l.table_mode === 'duel'
+          ? html`<li>Duelle je Spieltag: Jedes Team tritt reihum gegen ein anderes an (jeder gegen jeden, bei ungerader Zahl hat einer spielfrei). Mehr Punkte am Spieltag = Sieg (3 Punkte), gleich = Unentschieden (1).</li>
+            <li>Tabelle nach Duell-Punkten; Gleichstand: mehr Gesamtpunkte, dann mehr Spieltagssiege.</li>`
+          : html`<li>Gleichstand: mehr Spieltagssiege, dann bester Einzelspieltag${draftCosts(l) ? ', dann weniger Budget ausgegeben' : ''}.</li>`}
+        <li>Push: „Neue Punkte“, Wochen-Zusammenfassung (montags 9 Uhr), Erinnerung 24 Stunden vor Waiver-Runde und Stichtag, Waiver-Ergebnisse und alles rund um Tausche.</li>
       </ul>
     </details>
 

@@ -478,6 +478,19 @@ create table if not exists push_subscriptions (
 );
 
 -- Warteschlange: wird alle 15 Minuten vom Workflow "Benachrichtigungen senden" verschickt
+-- Erinnerung vor den Fristen eines Spieltags: je Spieltag und Frist ('waiver' = Ende der Waiver-Runde, 'deadline' = Stichtag) einmal
+alter table leagues add column if not exists table_mode text not null default 'total';   -- 'total' Gesamtpunkte, 'duel' Duelle je Spieltag
+do $$ begin
+  alter table leagues add constraint leagues_table_mode_check check (table_mode in ('total', 'duel'));
+exception when duplicate_object then null;
+end $$;
+
+create table if not exists deadline_reminders (
+  matchday_id uuid not null references matchdays (id) on delete cascade,
+  kind        text not null,
+  primary key (matchday_id, kind)
+);
+
 create table if not exists notifications (
   id         bigint generated always as identity primary key,
   user_id    uuid not null references auth.users (id) on delete cascade,

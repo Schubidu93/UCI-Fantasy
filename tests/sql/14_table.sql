@@ -17,5 +17,27 @@ select is((select manager_id from _waiver_order(league()) where waiver_pos = 1),
 insert into results (athlete_id, competition_id, label, result_date, points) values (rider(2), 'r2', 'e', current_date - 8, 1);
 select is((select "position" from _league_table(league()) where manager_id = manager(1)), 1, 'Ein Punkt mehr: A führt allein');
 select is((select array_agg(matchday_wins order by manager_id) from _league_table(league())), array[1, 1], 'Spieltagssiege unverändert');
+-- Duelle je Spieltag: A gegen B; Tabelle nach Duell-Punkten (Sieg 3, Unentschieden 1), dann Gesamtpunkte
+update leagues set table_mode = 'duel' where id = league();
+select is((select count(*)::int from _duel_pairs(league())), 4, 'Zwei Spieltage × zwei Manager: je ein Duell');
+select is((select opponent_id from _duel_pairs(league()) where matchday_id = matchday(1) and manager_id = manager(1)), manager(2), 'A spielt gegen B');
+select is((select array_agg(result order by matchday_id) from _duel_results(league()) where manager_id = manager(1)), array['W', 'L'], 'A gewinnt S1 (30:10) und verliert S2 (1:20)');
+select is((select array[duel_wins, duel_draws, duel_losses, duel_points] from _league_table(league()) where manager_id = manager(1)), array[1, 0, 1, 3], 'Bilanz A: 1-0-1, 3 Duell-Punkte');
+insert into results (athlete_id, competition_id, label, result_date, points) values (rider(2), 'r2', 'f', current_date - 8, 19);
+select is((select array_agg(result order by matchday_id) from _duel_results(league()) where manager_id = manager(1)), array['W', 'D'], 'S2 jetzt 20:20 – Unentschieden');
+select is((select "position" from _league_table(league()) where manager_id = manager(1)), 1, 'A vorn: 4 Duell-Punkte gegen 1');
+-- laufender Spieltag zählt noch nicht
+insert into matchdays (id, league_id, name, starts_on, ends_on, deadline, status, waivers_done, locked)
+values (matchday(3), league(), 'S3', current_date - 2, current_date + 3, now() - interval '3 days', 'running', true, true);
+select ok((select result from _duel_results(league()) where matchday_id = matchday(3) and manager_id = manager(1)) is null, 'Laufender Spieltag: noch kein Ergebnis');
+-- drei Manager: je Spieltag einer spielfrei, nach drei Spieltagen hat jeder gegen jeden gespielt
+insert into managers (id, league_id, user_id, team_name, budget_left) values ('00000000-0000-0000-0000-0000000000c9', league(), user_id(3), 'Manager C2', 100);
+select is((select count(*)::int from _duel_pairs(league()) where matchday_id = matchday(1)), 2, 'Drei Manager: ein Duell, einer spielfrei');
+select is((select count(distinct least(manager_id::text, opponent_id::text) || greatest(manager_id::text, opponent_id::text))::int from _duel_pairs(league())), 3,
+  'Nach drei Spieltagen: jeder gegen jeden');
+-- Tabellenmodus nur bis zum ersten Spieltag änderbar
+select login(1);
+select throws_ok($$select update_league_settings(league(), '{"table_mode": "total"}')$$, 'P0001',
+  'Der Tabellenmodus ist nach Beginn des ersten Spieltags nicht mehr änderbar.', 'Nach dem ersten Spieltag fest');
 select * from finish();
 rollback;

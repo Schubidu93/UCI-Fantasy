@@ -65,7 +65,7 @@ export function Home({ session }) {
 function CreateLeague({ onCancel }) {
   const y = new Date().getMonth() >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear();
   const [f, setF] = useState({
-    name: '', team_name: '', max_managers: 8, draft_order: 'ranking', waiver_mode: 'priority', transfer_mode: 'waiver_free',
+    name: '', team_name: '', max_managers: 8, draft_order: 'ranking', waiver_mode: 'priority', transfer_mode: 'waiver_free', table_mode: 'total',
     season_start: `${y}-01-01`, season_end: `${y}-${SEASON_END}`, ...LEAGUE_DEFAULTS,
   });
   const a = useAction();
@@ -77,7 +77,7 @@ function CreateLeague({ onCancel }) {
       const s = {
         max_managers: +f.max_managers, roster_size: +f.roster_size, scoring_mode: f.scoring_mode,
         draft_mode: f.draft_mode, draft_order: f.draft_order,
-        bid_seconds: +f.bid_seconds, waiver_mode: f.waiver_mode, transfer_mode: f.transfer_mode, gender: f.gender,
+        bid_seconds: +f.bid_seconds, waiver_mode: f.waiver_mode, transfer_mode: f.transfer_mode, table_mode: f.table_mode, gender: f.gender,
         ...settingsPayload(f), season_start: f.season_start, season_end: f.season_end,
       };
       const id = await rpc('create_league', { p_name: f.name, p_team_name: f.team_name, p_settings: s });
@@ -129,6 +129,12 @@ export function LeagueSettingsFields({ f, set, locked }) {
       <select value=${f.waiver_mode} onChange=${set('waiver_mode')}>
         <option value="priority">Priorität (Tabellenletzter zuerst)</option><option value="faab">FAAB (Bieten mit Restbudget)</option>
       </select></label>
+    <label>Tabelle
+      <select value=${f.table_mode || 'total'} onChange=${set('table_mode')}>
+        <option value="total">Gesamtpunkte</option><option value="duel">Duelle je Spieltag</option>
+      </select></label>
+    ${f.table_mode === 'duel' && html`<p class="muted small span2">Jeden Spieltag tritt jedes Team gegen ein anderes an (reihum, jeder gegen jeden).
+      Mehr Punkte am Spieltag = Sieg (3 Punkte), gleich = Unentschieden (1). Die Tabelle zählt zuerst diese Punkte, dann die Gesamtpunkte.</p>`}
     <label>Saisonstart<input type="date" value=${f.season_start} onInput=${set('season_start')} disabled=${locked} /></label>
     <label>Saisonende<input type="date" value=${f.season_end} onInput=${set('season_end')} /></label>
   </fieldset>

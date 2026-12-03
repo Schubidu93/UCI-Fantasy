@@ -227,6 +227,8 @@ a.race-link:hover strong { color: var(--accent); }
 .draft-actions { margin-top: 8px; }
 .board td, .board th { white-space: nowrap; }
 .board .me { background: var(--accent-soft); }
+.strong { font-weight: 700; }
+.list li.me { background: var(--accent-soft); border-radius: 8px; }
 .confirm-pick { margin: 12px 0; padding: 12px; border: 2px solid var(--accent); border-radius: 12px; }
 .confirm-pick p { margin: 0 0 10px; }
 .lot { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 12px 0; }

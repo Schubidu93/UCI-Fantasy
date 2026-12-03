@@ -90,9 +90,25 @@ function sections(c) {
   ];
 }
 
+// Zuletzt geöffnete Liga (nur auf diesem Gerät): Start ohne Ziel – z. B. über das Symbol auf dem Home-Bildschirm –
+// führt direkt zu ihrer Übersicht. „Meine Ligen“ (#/) bleibt erreichbar. Ohne Speicher (privates Fenster) die Ligenliste.
+const LAST_LEAGUE = 'lastLeague';
+const rememberLeague = (id) => {
+  try { if (id) localStorage.setItem(LAST_LEAGUE, id); else localStorage.removeItem(LAST_LEAGUE); } catch { /* ohne Speicher */ }
+};
+function openLastLeague() {
+  try {
+    const last = localStorage.getItem(LAST_LEAGUE);
+    if (last && location.hash.length <= 1) history.replaceState(null, '', `#/league/${last}`);
+  } catch { /* ohne Speicher */ }
+}
+
 function LeagueShell({ id, tab, sub, sub2, sub3, session }) {
   const ctx = useLoad(() => loadLeague(id, session.user.id), [id, session.user.id]);
-  if (!ctx.data) return html`<div class="scroll"><main class="wrap"><${Loading} error=${ctx.error} /></main></div>`;
+  // gemerkt wird nur eine Liga, die sich öffnen ließ (gelöschte oder verlassene vergisst die App wieder)
+  useEffect(() => { if (ctx.data) rememberLeague(id); else if (ctx.error) rememberLeague(null); }, [id, !!ctx.data, !!ctx.error]);
+  if (!ctx.data) return html`<div class="scroll"><main class="wrap">
+    ${ctx.error && html`<p><a href="#/" class="small-link">← Meine Ligen</a></p>`}<${Loading} error=${ctx.error} /></main></div>`;
   const c = { ...ctx.data, reload: ctx.reload, user: session.user };
   setLang(SPORT.uiLang?.(c.league) || 'de');   // Sprache der Liga (Sportart-Schicht); wechselt nur bei Bedarf
   const defaultTab = c.league.status === 'drafting' ? 'draft' : 'home';
@@ -156,5 +172,6 @@ function App() {
   return html`<${Scroll}><${Home} session=${session} /><//>`;
 }
 
+openLastLeague();
 registerServiceWorker();
 render(html`<${App} /><${RiderModal} />`, document.getElementById('app'));

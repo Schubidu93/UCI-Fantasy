@@ -38,10 +38,58 @@ language sql stable security definer set search_path = public as $$
                            and ov.athlete_id = a.athlete_id;
 $$;
 
--- Liga-Tabelle mit Tiebreakern: Punkte, Spieltagssiege, bester Spieltag, weniger Budget ausgegeben
+-- Duelle je Spieltag (Liga-Einstellung table_mode = 'duel'): Spielplan als Rundenturnier (Kreismethode), Manager in
+-- Beitrittsreihenfolge; bei ungerader Zahl hat je Spieltag einer spielfrei. Spieltag k (nach Beginn) = Runde k mod (n-1).
+create or replace function _duel_pairs(p_league uuid)
+returns table (matchday_id uuid, manager_id uuid, opponent_id uuid)
+language plpgsql stable security definer set search_path = public as $$
+declare v_ids uuid[]; v_n int; v_md record; v_k int := 0; v_rot uuid[]; i int;
+begin
+  select array_agg(m.id order by m.joined_at, m.id) into v_ids from managers m where m.league_id = p_league;
+  v_n := coalesce(cardinality(v_ids), 0);
+  if v_n < 2 then return; end if;
+  if v_n % 2 = 1 then v_ids := v_ids || null::uuid; v_n := v_n + 1; end if;   -- spielfrei
+  for v_md in select md.id from matchdays md where md.league_id = p_league order by md.starts_on, md.id loop
+    -- erster Platz fest, die übrigen rotieren um eine Position je Spieltag
+    v_rot := array[v_ids[1]] || array(select v_ids[2 + ((j - 2 + v_k) % (v_n - 1))] from generate_series(2, v_n) j order by j);
+    for i in 1 .. v_n / 2 loop
+      if v_rot[i] is not null and v_rot[v_n + 1 - i] is not null then
+        matchday_id := v_md.id; manager_id := v_rot[i]; opponent_id := v_rot[v_n + 1 - i]; return next;
+        manager_id := v_rot[v_n + 1 - i]; opponent_id := v_rot[i]; return next;
+      end if;
+    end loop;
+    v_k := v_k + 1;
+  end loop;
+end $$;
+
+-- Ergebnis je Duell: Punkte beider Seiten; W/D/L erst, wenn der Spieltag vorbei ist (vorher null = läuft bzw. kommt noch)
+create or replace function _duel_results(p_league uuid)
+returns table (matchday_id uuid, manager_id uuid, opponent_id uuid, points numeric, opp_points numeric, result text)
+language sql stable security definer set search_path = public as $$
+  with md as (select lp.matchday_id, lp.manager_id, sum(lp.points) p from _league_points(p_league) lp group by 1, 2)
+  select dp.matchday_id, dp.manager_id, dp.opponent_id, coalesce(a.p, 0), coalesce(b.p, 0),
+         case when m.ends_on >= current_date then null
+              when coalesce(a.p, 0) > coalesce(b.p, 0) then 'W' when coalesce(a.p, 0) < coalesce(b.p, 0) then 'L' else 'D' end
+    from _duel_pairs(p_league) dp join matchdays m on m.id = dp.matchday_id
+    left join md a on a.matchday_id = dp.matchday_id and a.manager_id = dp.manager_id
+    left join md b on b.matchday_id = dp.matchday_id and b.manager_id = dp.opponent_id;
+$$;
+
+create or replace function league_duels(p_league uuid)
+returns table (matchday_id uuid, manager_id uuid, opponent_id uuid, points numeric, opp_points numeric, result text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (is_member(p_league) or _is_service()) then raise exception 'Keine Berechtigung.'; end if;
+  return query select * from _duel_results(p_league);
+end $$;
+
+-- Liga-Tabelle mit Tiebreakern: Punkte, Spieltagssiege, bester Spieltag, weniger Budget ausgegeben.
+-- Duell-Modus: zuerst Duell-Punkte (Sieg 3, Unentschieden 1), dann wie oben.
+drop function if exists league_table(uuid);
+drop function if exists _league_table(uuid);
 create or replace function _league_table(p_league uuid)
 returns table (manager_id uuid, team_name text, total numeric, matchday_wins int, best_matchday numeric,
-               spent int, "position" int)
+               spent int, "position" int, duel_wins int, duel_draws int, duel_losses int, duel_points int)
 language sql stable security definer set search_path = public as $$
   with lp as (select * from _league_points(p_league)),
   md as (select lp.matchday_id, lp.manager_id, sum(lp.points) p from lp group by 1, 2),
@@ -50,14 +98,20 @@ language sql stable security definer set search_path = public as $$
           where md.p = mx.m and mx.m > 0 group by 1),
   sp as (select re.manager_id, sum(re.price)::int s from roster_entries re
           where re.league_id = p_league and re.source in ('draft', 'offline') group by 1),
+  du as (select d.manager_id, count(*) filter (where d.result = 'W')::int dw, count(*) filter (where d.result = 'D')::int dd,
+                count(*) filter (where d.result = 'L')::int dl
+           from _duel_results(p_league) d
+          where (select table_mode from leagues where id = p_league) = 'duel' group by 1),
   t as (
     select m.id, m.team_name, coalesce((select sum(md.p) from md where md.manager_id = m.id), 0) tot,
            coalesce(w.n, 0) wins, coalesce((select max(md.p) from md where md.manager_id = m.id), 0) best,
-           coalesce(sp.s, 0) spent
-      from managers m left join w on w.manager_id = m.id left join sp on sp.manager_id = m.id
+           coalesce(sp.s, 0) spent, coalesce(du.dw, 0) dw, coalesce(du.dd, 0) dd, coalesce(du.dl, 0) dl,
+           coalesce(3 * du.dw + du.dd, 0) dpts
+      from managers m left join w on w.manager_id = m.id left join sp on sp.manager_id = m.id left join du on du.manager_id = m.id
      where m.league_id = p_league)
   select t.id, t.team_name, t.tot, t.wins, t.best, t.spent,
-         (rank() over (order by t.tot desc, t.wins desc, t.best desc, t.spent asc))::int
+         (rank() over (order by t.dpts desc, t.tot desc, t.wins desc, t.best desc, t.spent asc))::int,
+         t.dw, t.dd, t.dl, t.dpts
     from t order by 7, 2;
 $$;
 
@@ -84,7 +138,7 @@ end $$;
 
 create or replace function league_table(p_league uuid)
 returns table (manager_id uuid, team_name text, total numeric, matchday_wins int, best_matchday numeric,
-               spent int, "position" int)
+               spent int, "position" int, duel_wins int, duel_draws int, duel_losses int, duel_points int)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not (is_member(p_league) or _is_service()) then raise exception 'Keine Berechtigung.'; end if;

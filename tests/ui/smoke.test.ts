@@ -107,6 +107,18 @@ describe("Oberfläche (iPhone)", () => {
     expect(seen.size).toBeGreaterThan(15);
   }, 120_000);
 
+  it("Start ohne Ziel öffnet die zuletzt besuchte Liga (Übersicht)", async () => {
+    await open("/");
+    const league = (await links('a[href^="#/league/"]'))[0];
+    await open(league);
+    await page.goto(`http://localhost:${WEB_PORT}/`);   // wie das Symbol auf dem Home-Bildschirm
+    await page.waitForLoadState("networkidle");
+    expect(new URL(page.url()).hash).toBe(`#${league}`);
+    expect(await page.locator(".mainnav a.active").count()).toBe(1);
+    expect(await open("/")).toContain("Meine Ligen");   // die Ligenliste bleibt erreichbar
+    expect(errors).toEqual([]);
+  });
+
   it("Profil einer Person öffnet sich", async () => {
     await open("/");
     const league = (await links('a[href^="#/league/"]'))[0];

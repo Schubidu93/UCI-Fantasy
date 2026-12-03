@@ -82,6 +82,37 @@ begin
   return n;
 end $$;
 
+-- Erinnerung 24 Stunden vor den Fristen eines Spieltags (Ende der Waiver-Runde, Stichtag) an alle Manager mit Push;
+-- je Spieltag und Frist einmal (deadline_reminders). Aus dem Zeitplaner (alle 15 Minuten).
+create or replace function remind_deadlines() returns int
+language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0; v_nl boolean; v_lineup boolean;
+begin
+  for r in
+    select m.id, m.name, m.league_id, l.name lname, l.scoring_mode, k.kind
+      from matchdays m join leagues l on l.id = m.league_id
+      cross join lateral (values ('waiver', m.waiver_deadline), ('deadline', m.deadline)) k(kind, at)
+     where l.status = 'active' and k.at > now() and k.at <= now() + interval '24 hours'
+       and (k.kind = 'deadline' or (l.transfer_mode = 'waiver_free' and not m.waivers_done and k.at < m.deadline))
+       and not exists (select 1 from deadline_reminders d where d.matchday_id = m.id and d.kind = k.kind)
+  loop
+    insert into deadline_reminders (matchday_id, kind) values (r.id, r.kind);
+    v_nl := _league_lang(r.league_id) = 'nl';
+    v_lineup := r.scoring_mode = 'lineup';
+    insert into notifications (user_id, title, body, url)
+    select mg.user_id, '⏰ ' || r.lname,
+           case when r.kind = 'waiver' and v_nl then 'De wisselronde voor ' || r.name || ' eindigt binnen 24 uur – dien nu je aanvragen in.'
+                when r.kind = 'waiver' then 'Die ' || _word('waiver') || '-Runde für ' || r.name || ' endet in weniger als 24 Stunden – jetzt Anträge stellen.'
+                when v_nl then 'Deadline voor ' || r.name || ' binnen 24 uur – controleer je selectie' || case when v_lineup then ' en opstelling' else '' end || '.'
+                else 'Stichtag für ' || r.name || ' in weniger als 24 Stunden – Kader' || case when v_lineup then ' und Aufstellung' else '' end || ' prüfen.' end,
+           '#/league/' || r.league_id || '/team'
+      from managers mg where mg.league_id = r.league_id and mg.user_id is not null
+       and exists (select 1 from push_subscriptions s where s.user_id = mg.user_id);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
 create or replace function run_maintenance() returns void
 language plpgsql security definer set search_path = public as $$
 declare md matchdays;

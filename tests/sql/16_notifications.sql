@@ -24,6 +24,16 @@ insert into results (athlete_id, competition_id, label, result_date, points) val
 select is(notify_new_points(), 2, 'Neue Ergebnisse: je Manager eine Nachricht');
 insert into results (athlete_id, competition_id, label, result_date, points) values (rider(2), 'alt', 'x', current_date - 30, 50);
 select is(notify_new_points(), 0, 'Alte Ergebnisse (außerhalb des Spieltags) lösen nichts aus');
+-- Erinnerung 24 Stunden vor dem Stichtag: einmal je Spieltag und Frist, nur an Manager mit Push
+delete from notifications;
+update leagues set status = 'active', transfer_mode = 'waiver_free' where id = league();
+insert into matchdays (league_id, name, starts_on, ends_on, waiver_deadline, deadline, status, waivers_done)
+values (league(), 'Bald', current_date + 10, current_date + 17, now() + interval '20 hours', now() + interval '30 hours', 'planned', false);
+select is(remind_deadlines(), 1, 'Waiver-Runde endet in 20 Stunden: eine Erinnerung');
+select is((select count(*)::int from notifications where title like '⏰%'), 2, 'An beide Manager mit Push');
+select is(remind_deadlines(), 0, 'Nicht doppelt');
+update matchdays set deadline = now() + interval '10 hours' where name = 'Bald';
+select is(remind_deadlines(), 1, 'Stichtag in 10 Stunden: eigene Erinnerung');
 -- Wochen-Zusammenfassung
 delete from notifications;
 select is(weekly_summary(), 2, 'Wochen-Zusammenfassung an beide Manager');

@@ -50,3 +50,7 @@ create or replace function _draft_open_slots(l leagues, p_manager uuid) returns 
 language sql stable as $$ select null::text[] $$;
 create or replace function _draft_fits(p_open text[], p_athlete text) returns boolean
 language sql stable as $$ select true $$;
+
+-- Sprache der Liga für Nachrichten der Datenbank (UCI Fantasy: immer Deutsch)
+create or replace function _league_lang(p_league uuid) returns text
+language sql stable as $$ select 'de' $$;
