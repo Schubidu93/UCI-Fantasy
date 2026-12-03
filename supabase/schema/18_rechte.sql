@@ -51,6 +51,9 @@ create policy members_read on lineups for select to authenticated
   using (exists (select 1 from matchdays m where m.id = matchday_id and is_member(m.league_id)));
 
 -- Blind-Auktion: verdeckte Gebote sieht nur der Bieter selbst (offengelegt werden sie in draft_bids)
+alter table draft_queue enable row level security;   -- nur die eigene Vormerkliste
+drop policy if exists own_read on draft_queue;
+create policy own_read on draft_queue for select to authenticated using (manager_id = my_manager(league_id));
 alter table draft_sealed enable row level security;
 drop policy if exists own_read on draft_sealed;
 create policy own_read on draft_sealed for select to authenticated using (manager_id = my_manager(league_id));

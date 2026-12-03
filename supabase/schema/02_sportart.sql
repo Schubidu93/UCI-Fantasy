@@ -44,3 +44,9 @@ begin
   if h = 6 then perform dispatch_workflow('import-riders.yml'); end if;      -- Fahrer: Rang, Team, Geburtsdatum
   if h = 20 then perform dispatch_workflow('race-results.yml'); end if;      -- Rennergebnisse, Kalender, Punkte
 end $$;
+
+-- Snake-Draft, automatischer Pick: offene Positionen, die der Pick füllen muss – Radsport hat keine Positionen (null = jeder passt)
+create or replace function _draft_open_slots(l leagues, p_manager uuid) returns text[]
+language sql stable as $$ select null::text[] $$;
+create or replace function _draft_fits(p_open text[], p_athlete text) returns boolean
+language sql stable as $$ select true $$;

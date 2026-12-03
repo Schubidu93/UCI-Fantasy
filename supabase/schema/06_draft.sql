@@ -314,26 +314,48 @@ begin
   perform _draft_next(p_league);
 end $$;
 
--- Snake-Draft: Pick ausführen (p_rider null = automatisch bester freier Fahrer nach UCI-Rang)
+-- Snake-Draft: Pick ausführen. p_rider null (Zeit abgelaufen) = automatisch: zuerst der oberste noch freie Eintrag der
+-- Vormerkliste, sonst der beste freie (Pool-Rang), der eine offene Position füllt (_draft_open_slots/_draft_fits, Sportart-Schicht),
+-- notfalls der beste freie überhaupt (der Draft bleibt nie stehen)
 create or replace function _snake_pick(p_league uuid, p_rider text) returns void
 language plpgsql security definer set search_path = public as $$
-declare d draft_state; l leagues; v_rider text := p_rider;
+declare d draft_state; l leagues; v_rider text := p_rider; v_open text[];
 begin
   select * into l from leagues where id = p_league;
   select * into d from draft_state where league_id = p_league;
   if v_rider is null then
+    select q.athlete_id into v_rider from draft_queue q
+     where q.manager_id = d.nominator and _athlete_free(p_league, q.athlete_id, 'infinity') and _team_limit_ok(d.nominator, q.athlete_id)
+     order by q.pos limit 1;
+  end if;
+  if v_rider is null then
+    v_open := _draft_open_slots(l, d.nominator);
     select r.id into v_rider from athletes r
      where _gender_ok(l.gender, r.gender) and _eligible(l, r) and not r.inactive
        and _athlete_free(p_league, r.id, 'infinity') and _team_limit_ok(d.nominator, r.id)
-     order by r.pool_rank, r.id limit 1;
+     order by _draft_fits(v_open, r.id) desc, r.pool_rank, r.id limit 1;
     if v_rider is null then raise exception 'Kein freier % mehr verfügbar.', _word('one'); end if;
   end if;
+  delete from draft_queue where league_id = p_league and athlete_id = v_rider;   -- vergeben: aus allen Vormerklisten
   insert into roster_entries (league_id, manager_id, athlete_id, price, source, acquired_on)
   values (p_league, d.nominator, v_rider, 0, 'draft', l.season_start);
   insert into draft_lots (league_id, lot_no, athlete_id, manager_id, price)
   values (p_league, d.lot_no, v_rider, d.nominator, 0)
   on conflict (league_id, athlete_id) do update set manager_id = excluded.manager_id, price = 0, lot_no = excluded.lot_no;
   perform _draft_next(p_league);
+end $$;
+
+-- Eigene Vormerkliste setzen (ersetzt die bisherige; Reihenfolge wie übergeben), solange der Draft nicht beendet ist
+create or replace function set_draft_queue(p_league uuid, p_athletes text[]) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_me uuid;
+begin
+  v_me := _require_member(p_league);
+  if (select status from leagues where id = p_league) not in ('setup', 'drafting') then raise exception 'Nur vor dem Draft möglich.'; end if;
+  delete from draft_queue where manager_id = v_me;
+  insert into draft_queue (league_id, manager_id, athlete_id, pos)
+  select p_league, v_me, a, min(n) from unnest(p_athletes) with ordinality u(a, n)
+   where a is not null and _athlete_free(p_league, a, 'infinity') group by a;
 end $$;
 
 create or replace function draft_snake_pick(p_league uuid, p_rider text) returns void

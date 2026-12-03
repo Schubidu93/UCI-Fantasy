@@ -19,7 +19,20 @@ select ok(exists (select 1 from roster_entries where manager_id = (select m1 fro
 select ok((select nominator from draft_state where league_id = league()) <> (select m1 from turn), 'Danach ist der andere Manager dran');
 select set_config('request.jwt.claim.sub', (select u2::text from turn), true);
 select throws_ok($$select draft_snake_pick(league(), rider(5))$$, 'P0001', 'Dieser ' || _word('one') || ' ist nicht verfügbar.', 'Vergebener Sportler kann nicht erneut gewählt werden');
--- restliche Wahlen per Zeitablauf (automatisch der beste freie Sportler)
+-- Vormerkliste: bei Zeitablauf zuerst der oberste noch freie Eintrag; Vergebene werden nicht vorgemerkt bzw. fallen heraus
+select lives_ok($$select set_draft_queue(league(), array[rider(5), rider(9), rider(8)])$$, 'Wer gerade nicht dran ist, merkt Sportler vor');
+select is((select array_agg(athlete_id order by pos) from draft_queue where manager_id = my_manager(league())), array[rider(9), rider(8)],
+  'Schon vergebene Sportler werden nicht vorgemerkt');
+select set_config('request.jwt.claim.sub', (select u1::text from turn), true);
+select lives_ok($$select set_draft_queue(league(), array[rider(9)])$$, 'Der andere merkt denselben Sportler vor');
+select is((select count(*)::int from draft_queue where league_id = league() and manager_id = (select m1 from turn)), 1, 'Jeder sieht nur die eigene Liste');
+select login(1);
+update draft_state set deadline = now() - interval '1 second' where league_id = league();
+select lives_ok($$select draft_tick(league())$$, 'Zeit abgelaufen');
+select ok(exists (select 1 from roster_entries where athlete_id = rider(9) and manager_id <> (select m1 from turn)), 'Automatisch gewählt: oberster Eintrag der Vormerkliste');
+select is((select array_agg(athlete_id order by athlete_id) from draft_queue where league_id = league()), array[rider(8)],
+  'Gewählter Sportler fällt aus allen Vormerklisten');
+-- restliche Wahlen per Zeitablauf (Vormerkliste, sonst automatisch der beste freie Sportler)
 select login(1);
 do $$ begin
   for i in 1..20 loop

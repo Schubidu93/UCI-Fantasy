@@ -32,7 +32,8 @@
     (Personenliste, Wettkämpfe/Rennen, Profil, ggf. Kalender/Toplisten).
 - Datenbank: `supabase/schema/NN_*.sql` mit gleichen Nummern und Namen in beiden Apps. Sportart-Schicht `02_sportart.sql`:
   `_word()` (Begriffe in Meldungen wie `SPORT`), `_fmt_pts()`, `_pts_digits()`, `_eligible(liga, athlet)` (darf geholt werden), `_app()` (Repository, Kurzname),
-  `_sport_tick()` (Datenabruf-Zeiten), ggf. Positionen/Gruppen. Wortgleich in beiden Apps: 03, 05–08, 12–14, 16, 17 und alle `tests/sql/*` außer `06_deadlines`/`fixtures` (Liste in `scripts/shared.mjs`) – Meldungen dort nur
+  `_sport_tick()` (Datenabruf-Zeiten), `_draft_open_slots()`/`_draft_fits()` (Snake-Draft: automatischer Pick füllt offene Positionen;
+  vorher gilt die Vormerkliste `draft_queue`, `set_draft_queue`), ggf. Positionen/Gruppen. Wortgleich in beiden Apps: 03, 05–08, 12–14, 16, 17 und alle `tests/sql/*` außer `06_deadlines`/`fixtures` (Liste in `scripts/shared.mjs`) – Meldungen dort nur
   mit `_word('one'|'oneAcc'|'many'|'manyDat'|'team'|'teamGen'|'waiver'|…)`, nie „Athlet“/„Fahrer“ fest. Ebenso heißt der
   Antrag auf freie Personen je App anders: `SPORT.waiver` / `_word('waiver')` = „Wechsel“ (Athletics Fantasy) bzw. „Waiver“ (UCI Fantasy).
 - Gemeinsame Dateien sind in `scripts/shared.mjs` aufgezählt, ihre Prüfsummen stehen in `shared-files.json` (in beiden Apps gleich).

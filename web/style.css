@@ -223,6 +223,7 @@ a.race-link:hover strong { color: var(--accent); }
   background: var(--accent); color: var(--accent-text); animation: turn-pulse 1.2s ease-in-out infinite; }
 @keyframes turn-pulse { 50% { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .your-turn { animation: none; } }
+.picker-actions { flex-wrap: nowrap; gap: 6px; }
 .confirm-pick { margin: 12px 0; padding: 12px; border: 2px solid var(--accent); border-radius: 12px; }
 .confirm-pick p { margin: 0 0 10px; }
 .lot { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 12px 0; }
