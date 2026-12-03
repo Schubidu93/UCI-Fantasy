@@ -50,29 +50,50 @@ language plpgsql security definer set search_path = public as $$
 declare r record; n int := 0;
 begin
   create temp table if not exists _np (league_id uuid, league_name text, manager_id uuid, athlete_id text,
-                                       competition_id text, label text, points numeric) on commit drop;
+                                       competition_id text, label text, points numeric, highlight text) on commit drop;
   delete from _np;
+  -- neue Ergebnisse und schon gemeldete, die inzwischen einen Höhepunkt haben (Rekord kommt oft erst am nächsten Morgen)
   insert into _np
-  select l.id, l.name, x.manager_id, x.athlete_id, x.competition_id, x.label, x.points
-    from leagues l cross join lateral _score_rows(l.id) x
-   where l.status = 'active' and x.points > 0 and x.result_date >= current_date - 14
-     and not exists (select 1 from point_pushes p where p.manager_id = x.manager_id and p.athlete_id = x.athlete_id
-                       and p.competition_id = x.competition_id and p.label = x.label);
+  select x.league_id, x.league_name, x.manager_id, x.athlete_id, x.competition_id, x.label, x.points, x.highlight from (
+    select l.id, l.name, x.manager_id, x.athlete_id, x.competition_id, x.label, x.points,
+           _point_highlight(x.athlete_id, x.competition_id, x.label) h, p.manager_id is null is_new, p.highlight old
+      from leagues l cross join lateral _score_rows(l.id) x
+      left join point_pushes p on p.manager_id = x.manager_id and p.athlete_id = x.athlete_id
+                              and p.competition_id = x.competition_id and p.label = x.label
+     where l.status = 'active' and x.points > 0 and x.result_date >= current_date - 14
+     offset 0) x(league_id, league_name, manager_id, athlete_id, competition_id, label, points, highlight, is_new, old)
+   where x.is_new or (x.highlight is not null and x.highlight is distinct from x.old);
+  -- Höhepunkte (Rekord, Bestleistung): eigene Nachricht je Sportler und Wettkampf, mit dem höchsten Höhepunkt
   for r in
-    with per as (   -- je Sportler und Wettkampf zusammenfassen (z. B. Vorlauf + Finale, Etappe + Gesamtwertung)
+    select g.league_id, g.league_name, g.manager_id, g.athlete_id, g.competition_id, sum(g.points) pts,
+           (array_agg(g.highlight order by array_position(array['WR', 'ER', 'DR', 'PB'], g.highlight)))[1] kind
+      from _np g
+     group by 1, 2, 3, 4, 5
+    having bool_or(g.highlight is not null)
+  loop
+    perform _notify(r.manager_id, '🚀 ' || _rname(r.athlete_id) || ': ' || _highlight_title(r.kind, r.league_id),
+      r.league_name || ': +' || _fmt_pts(r.pts) || coalesce(' (' || (select name from competitions where id = r.competition_id) || ')', ''),
+      '#/league/' || r.league_id || '/points');
+    n := n + 1;
+  end loop;
+  -- übrige neue Punkte: eine Nachricht je Manager, je Sportler und Wettkampf zusammengefasst (z. B. Vorlauf + Finale)
+  for r in
+    with per as (
       select league_id, league_name, manager_id, athlete_id, competition_id, sum(points) pts
-        from _np group by 1, 2, 3, 4, 5)
+        from _np group by 1, 2, 3, 4, 5 having bool_and(highlight is null))
     select per.league_id, per.league_name, per.manager_id,
            string_agg(_rname(per.athlete_id) || ' +' || _fmt_pts(per.pts)
                       || coalesce(' (' || c.name || ')', ''), ' · ' order by per.pts desc) txt
       from per left join competitions c on c.id = per.competition_id
      group by 1, 2, 3
   loop
-    perform _notify(r.manager_id, '📈 Neue Punkte', r.league_name || ': ' || r.txt, '#/league/' || r.league_id || '/points');
+    perform _notify(r.manager_id, case when _league_lang(r.league_id) = 'nl' then '📈 Nieuwe punten' else '📈 Neue Punkte' end,
+      r.league_name || ': ' || r.txt, '#/league/' || r.league_id || '/points');
     n := n + 1;
   end loop;
-  insert into point_pushes (manager_id, athlete_id, competition_id, label)
-  select distinct manager_id, athlete_id, competition_id, label from _np on conflict do nothing;
+  insert into point_pushes (manager_id, athlete_id, competition_id, label, highlight)
+  select manager_id, athlete_id, competition_id, label, max(highlight) from _np group by 1, 2, 3, 4
+  on conflict (manager_id, athlete_id, competition_id, label) do update set highlight = coalesce(excluded.highlight, point_pushes.highlight);
   if n > 0 and exists (select 1 from notifications where sent_at is null) then
     begin
       perform dispatch_workflow('push.yml');

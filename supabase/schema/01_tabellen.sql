@@ -513,3 +513,5 @@ create table if not exists point_pushes (
   primary key (manager_id, athlete_id, competition_id, label)
 );
 alter table point_pushes enable row level security;   -- keine Policies: nur intern
+-- schon gemeldeter Höhepunkt (Rekord, Bestleistung) dieses Ergebnisses – kommt er später dazu, gibt es eine eigene Nachricht
+alter table point_pushes add column if not exists highlight text;

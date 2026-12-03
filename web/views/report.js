@@ -2,10 +2,13 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { all, draftCosts, fmtPts, Loading, rpc, rpcAll, sb, useLoad } from '../lib.js';
 import { pid, RiderCell, SPORT } from '../sport/index.js';
+import { ShareButton } from './share.js';
 
 const GRADES = [[1.35, 'A+'], [1.25, 'A'], [1.15, 'A−'], [1.08, 'B+'], [1.0, 'B'], [0.93, 'B−'],
   [0.86, 'C+'], [0.8, 'C'], [0.74, 'C−'], [0.65, 'D'], [0, 'F']];
 const grade = (ratio) => GRADES.find(([min]) => ratio >= min)[1];
+// Farben wie .g-a … .g-f in style.css (für das Teilen-Bild)
+const GRADE_COLOR = { A: '#2f9e44', B: '#1c7ed6', C: '#f08c00', D: '#e8590c', F: '#c92a2a' };
 const gradeClass = (g) => ({ A: 'g-a', B: 'g-b', C: 'g-c', D: 'g-d', F: 'g-f' }[g[0]]);
 
 const INTRO = {
@@ -133,6 +136,10 @@ export function DraftReport({ c }) {
       <p class="muted small">${data.data.proj
         ? `Bewertet nach den Punkten ${prevYear}: je Spieltag (gleicher Zeitraum im Vorjahr) zählen die besten ${c.league.scoring_mode === 'lineup' ? c.league.lineup_size : c.league.roster_size} der ${c.league.roster_size} ${SPORT.many} jedes Kaders.`
         : `Bewertet nach ${data.data.basis} der gezogenen ${SPORT.many}.`} Eine Prognose, keine Garantie.</p>
+      ${view === 'report' && html`<div class="row share-row"><${ShareButton} name="draft-noten" card=${() => ({
+        title: c.league.name, subtitle: 'Draft-Noten', note: 'Eine Prognose, keine Garantie.',
+        rows: teams.map((t) => ({ badge: { text: t.grade, color: GRADE_COLOR[t.grade[0]] }, text: t.m.team_name,
+          extra: `Prognose-Platz ${t.rank}`, me: t.m.id === c.me?.id })) })} /></div>`}
     </section>
 
     ${view === 'report' && teams.map((t) => html`<section class=${`card report ${t.m.id === c.me?.id ? 'mine' : ''}`} key=${t.m.id}>

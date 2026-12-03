@@ -1,5 +1,6 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { draftCosts, fmtDate, fmtPts, Loading, rpc, useLoad } from '../lib.js';
+import { ShareButton } from './share.js';
 
 const COLORS = ['#2a6fdb', '#e8590c', '#2f9e44', '#c2255c', '#7048e8', '#0c8599', '#f08c00', '#5c940d',
   '#d6336c', '#1971c2', '#e67700', '#087f5b', '#9c36b5', '#c92a2a', '#364fc7', '#66a80f', '#a61e4d', '#0b7285', '#5f3dc4', '#862e9c'];
@@ -21,6 +22,20 @@ export function Table({ c }) {
   const Team = ({ r }) => html`${r.team_name}${r.manager_id === champ.data?.champion ? html` <span title="Meister">🏆</span>`
     : r.manager_id === champ.data?.defender ? html` <span title="Titelverteidiger">🏆</span>` : ''}`;
   const empty = !c.matchdays.some((m) => m.starts_on <= new Date().toISOString().slice(0, 10));
+  // Teilen-Bild: Gesamttabelle bzw. letzter laufender oder abgeschlossener Spieltag
+  const cup = (r) => (r.manager_id === champ.data?.champion || r.manager_id === champ.data?.defender ? ' 🏆' : '');
+  const tableCard = () => ({
+    title: c.league.name, subtitle: mds.length ? `Tabelle nach ${mds[mds.length - 1].name}` : 'Tabelle',
+    rows: table.data.map((r) => ({ rank: r.position, text: r.team_name + cup(r), me: r.manager_id === c.me?.id,
+      ...(duel ? { extra: `${r.duel_wins}-${r.duel_draws}-${r.duel_losses}`, value: String(r.duel_points) } : { value: fmtPts(r.total) }) })),
+  });
+  const last = mds[mds.length - 1];
+  const mdCard = () => {
+    const rows = table.data.map((r) => ({ text: r.team_name, me: r.manager_id === c.me?.id, pts: sum(r.manager_id, last.id) }))
+      .sort((a, b) => b.pts - a.pts);
+    return { title: c.league.name, subtitle: last.status === 'closed' ? `${last.name} · Spieltagssieg: ${rows[0].text}` : `${last.name} · Zwischenstand`,
+      rows: rows.map((r, i) => ({ ...r, rank: rows.findIndex((x) => x.pts === r.pts) + 1, text: i === 0 && r.pts > 0 && last.status === 'closed' ? `${r.text} 🥇` : r.text, value: fmtPts(r.pts) })) };
+  };
   return html`<div class="stack">
     ${empty && html`<p class="note small">${c.matchdays.length
       ? `Die Tabelle füllt sich ab dem ersten Spieltag (${c.matchdays[0].name}, ab ${fmtDate(c.matchdays[0].starts_on)}).`
@@ -59,6 +74,8 @@ export function Table({ c }) {
               return html`<td class=${`num ${v > 0 && v === best ? 'win' : ''}`}>${fmtPts(v)}</td>`;
             })}</tr>`;
         })}</tbody></table></div>`}
+      ${mds.length > 0 && (view === 'total' || view === 'md') && html`<div class="row share-row">
+        <${ShareButton} card=${view === 'md' ? mdCard : tableCard} name=${view === 'md' ? 'spieltag' : 'tabelle'} /></div>`}
     </section>
     ${mds.length > 0 && html`<section class="card"><h3>Verlauf</h3><${Chart} c=${c} teams=${table.data} mds=${mds} sum=${sum} /></section>`}
   </div>`;

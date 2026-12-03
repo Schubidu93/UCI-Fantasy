@@ -24,6 +24,22 @@ insert into results (athlete_id, competition_id, label, result_date, points) val
 select is(notify_new_points(), 2, 'Neue Ergebnisse: je Manager eine Nachricht');
 insert into results (athlete_id, competition_id, label, result_date, points) values (rider(2), 'alt', 'x', current_date - 30, 50);
 select is(notify_new_points(), 0, 'Alte Ergebnisse (außerhalb des Spieltags) lösen nichts aus');
+-- Höhepunkt (Rekord/Bestleistung; je Sportart in _point_highlight): eigene Sofort-Nachricht, auch nachträglich
+create or replace function _point_highlight(p_athlete text, p_competition text, p_label text) returns text
+language sql stable as $$ select case when p_label like 'Rekord%' then 'DR' when p_label = 'Später' and exists
+  (select 1 from results where label = 'Später' and points = 99) then 'WR' end $$;
+create or replace function _highlight_title(p_kind text, p_league uuid) returns text
+language sql stable as $$ select p_kind || '!' $$;
+delete from notifications;
+insert into results (athlete_id, competition_id, label, result_date, points) values (rider(1), 'r', 'Rekord', current_date, 40), (rider(1), 'r', 'Später', current_date, 3);
+select is(notify_new_points(), 1, 'Rekord und weitere Punkte im selben Wettkampf: eine Sofort-Nachricht');
+select ok(exists (select 1 from notifications where title = '🚀 ' || _rname(rider(1)) || ': DR!' and body like '%+' || _fmt_pts(43) || '%'), 'Sofort-Nachricht nennt Rekord und Punkte des Wettkampfs');
+select is((select count(*)::int from notifications where title like '📈%'), 0, 'Diese Punkte nicht noch einmal in „Neue Punkte“');
+update results set points = 99 where label = 'Später';
+select is(notify_new_points(), 1, 'Rekord kommt nachträglich: neue Sofort-Nachricht');
+select ok(exists (select 1 from notifications where title like '%WR!'), 'mit dem höheren Rekord');
+select is(notify_new_points(), 0, 'Gemeldeter Höhepunkt nicht doppelt');
+delete from results where label in ('Rekord', 'Später');
 -- Erinnerung 24 Stunden vor dem Stichtag: einmal je Spieltag und Frist, nur an Manager mit Push
 delete from notifications;
 update leagues set status = 'active', transfer_mode = 'waiver_free' where id = league();
