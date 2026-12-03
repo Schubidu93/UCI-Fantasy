@@ -402,6 +402,12 @@ def report(db, genders=("men", "women"), sims=400, today=None):
 
 def main():
     import db
+    dump = os.environ.get("FORECAST_DUMP")
+    if dump:            # Rohdaten für die Abstimmung des Modells speichern (Datei als Artefakt)
+        import json
+        with open(dump, "w") as f:
+            json.dump({g: load(db, g) for g in ("men", "women")}, f)
+        return
     text = report(db, tuple(os.environ.get("GENDERS", "men,women").split(",")), int(os.environ.get("SIMS", "400")))
     path = os.environ.get("FORECAST_OUT")
     if path:

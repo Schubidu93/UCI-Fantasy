@@ -8,6 +8,10 @@ on:
       sims:
         description: "Durchläufe je Rennen (mehr = genauer, langsamer)"
         default: "400"
+      dump:
+        description: "Nur Rohdaten speichern (für die Abstimmung des Modells)"
+        type: boolean
+        default: false
   push:
     branches: [claude/dreamy-ride-47psvw]
     paths: [datasync/forecast.py, .github/workflows/forecast.yml]
@@ -26,11 +30,16 @@ jobs:
         working-directory: datasync
         env:
           SIMS: ${{ inputs.sims || '400' }}
+          FORECAST_DUMP: ${{ inputs.dump && format('{0}/rohdaten.json', github.workspace) || '' }}
           FORECAST_OUT: ${{ github.workspace }}/vorhersage.md
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       - run: cat vorhersage.md >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ !inputs.dump }}
       - uses: actions/upload-artifact@v4
         with:
           name: vorhersage
-          path: vorhersage.md
+          path: |
+            vorhersage.md
+            rohdaten.json
+          if-no-files-found: ignore
