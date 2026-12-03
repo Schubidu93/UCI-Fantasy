@@ -43,52 +43,53 @@ end $$;
 
 -- Täglich nach dem Ergebnisabruf (nur Service-Key): Spieltage abschließen und
 -- 7 Tage nach Abschluss einfrieren.
--- Push „Neue Punkte“: neue Punkte von Sportlern im eigenen Kader, die für einen Spieltag zählen
--- (bei Aufstellungs-Ligen nur Aufgestellte), höchstens 14 Tage alt; eine Nachricht je Manager und Lauf
+-- Push bei jedem neuen Ergebnis eines Sportlers im eigenen Kader (höchstens 14 Tage alt), eine Nachricht je Sportler und
+-- Wettkampf (Vorlauf + Finale zusammen): Ergebnis (_result_text), Punkte und ob sie zählen (Spieltag, ggf. Aufstellung).
+-- Rekord oder Bestleistung (_point_highlight) steht in der Überschrift; kommt er erst später dazu, gibt es eine eigene Nachricht.
+-- Gemeldet wird je Manager/Sportler/Wettkampf/Lauf einmal (point_pushes).
 create or replace function notify_new_points() returns int
 language plpgsql security definer set search_path = public as $$
-declare r record; n int := 0;
+declare r record; n int := 0; nl boolean;
 begin
   create temp table if not exists _np (league_id uuid, league_name text, manager_id uuid, athlete_id text,
-                                       competition_id text, label text, points numeric, highlight text) on commit drop;
+                                       competition_id text, label text, points numeric, counted numeric, highlight text) on commit drop;
   delete from _np;
   -- neue Ergebnisse und schon gemeldete, die inzwischen einen Höhepunkt haben (Rekord kommt oft erst am nächsten Morgen)
   insert into _np
-  select x.league_id, x.league_name, x.manager_id, x.athlete_id, x.competition_id, x.label, x.points, x.highlight from (
-    select l.id, l.name, x.manager_id, x.athlete_id, x.competition_id, x.label, x.points,
-           _point_highlight(x.athlete_id, x.competition_id, x.label) h, p.manager_id is null is_new, p.highlight old
-      from leagues l cross join lateral _score_rows(l.id) x
-      left join point_pushes p on p.manager_id = x.manager_id and p.athlete_id = x.athlete_id
-                              and p.competition_id = x.competition_id and p.label = x.label
-     where l.status = 'active' and x.points > 0 and x.result_date >= current_date - 14
-     offset 0) x(league_id, league_name, manager_id, athlete_id, competition_id, label, points, highlight, is_new, old)
+  with sc as (   -- was für einen Spieltag zählt (einmal je Liga berechnet)
+    select s.manager_id, s.athlete_id, s.competition_id, s.label, sum(s.points) pts
+      from leagues l cross join lateral _score_rows(l.id) s
+     where l.status = 'active' and s.result_date >= current_date - 14
+     group by 1, 2, 3, 4)
+  select x.league_id, x.league_name, x.manager_id, x.athlete_id, x.competition_id, x.label, x.points, x.counted, x.highlight from (
+    select l.id league_id, l.name league_name, re.manager_id, re.athlete_id, rs.competition_id, rs.label, rs.points,
+           coalesce(sc.pts, 0) counted,
+           _point_highlight(re.athlete_id, rs.competition_id, rs.label) highlight, p.manager_id is null is_new, p.highlight old
+      from leagues l
+      join roster_entries re on re.league_id = l.id
+      join results rs on rs.athlete_id = re.athlete_id and rs.result_date >= current_date - 14
+                     and rs.result_date >= re.acquired_on and (re.released_on is null or rs.result_date < re.released_on)
+      left join sc on sc.manager_id = re.manager_id and sc.athlete_id = re.athlete_id
+                  and sc.competition_id = rs.competition_id and sc.label = rs.label
+      left join point_pushes p on p.manager_id = re.manager_id and p.athlete_id = re.athlete_id
+                              and p.competition_id = rs.competition_id and p.label = rs.label
+     where l.status = 'active'
+     offset 0) x
    where x.is_new or (x.highlight is not null and x.highlight is distinct from x.old);
-  -- Höhepunkte (Rekord, Bestleistung): eigene Nachricht je Sportler und Wettkampf, mit dem höchsten Höhepunkt
   for r in
-    select g.league_id, g.league_name, g.manager_id, g.athlete_id, g.competition_id, sum(g.points) pts,
+    select g.league_id, g.league_name, g.manager_id, g.athlete_id, g.competition_id, sum(g.points) pts, sum(g.counted) cnt,
            (array_agg(g.highlight order by array_position(array['WR', 'ER', 'DR', 'PB'], g.highlight)))[1] kind
-      from _np g
-     group by 1, 2, 3, 4, 5
-    having bool_or(g.highlight is not null)
+      from _np g group by 1, 2, 3, 4, 5
   loop
-    perform _notify(r.manager_id, '🚀 ' || _rname(r.athlete_id) || ': ' || _highlight_title(r.kind, r.league_id),
-      r.league_name || ': +' || _fmt_pts(r.pts) || coalesce(' (' || (select name from competitions where id = r.competition_id) || ')', ''),
+    nl := _league_lang(r.league_id) = 'nl';
+    perform _notify(r.manager_id,
+      case when r.kind is not null then '🚀 ' else '📈 ' end || _rname(r.athlete_id) || ': '
+        || coalesce(_highlight_title(r.kind, r.league_id), case when nl then 'nieuw resultaat' else 'neues Ergebnis' end),
+      concat_ws(' · ', r.league_name || coalesce(': ' || (select name from competitions where id = r.competition_id), ''),
+        _result_text(r.athlete_id, r.competition_id, r.league_id),
+        case when r.cnt <> 0 then '+' || _fmt_pts(r.cnt) || case when nl then ' punten' else ' Punkte' end
+             else _fmt_pts(r.pts) || case when nl then ' punten, tellen niet mee' else ' Punkte, zählen nicht' end end),
       '#/league/' || r.league_id || '/points');
-    n := n + 1;
-  end loop;
-  -- übrige neue Punkte: eine Nachricht je Manager, je Sportler und Wettkampf zusammengefasst (z. B. Vorlauf + Finale)
-  for r in
-    with per as (
-      select league_id, league_name, manager_id, athlete_id, competition_id, sum(points) pts
-        from _np group by 1, 2, 3, 4, 5 having bool_and(highlight is null))
-    select per.league_id, per.league_name, per.manager_id,
-           string_agg(_rname(per.athlete_id) || ' +' || _fmt_pts(per.pts)
-                      || coalesce(' (' || c.name || ')', ''), ' · ' order by per.pts desc) txt
-      from per left join competitions c on c.id = per.competition_id
-     group by 1, 2, 3
-  loop
-    perform _notify(r.manager_id, case when _league_lang(r.league_id) = 'nl' then '📈 Nieuwe punten' else '📈 Neue Punkte' end,
-      r.league_name || ': ' || r.txt, '#/league/' || r.league_id || '/points');
     n := n + 1;
   end loop;
   insert into point_pushes (manager_id, athlete_id, competition_id, label, highlight)

@@ -12,19 +12,25 @@ select delete_push_subscription('geraet-1');
 select is((select count(*)::int from push_subscriptions), 0, 'Gerät abmelden');
 select set_config('request.jwt.claim.sub', '', true);
 select throws_ok($$select save_push_subscription('x', 'k', 'a')$$, 'P0001', 'Bitte zuerst anmelden.', 'Ohne Anmeldung keine Push-Anmeldung');
--- Neue Punkte: laufender Spieltag, Sportler 1 (Manager A) punktet
+-- Neues Ergebnis: laufender Spieltag, Sportler 1 (Manager A) punktet
 insert into push_subscriptions (endpoint, user_id, p256dh, auth) values ('e1', user_id(1), 'k', 'a'), ('e2', user_id(2), 'k', 'a');
 insert into matchdays (id, league_id, name, starts_on, ends_on, deadline, status, waivers_done, locked)
 values (matchday(), league(), 'Läuft', current_date - 2, current_date + 5, now() - interval '3 days', 'running', true, true);
 insert into results (athlete_id, competition_id, label, result_date, points) values (rider(1), 'r', 'Etappe 1', current_date - 1, 25);
-select is(notify_new_points(), 1, 'Eine Nachricht für den Manager mit neuen Punkten');
-select ok(exists (select 1 from notifications where user_id = user_id(1) and title = '📈 Neue Punkte' and body like '%+25%'), 'Nachricht nennt die Punkte');
+select is(notify_new_points(), 1, 'Eine Nachricht für das neue Ergebnis');
+select ok(exists (select 1 from notifications where user_id = user_id(1) and title = '📈 ' || _rname(rider(1)) || ': neues Ergebnis'
+  and body like '%+' || _fmt_pts(25) || ' Punkte'), 'Nachricht nennt Sportler und Punkte');
 select is(notify_new_points(), 0, 'Dieselben Punkte werden nicht erneut gemeldet');
 insert into results (athlete_id, competition_id, label, result_date, points) values (rider(1), 'r', 'Etappe 2', current_date, 5), (rider(3), 'r', 'Etappe 2', current_date, 7);
-select is(notify_new_points(), 2, 'Neue Ergebnisse: je Manager eine Nachricht');
-insert into results (athlete_id, competition_id, label, result_date, points) values (rider(2), 'alt', 'x', current_date - 30, 50);
-select is(notify_new_points(), 0, 'Alte Ergebnisse (außerhalb des Spieltags) lösen nichts aus');
--- Höhepunkt (Rekord/Bestleistung; je Sportart in _point_highlight): eigene Sofort-Nachricht, auch nachträglich
+select is(notify_new_points(), 2, 'Neue Ergebnisse: je Sportler und Wettkampf eine Nachricht');
+insert into results (athlete_id, competition_id, label, result_date, points) values (rider(1), 'alt', 'x', current_date - 30, 50);
+select is(notify_new_points(), 0, 'Ergebnisse älter als 14 Tage lösen nichts aus');
+delete from notifications;
+insert into results (athlete_id, competition_id, label, result_date, points) values (rider(1), 'vorher', 'x', current_date - 5, 12);
+select is(notify_new_points(), 1, 'Ergebnis außerhalb des Spieltags wird auch gemeldet');
+select ok(exists (select 1 from notifications where body like '%' || _fmt_pts(12) || ' Punkte, zählen nicht'), '… mit dem Hinweis, dass es nicht zählt');
+delete from results where competition_id in ('alt', 'vorher');
+-- Höhepunkt (Rekord/Bestleistung; je Sportart in _point_highlight) steht in der Überschrift; kommt er später, eigene Nachricht
 create or replace function _point_highlight(p_athlete text, p_competition text, p_label text) returns text
 language sql stable as $$ select case when p_label like 'Rekord%' then 'DR' when p_label = 'Später' and exists
   (select 1 from results where label = 'Später' and points = 99) then 'WR' end $$;
@@ -32,11 +38,10 @@ create or replace function _highlight_title(p_kind text, p_league uuid) returns 
 language sql stable as $$ select p_kind || '!' $$;
 delete from notifications;
 insert into results (athlete_id, competition_id, label, result_date, points) values (rider(1), 'r', 'Rekord', current_date, 40), (rider(1), 'r', 'Später', current_date, 3);
-select is(notify_new_points(), 1, 'Rekord und weitere Punkte im selben Wettkampf: eine Sofort-Nachricht');
-select ok(exists (select 1 from notifications where title = '🚀 ' || _rname(rider(1)) || ': DR!' and body like '%+' || _fmt_pts(43) || '%'), 'Sofort-Nachricht nennt Rekord und Punkte des Wettkampfs');
-select is((select count(*)::int from notifications where title like '📈%'), 0, 'Diese Punkte nicht noch einmal in „Neue Punkte“');
+select is(notify_new_points(), 1, 'Rekord und weitere Punkte im selben Wettkampf: eine Nachricht');
+select ok(exists (select 1 from notifications where title = '🚀 ' || _rname(rider(1)) || ': DR!' and body like '%+' || _fmt_pts(43) || '%'), 'Nachricht nennt Rekord und Punkte des Wettkampfs');
 update results set points = 99 where label = 'Später';
-select is(notify_new_points(), 1, 'Rekord kommt nachträglich: neue Sofort-Nachricht');
+select is(notify_new_points(), 1, 'Rekord kommt nachträglich: neue Nachricht');
 select ok(exists (select 1 from notifications where title like '%WR!'), 'mit dem höheren Rekord');
 select is(notify_new_points(), 0, 'Gemeldeter Höhepunkt nicht doppelt');
 delete from results where label in ('Rekord', 'Später');

@@ -54,6 +54,11 @@ language sql stable as $$ select true $$;
 -- Höhepunkt eines Ergebnisses für eine eigene Sofort-Nachricht (Athletics Fantasy: Rekorde, Bestleistungen) – im Radsport keiner
 create or replace function _point_highlight(p_athlete text, p_competition text, p_label text) returns text
 language sql stable as $$ select null::text $$;
+-- Kurzfassung eines Ergebnisses für die Push-Nachricht: beste Platzierung im Rennen, z. B. „Platz 3“
+create or replace function _result_text(p_athlete text, p_competition text, p_league uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select 'Platz ' || min(rank) from results where athlete_id = p_athlete and competition_id = p_competition and rank > 0 having min(rank) is not null;
+$$;
 create or replace function _highlight_title(p_kind text, p_league uuid) returns text
 language sql stable as $$ select null::text $$;
 
