@@ -2,7 +2,6 @@
 // Spaltennamen, Texte). Der übrige App-Code ist in beiden Apps gleich und liest diese Werte hier.
 import { html, useState } from '../vendor/preact-htm.js';
 export * from './config.js';
-import { SPORT, pid } from './config.js';
 import { normName, openRider, SearchSelect, teamName, withFlag } from '../lib.js';
 
 

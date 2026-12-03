@@ -1,7 +1,7 @@
 // Fahrer-Übersicht: alle Fahrer der Wertung mit UCI-Punkten der Saison und Besitzer in der Liga
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { Loading, normName, rpc, rpcAll, SearchSelect, teamName, useLoad, withFlag } from '../lib.js';
-import { rank, RiderCell } from './index.js';
+import { RiderCell } from './index.js';
 
 export function Riders({ c }) {
   const years = useLoad(() => rpc('result_years'), []);

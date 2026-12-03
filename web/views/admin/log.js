@@ -1,5 +1,5 @@
 // Admin → Protokoll: Änderungen des Admins und wichtige Liga-Ereignisse
-import { html, useState } from '../../vendor/preact-htm.js';
+import { html } from '../../vendor/preact-htm.js';
 import { fmtDateTime, Loading, q, sb, useLoad } from '../../lib.js';
 import { SPORT } from '../../sport/index.js';
 

@@ -12,7 +12,7 @@ const GLOBS = ['web/app.js', 'web/lib.js', 'web/i18n.js', 'web/style.css', 'web/
   'datasync/send_feedback.py', 'supabase/schema', 'tests/sql', 'tests/datasync/helpers.py', 'tests/datasync/test_common.py',
   'tests/datasync.test.ts', 'tests/workflows.test.ts', 'tests/ui/mock-api.ts', 'tests/ui/smoke.test.ts', 'tests/sql.test.ts', 'tests/shared.test.ts',
   'tests/upgrade.test.ts', 'tests/supabase-stub.sql', 'vitest.config.ts', 'tsconfig.json', '.github/workflows/ci.yml', '.github/workflows/health.yml', '.claude',
-  'scripts/shared.mjs'];
+  'scripts/shared.mjs', 'eslint.config.mjs'];
 // … außer dem, worin sich die Sportarten unterscheiden (Datenbank: Tabellen, Sportart, Liga-Einstellungen, Aufstellung,
 // Wertung, Rechte, Einspielen; Tests: Aufstellung und Beispieldaten). Neue Dateien sind damit erst einmal gemeinsam.
 const SPORT_FILES = /^supabase\/schema\/(01|02|04|09|10|11|15|18|99)_|^tests\/sql\/(06_deadlines|fixtures)\.sql$/;
