@@ -1,6 +1,6 @@
 // Admin → Offline-Draft: Kader samt Preisen eintragen (Auswahl oder CSV)
 import { html, useState } from '../../vendor/preact-htm.js';
-import { Msg, normName, rpc, useAction } from '../../lib.js';
+import { ask, Msg, normName, rpc, useAction } from '../../lib.js';
 import { pid, SPORT } from '../../sport/index.js';
 import { RiderPicker } from '../picker.js';
 
@@ -69,7 +69,7 @@ export function OfflineImport({ c }) {
     <div class="row">
       <button disabled=${a.busy || !rows.length} onClick=${() => check(false)}>Prüfen</button>
       <button class="primary" disabled=${a.busy || !errors || errors.length > 0}
-        onClick=${() => confirm('Kader jetzt fixieren? Danach sind sie wie nach einem Live-Draft festgelegt.') && check(true)}>Kader fixieren</button>
+        onClick=${() => ask('Kader jetzt fixieren? Danach sind sie wie nach einem Live-Draft festgelegt.') && check(true)}>Kader fixieren</button>
     </div>
     ${errors && (errors.length ? html`<div class="note err">${errors.map((e) => html`<div>${e}</div>`)}</div>`
       : html`<p class="note ok">Alles in Ordnung – du kannst die Kader fixieren.</p>`)}

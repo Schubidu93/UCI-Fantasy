@@ -1,7 +1,7 @@
 // Admin → Spieltage: anlegen, ändern, löschen und automatisch vorschlagen (Vorschläge je Sportart)
 import { html, useState } from '../../vendor/preact-htm.js';
 import { MatchdayProposals, EMPTY_HINT, NAME_PLACEHOLDER } from '../../sport/matchdays.js';
-import { fmtDate, fmtUntil, Msg, rpc, useAction } from '../../lib.js';
+import { ask, fmtDate, fmtUntil, Msg, rpc, useAction } from '../../lib.js';
 import { SPORT } from '../../sport/index.js';
 
 export function Matchdays({ c }) {
@@ -60,7 +60,7 @@ export function Matchdays({ c }) {
         <span class="tag">${m.frozen ? 'eingefroren' : m.status === 'closed' ? 'abgeschlossen' : m.status === 'running' ? 'läuft' : locked(m) ? 'Frist vorbei' : 'geplant'}</span>
         ${!locked(m) && html`
           <button class="small ghost" onClick=${() => setF({ ...m, deadline: toLocal(m.deadline), waiver_deadline: m.waiver_deadline ? toLocal(m.waiver_deadline) : '' })}>Bearbeiten</button>
-          <button class="small danger" onClick=${() => confirm(`${m.name} löschen?`) && a.run(async () => { await rpc('delete_matchday', { p_id: m.id }); c.reload(); })}>Löschen</button>`}
+          <button class="small danger" onClick=${() => ask(`${m.name} löschen?`) && a.run(async () => { await rpc('delete_matchday', { p_id: m.id }); c.reload(); })}>Löschen</button>`}
       </span>
       ${f.id === m.id && form}</li>`)}</ul>` : html`<p class="muted">${EMPTY_HINT}</p>`}
 

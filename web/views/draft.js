@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { DraftReport } from './report.js';
-import { Msg, q, rpc, sb, useAction, useLoad } from '../lib.js';
+import { ask, Msg, q, rpc, sb, useAction, useLoad } from '../lib.js';
 import { pid, rank, RiderCell, selectable, SPORT } from '../sport/index.js';
 import { DraftRoster } from '../sport/lineup.js';
 import { RiderPicker } from './picker.js';
@@ -227,7 +227,7 @@ function DraftRoom({ c }) {
   const bid = (v) => a.run(async () => { await rpc('draft_bid', { p_league: L, p_amount: v }); setAmount(''); await load(); });
   const nominatorName = c.managerMap[d.nominator]?.team_name;
   const myTurn = me && d.nominator === me.id;
-  const asAdmin = (r, verb) => myTurn || adminConfirm(r, nominatorName, verb);
+  const asAdmin = (r, action) => myTurn || adminConfirm(r, nominatorName, action);
   const drafted = new Set(lots.map((l) => l.athlete_id));
   const free = c.people.filter((r) => !c.owner[pid(r)] && !r.inactive && selectable(r, c.league));
 
@@ -271,13 +271,13 @@ function DraftRoom({ c }) {
         ${myTurn && html`<div class="your-turn">⏰ Du bist dran!</div>`}
         <p>An der Reihe: <strong>${nominatorName}</strong>${myTurn ? ' – du!' : ''}</p>
         ${(myTurn || c.isAdmin) && html`<${RiderPicker} people=${free} action="Für 1 holen"
-          onPick=${(r) => asAdmin(r, 'holen') && a.run(async () => { await rpc('draft_fill_pick', { p_league: L, p_rider: pid(r) }); load(); })} />`}
+          onPick=${(r) => asAdmin(r, 'fill') && a.run(async () => { await rpc('draft_fill_pick', { p_league: L, p_rider: pid(r) }); load(); })} />`}
       ` : html`
         ${myTurn && html`<div class="your-turn">⏰ Du bist dran!</div>`}
         <p>An der Reihe zum Nominieren: <strong>${nominatorName}</strong>${myTurn ? ' – du!' : ''}</p>
         ${(myTurn || c.isAdmin) && html`<p class="muted small">${blind ? 'Danach bieten alle verdeckt.' : `Der nominierte ${SPORT.one} startet mit deinem Gebot 1.`}</p>
           <${RiderPicker} people=${free.filter((r) => !drafted.has(pid(r)))} action="Nominieren"
-          onPick=${(r) => asAdmin(r, 'nominieren') && a.run(async () => { await rpc('draft_nominate', { p_league: L, p_rider: pid(r) }); load(); })} />`}
+          onPick=${(r) => asAdmin(r, 'nominate') && a.run(async () => { await rpc('draft_nominate', { p_league: L, p_rider: pid(r) }); load(); })} />`}
       `}
       <${Msg} msg=${a.msg} />
     </section>
@@ -353,8 +353,11 @@ function BlindLot({ c, d, rider, remaining, sealed, maxBid, open, onBid, onRaise
 }
 
 // Admin wählt für einen anderen Manager: erst nachfragen, damit das nicht versehentlich passiert
-function adminConfirm(r, team, verb) {
-  return confirm(`Du bist im Admin-Modus und gerade nicht an der Reihe.\n\nWillst du wirklich ${r.name} für ${team || 'einen anderen Manager'} ${verb}?`);
+function adminConfirm(r, team, action) {
+  const who = team || 'einen anderen Manager';
+  return ask(action === 'fill'
+    ? `Du bist im Admin-Modus und gerade nicht an der Reihe. Willst du wirklich ${r.name} für ${who} holen?`
+    : `Du bist im Admin-Modus und gerade nicht an der Reihe. Willst du wirklich ${r.name} für ${who} nominieren?`);
 }
 
 // Snake-Draft: Reihenfolge 1…n, dann n…1, usw.

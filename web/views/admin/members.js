@@ -1,6 +1,6 @@
 // Admin → Mitglieder: Teams, Plätze, Admin-Rechte
 import { html, useState } from '../../vendor/preact-htm.js';
-import { Msg, rpc, useAction } from '../../lib.js';
+import { ask, Msg, rpc, useAction } from '../../lib.js';
 
 export function Members({ c }) {
   const link = `${location.origin}${location.pathname}#/join/${c.league.invite_code}`;
@@ -19,9 +19,9 @@ export function Members({ c }) {
         ${!m.user_id ? html`<span class="tag">frei – per Einladungslink übernehmbar</span>` : ''}</span>
       <span class="row">
         ${m.user_id && m.user_id !== c.league.admin_user && html`<button class="small ghost"
-          onClick=${() => confirm(`Admin-Rechte an ${m.team_name} übertragen?`) && act('transfer_admin', { p_league: c.league.id, p_manager: m.id }, 'Übertragen.')}>Zum Admin machen</button>`}
+          onClick=${() => ask(`Admin-Rechte an ${m.team_name} übertragen?`) && act('transfer_admin', { p_league: c.league.id, p_manager: m.id }, 'Übertragen.')}>Zum Admin machen</button>`}
         ${m.user_id !== c.league.admin_user && html`<button class="small danger"
-          onClick=${() => confirm(c.league.status === 'setup' ? `${m.team_name} entfernen?` : `${m.team_name} vom Konto lösen? Der Kader bleibt und kann von einem Nachfolger übernommen werden.`)
+          onClick=${() => ask(c.league.status === 'setup' ? `${m.team_name} entfernen?` : `${m.team_name} vom Konto lösen? Der Kader bleibt und kann von einem Nachfolger übernommen werden.`)
             && act('remove_manager', { p_league: c.league.id, p_manager: m.id })}>
           ${c.league.status === 'setup' ? 'Entfernen' : 'Konto lösen'}</button>`}
       </span></li>`)}</ul>
