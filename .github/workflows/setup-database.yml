@@ -18,7 +18,7 @@ jobs:
   migrate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Prüfen, ob der Zugang hinterlegt ist
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

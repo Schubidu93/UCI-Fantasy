@@ -59,6 +59,9 @@ richtet `.claude/hooks/session-start.sh` Pakete und das Test-PostgreSQL ein.
    Ergebnis steht im Job-Log. Für einen Überblick: „Datenstand prüfen“ (`db-status.yml`).
 4. Dem Nutzer sagen, dass er die App neu laden soll (installierte App: ganz schließen und neu öffnen).
 
+- Updates: `.github/dependabot.yml` öffnet monatlich Pull Requests für neue Versionen (Actions, npm, pip; Sicherheitsupdates sofort).
+  Prüfen wie jede Änderung (Tests grün, ggf. Hinweise in den Release Notes) und mergen; `web/vendor/` wird von Hand erneuert.
+
 ## Lokal testen
 
 - `npm run lint`: TypeScript (`tsc`) und ESLint für den App-Code in `web/` (`eslint.config.mjs`, gemeinsam): unbekannte Namen
