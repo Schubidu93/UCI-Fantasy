@@ -9,12 +9,13 @@ import { SPORT } from '../../sport/index.js';
 export function Settings({ c }) {
   const l = c.league;
   const locked = l.status !== 'setup';
-  const [f, setF] = useState(settingsInit(l));
+  const [f, setF] = useState({ table_mode: l.table_mode, ...settingsInit(l) });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const a = useAction();
   const save = (e) => {
     e.preventDefault();
     const s = { name: f.name, scoring_mode: f.scoring_mode, waiver_mode: f.waiver_mode, transfer_mode: f.transfer_mode, season_end: f.season_end,
+      ...(f.table_mode !== l.table_mode ? { table_mode: f.table_mode } : {}),
       ...settingsPayload(f, { locked }) };
     if (!locked) Object.assign(s, {
       max_managers: +f.max_managers, roster_size: +f.roster_size,
@@ -26,7 +27,7 @@ export function Settings({ c }) {
     <form class="stack" onSubmit=${save}>
       <label>Name der Liga<input value=${f.name} onInput=${set('name')} /></label>
       <${LeagueSettingsFields} f=${f} set=${set} locked=${locked} />
-      ${locked && html`<p class="muted small">Nach dem Draft sind nur noch Wertungsmodus (gilt ab dem nächsten Stichtag), Transfers, ${SPORT.waiver}-Modus und Saisonende änderbar.
+      ${locked && html`<p class="muted small">Nach dem Draft sind nur noch Wertungsmodus (gilt ab dem nächsten Stichtag), Transfers, ${SPORT.waiver}-Modus, Saisonende und – bis zum ersten Spieltag – die Tabelle änderbar.
         Beim Wechsel der Transfers werden die Standardfristen künftiger Spieltage neu gesetzt.</p>`}
       <div class="row"><button class="primary" disabled=${a.busy}>Speichern</button></div>
       <${Msg} msg=${a.msg} />
