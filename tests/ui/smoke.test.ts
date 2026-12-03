@@ -1,7 +1,7 @@
 // Oberflächentest (beide Apps gleich): Beispieldaten anlegen, Supabase-Nachbau und App starten und dann in der
 // iPhone-Ansicht jeden Bereich, jeden Unterreiter, jeden Admin-Bereich und ein Profil öffnen. Jeder JavaScript-Fehler
 // und jede fehlgeschlagene Anfrage lässt den Test scheitern. Die Seiten werden über die Navigation der App gefunden.
-// Dazu die wichtigsten Abläufe per Klick: Wechsel-/Waiver-Antrag, Tausch anbieten, Snake-Pick mit Ja/Nein
+// Dazu die wichtigsten Abläufe per Klick: Wechsel-/Waiver-Antrag, Tausch anbieten, Snake-Draft (vormerken, Pick mit Ja/Nein)
 // (Ergebnis wird in der Datenbank geprüft).
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { createServer, type Server } from "node:http";
@@ -174,6 +174,10 @@ describe("Abläufe per Klick (iPhone)", () => {
     await c.end();
 
     await open(`/league/${L}/draft`);
+    // vormerken (☆) landet in der eigenen Vormerkliste
+    await page.getByRole("button", { name: "vormerken" }).first().click();
+    await expect.poll(() => count("draft_queue", L)).toBe(1);
+    await expect.poll(() => page.locator(".queue li").count()).toBe(1);
     const choose = page.locator(".picker button", { hasText: "Wählen" }).first();
     await choose.click();
     await expect.poll(() => page.locator(".confirm-pick").innerText()).toContain("draften?");

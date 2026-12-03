@@ -48,7 +48,7 @@ export function Rules({ c }) {
       <ul>
         ${l.draft_mode === 'snake' ? html`
           <li>Reihum je ein Fahrer, jede Runde in umgekehrter Reihenfolge (1–2–3, 3–2–1). Startreihenfolge wird ausgelost.</li>
-          <li>${l.bid_seconds} Sekunden pro Pick – sonst wird automatisch der beste freie Fahrer nach UCI-Rang gewählt.</li>
+          <li>${l.bid_seconds} Sekunden pro Pick – sonst wird der oberste noch freie Fahrer deiner Vormerkliste gewählt, ohne Liste automatisch der beste freie Fahrer nach UCI-Rang.</li>
           <li>Fahrer kosten nichts${l.waiver_mode === 'faab' ? `; die ${l.budget} Punkte bleiben für FAAB-Waiver` : ''}.</li>`
         : l.draft_mode === 'live' ? html`
           <li><strong>${l.budget} Budgetpunkte</strong> pro Manager. Fahrer kommen ${l.draft_order === 'ranking' ? 'nach UCI-Rang' : 'reihum nominiert'} unter den Hammer.</li>

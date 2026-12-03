@@ -295,6 +295,15 @@ create table if not exists draft_sealed (
   primary key (league_id, manager_id)
 );
 
+-- Snake-Draft: Vormerkliste je Manager (pos = Reihenfolge); bei Zeitablauf wird der erste noch freie gepickt
+create table if not exists draft_queue (
+  league_id  uuid not null references leagues (id) on delete cascade,
+  manager_id uuid not null references managers (id) on delete cascade,
+  athlete_id text not null references athletes (id) on delete cascade,
+  pos        int  not null,
+  primary key (manager_id, athlete_id)
+);
+
 create table if not exists draft_lots (
   id         bigint generated always as identity primary key,
   league_id  uuid not null references leagues (id) on delete cascade,
