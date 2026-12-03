@@ -63,8 +63,14 @@ select login(1);
 select is(jsonb_array_length(manager_profile('00000000-0000-0000-0000-0000000000f2') -> 'seasons'), 2, 'Profil zeigt laufende Saison und Vorsaison');
 select is((manager_profile('00000000-0000-0000-0000-0000000000f2') -> 'seasons' -> 1 ->> 'champion')::boolean, true, 'Titel der Vorsaison');
 select ok(manager_profile(manager(1)) -> 'best' ? 'draft', 'Bester Draft-Pick mit Punkten');
+-- Für wen ein Ergebnis gezählt hat (Markierung in Ergebnislisten)
+select ok(exists (select 1 from result_owners(league()) where manager_id = manager(1)), 'Ergebnisse, die für Manager A gezählt haben');
+select is((select count(*)::int from result_owners(league())), (select count(distinct (athlete_id, competition_id))::int from _score_rows(league())),
+  'Je Sportler und Wettkampf ein Team');
+select is((select count(*)::int from result_owners(league(), array['gibt-es-nicht'])), 0, 'Filter auf Wettkämpfe');
 select set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
 select throws_ok($$select manager_profile(manager(1))$$, 'P0001', 'Du bist kein Mitglied dieser Liga.', 'Profil nur für Mitglieder der Liga');
+select throws_ok($$select * from result_owners(league())$$, 'P0001', 'Du bist kein Mitglied dieser Liga.', 'Zuordnung nur für Mitglieder');
 update leagues set status = 'active' where id = league();
 -- Tabellenmodus nur bis zum ersten Spieltag änderbar
 select login(1);

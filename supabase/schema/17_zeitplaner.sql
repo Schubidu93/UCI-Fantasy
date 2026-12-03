@@ -239,6 +239,20 @@ language sql stable security definer set search_path = public as $$
     from mine l left join champ c on c.id = l.id;
 $$;
 
+-- Für wen hat ein Ergebnis gezählt? Je Sportler und Wettkampf das Team, dem es in der Liga Punkte gebracht hat
+-- (im Kader und ggf. aufgestellt, für einen Spieltag) – Markierung in Ergebnislisten (nicht der heutige Besitzer)
+create or replace function result_owners(p_league uuid, p_competitions text[] default null)
+returns table (athlete_id text, competition_id text, manager_id uuid)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_member(p_league) then raise exception 'Du bist kein Mitglied dieser Liga.'; end if;
+  return query
+  select distinct on (s.athlete_id, s.competition_id) s.athlete_id, s.competition_id, s.manager_id
+    from _score_rows(p_league) s
+   where p_competitions is null or s.competition_id = any (p_competitions)
+   order by s.athlete_id, s.competition_id, s.points desc;
+end $$;
+
 -- Manager-Profil (Team-Reiter): Saisons dieses Teams über die Vorsaisons (managers.prev_manager) mit Platz und Titel,
 -- dazu die punktbesten Zugänge der laufenden Saison je Weg (Draft, Tausch, Wechsel/Waiver bzw. freie Phase)
 create or replace function manager_profile(p_manager uuid) returns jsonb
