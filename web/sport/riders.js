@@ -41,10 +41,10 @@ export function Riders({ c }) {
 
   return html`<section class="card">
     <div class="row between"><h2>Fahrer</h2><span class="muted small">${list.length} Fahrer · UCI-Punkte ${recent ? 'letzte 30 Tage' : year}</span></div>
-    ${c.league.status === 'active' && html`<div class="row"><button class=${`small ${recent && owner === 'free' ? 'primary' : ''}`}
+    ${c.league.status === 'active' && html`<div class="row"><button title="frei, meiste Punkte der letzten 30 Tage" class=${`small ${recent && owner === 'free' ? 'primary' : ''}`}
       onClick=${() => { if (recent && owner === 'free') { setSort(String(new Date().getFullYear())); setOwner(''); } else { setSort('recent'); setOwner('free'); } setLimit(100); }}>
       🔥 Heiße freie Fahrer</button>
-      <span class="muted small">frei, meiste Punkte der letzten 30 Tage</span></div>`}
+</div>`}
     <div class="filters">
       <input type="search" placeholder="Name" value=${term} onInput=${(e) => { setTerm(e.target.value); setLimit(100); }} />
       <${SearchSelect} value=${team} onChange=${setTeam} options=${teams} label=${teamName} placeholder="Team (z. B. UAE)" />
@@ -61,16 +61,18 @@ export function Riders({ c }) {
       </select>
     </div>
     <div class="scroll-x"><table class="tbl people-tbl">
-      <thead><tr><th class="num hide-sm col-no">#</th><th>Fahrer</th><th class="col-owner">Kader</th><th class="num hide-sm col-res">Ergebnisse</th><th class="num col-pts" title=${recent ? 'UCI-Punkte der letzten 30 Tage' : `UCI-Punkte ${year}`}>Pkt.</th></tr></thead>
+      <thead><tr><th class="num hide-sm col-no">#</th><th>Fahrer</th><th class="col-owner hide-sm">Kader</th><th class="num hide-sm col-res">Ergebnisse</th><th class="num col-pts" title=${recent ? 'UCI-Punkte der letzten 30 Tage' : `UCI-Punkte ${year}`}>Pkt.</th></tr></thead>
       <tbody>${list.slice(0, limit).map((r, i) => {
         const m = c.managerMap[c.owner[r.id]];
         const p = pmap[r.id];
+        // Kader: am Handy klein unter den Punkten, sonst eigene Spalte
+        const own = m ? html`<span class="owner-name">${m.team_name}</span>` : html`<span class="tag ok">frei</span>${hotSet.has(r.id) ? html` <span title="Heiß: unter den 10 freien Fahrern mit den meisten Punkten der letzten 30 Tage">🔥</span>` : ''}`;
         return html`<tr key=${r.id} class=${m && m.id === c.me?.id ? 'me' : ''}>
           <td class="num muted hide-sm">${i + 1}</td>
           <td><${RiderCell} r=${r} /></td>
-          <td class="col-owner">${m ? m.team_name : html`<span class="tag ok">frei</span>${hotSet.has(r.id) ? html` <span title="Heiß: unter den 10 freien Fahrern mit den meisten Punkten der letzten 30 Tage">🔥</span>` : ''}`}</td>
+          <td class="col-owner hide-sm">${own}</td>
           <td class="num hide-sm">${p?.results || 0}</td>
-          <td class="num"><strong>${Math.round(Number(p?.points) || 0).toLocaleString('de-DE')}</strong></td></tr>`;
+          <td class="num"><strong>${Math.round(Number(p?.points) || 0).toLocaleString('de-DE')}</strong><span class="owner-sm">${own}</span></td></tr>`;
       })}</tbody>
     </table></div>
     ${list.length > limit && html`<div class="row"><button onClick=${() => setLimit(limit + 200)}>Mehr anzeigen (${list.length - limit} weitere)</button></div>`}
