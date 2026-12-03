@@ -239,6 +239,38 @@ language sql stable security definer set search_path = public as $$
     from mine l left join champ c on c.id = l.id;
 $$;
 
+-- Manager-Profil (Team-Reiter): Saisons dieses Teams über die Vorsaisons (managers.prev_manager) mit Platz und Titel,
+-- dazu die punktbesten Zugänge der laufenden Saison je Weg (Draft, Tausch, Wechsel/Waiver bzw. freie Phase)
+create or replace function manager_profile(p_manager uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v_league uuid; v_seasons jsonb; v_best jsonb;
+begin
+  select league_id into v_league from managers where id = p_manager;
+  if v_league is null or not is_member(v_league) then raise exception 'Du bist kein Mitglied dieser Liga.'; end if;
+  with recursive chain as (
+    select m.id, m.league_id, 0 depth from managers m where m.id = p_manager
+    union all
+    select p.id, p.league_id, c.depth + 1 from chain c join managers m on m.id = c.id join managers p on p.id = m.prev_manager
+     where c.depth < 30)
+  select coalesce(jsonb_agg(jsonb_build_object('league', l.name, 'year', extract(year from l.season_end)::int, 'status', l.status,
+           'position', t."position", 'teams', (select count(*) from managers x where x.league_id = l.id), 'total', t.total,
+           'champion', l.status = 'finished' and t."position" = 1) order by c.depth), '[]')
+    into v_seasons
+    from chain c join leagues l on l.id = c.league_id
+    left join lateral (select * from _league_table(l.id) t where t.manager_id = c.id) t on true;
+  with pts as (select athlete_id, sum(points) p from _league_points(v_league) where manager_id = p_manager group by 1),
+  best as (
+    select distinct on (w.way) w.way, re.athlete_id, coalesce(pts.p, 0) p
+      from roster_entries re
+      cross join lateral (select case when re.source in ('draft', 'offline') then 'draft' when re.source = 'trade' then 'trade'
+                                      when re.source in ('waiver', 'free') then 'waiver' end way) w
+      left join pts on pts.athlete_id = re.athlete_id
+     where re.manager_id = p_manager and w.way is not null and coalesce(pts.p, 0) > 0
+     order by w.way, coalesce(pts.p, 0) desc)
+  select coalesce(jsonb_object_agg(way, jsonb_build_object('athlete_id', athlete_id, 'points', p)), '{}') into v_best from best;
+  return jsonb_build_object('seasons', v_seasons, 'best', v_best);
+end $$;
+
 -- ---- Gesundheitscheck ---------------------------------------------------------------------
 -- Läuft täglich im Ablauf „Gesundheitscheck“ (health.yml, nur lesend) gegen die echte Datenbank und liefert je Problem
 -- eine Zeile; keine Zeile = alles in Ordnung. Sportart-Werte (Abrufrhythmus) kommen aus 02_sportart.sql (_app).

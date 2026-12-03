@@ -59,6 +59,10 @@ export function useRiderPoints(gender) {
   const year = new Date().getFullYear();
   return usePointsMap(`${gender}-${year}`, () => rpcAll('athlete_points', { p_gender: gender, p_year: year }));
 }
+// … in den letzten 30 Tagen (Form, Aufstellungs-Vorschlag)
+export function useRiderPoints30d(gender) {
+  return usePointsMap(`${gender}-30d`, () => rpcAll('athlete_points_recent', { p_gender: gender, p_days: 30 }));
+}
 // … in den letzten 12 Monaten (Tausch-Bewertung: zu Jahresbeginn hat im laufenden Jahr kaum jemand Punkte)
 export function useRiderPoints12m(gender) {
   return usePointsMap(`${gender}-365d`, () => rpcAll('athlete_points_recent', { p_gender: gender, p_days: 365 }));
