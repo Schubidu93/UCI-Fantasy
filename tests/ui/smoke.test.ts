@@ -37,7 +37,8 @@ beforeAll(async () => {
   for (let i = 0; i < 50; i++) {   // warten, bis der Nachbau antwortet
     try { await fetch(`http://localhost:${API_PORT}/rest/v1/`); break; } catch { await new Promise((r) => setTimeout(r, 200)); }
   }
-  browser = await chromium.launch();
+  // lokal (z. B. Cloud-Sitzung mit fest installiertem Browser anderer Version): Pfad über PW_CHROMIUM vorgeben
+  browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const ctx = await browser.newContext({ ...devices["iPhone 13"] });
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const session = { access_token: `${b64({ alg: "none" })}.${b64({ sub: userId, role: "authenticated", exp: 9999999999 })}.x`,
@@ -188,6 +189,9 @@ describe("Abläufe per Klick (iPhone)", () => {
     await page.locator(".confirm-pick button", { hasText: "Ja, draften" }).click();
     await page.waitForLoadState("networkidle");
     await expect.poll(() => count("roster_entries", L)).toBe(1);
+    // im Profil einer freien Person: Vormerken (bzw. Draften, wenn man dran ist)
+    await page.locator(".picker .rider-name").first().click();
+    await expect.poll(() => page.locator(".draft-actions button").count()).toBeGreaterThan(0);
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
 });
