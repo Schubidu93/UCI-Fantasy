@@ -157,9 +157,13 @@ $$;
 
 create or replace function weekly_summary() returns int
 language plpgsql security definer set search_path = public as $$
-declare lg leagues; n int := 0; k int;
+declare lg leagues; n int := 0; k int; v_nl boolean; v_next uuid;
 begin
   for lg in select * from leagues where status = 'active' loop
+    v_nl := _league_lang(lg.id) = 'nl';
+    -- Duell-Modus: Gegner im laufenden bzw. nächsten Spieltag
+    v_next := case when lg.table_mode = 'duel' then
+      (select id from matchdays where league_id = lg.id and ends_on >= current_date order by starts_on, id limit 1) end;
     with week as (
       select s.manager_id, s.athlete_id, sum(s.points) pts
         from _score_rows(lg.id) s where s.result_date > current_date - 7 group by 1, 2),
@@ -169,9 +173,15 @@ begin
         from week group by 1)
     insert into notifications (user_id, title, body, url)
     select m.user_id,
-           '📊 Deine Woche: +' || _fmt_pts(p.total) || ' Punkte',
-           lg.name || ': Platz ' || t."position" || ' von ' || (select count(*) from managers where league_id = lg.id)
-             || coalesce(' · bester ' || _word('one') || ' ' || _rname(p.best_rider) || ' (+' || _fmt_pts(p.best_pts) || ')', ' · diese Woche keine Punkte'),
+           case when v_nl then '📊 Jouw week: +' || _fmt_pts(p.total) || ' punten'
+                else '📊 Deine Woche: +' || _fmt_pts(p.total) || ' Punkte' end,
+           lg.name || case when v_nl then ': plaats ' else ': Platz ' end || t."position"
+             || case when v_nl then ' van ' else ' von ' end || (select count(*) from managers where league_id = lg.id)
+             || case when v_nl then coalesce(' · beste atleet ' || _rname(p.best_rider) || ' (+' || _fmt_pts(p.best_pts) || ')', ' · deze week geen punten')
+                     else coalesce(' · bester ' || _word('one') || ' ' || _rname(p.best_rider) || ' (+' || _fmt_pts(p.best_pts) || ')', ' · diese Woche keine Punkte') end
+             || coalesce((select case when v_nl then ' · volgende tegenstander: ' else ' · nächster Gegner: ' end || o.team_name
+                            from _duel_pairs(lg.id) dp join managers o on o.id = dp.opponent_id
+                           where dp.matchday_id = v_next and dp.manager_id = m.id), ''),
            '#/league/' || lg.id || '/home'
       from managers m
       join _league_table(lg.id) t on t.manager_id = m.id

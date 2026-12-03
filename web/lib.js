@@ -43,19 +43,25 @@ export function cached(key, load, minutes = 5) {
   return promise;
 }
 
-// Punkte aller Personen (Athleten bzw. Fahrer) im laufenden Jahr (einmal pro Wertung geladen und zwischengespeichert)
+// Punkte aller Personen (Athleten bzw. Fahrer) je Person, einmal geladen und zwischengespeichert
 const pointsCache = {};
-export function useRiderPoints(gender) {
-  const year = new Date().getFullYear();
-  const key = `${gender}-${year}`;
+function usePointsMap(key, load) {
   const [map, setMap] = useState(pointsCache[key] || null);
   useEffect(() => {
     if (pointsCache[key]) return;
-    rpcAll('athlete_points', { p_gender: gender, p_year: year })
-      .then((rows) => { pointsCache[key] = Object.fromEntries(rows.map((r) => [r.athlete_id, Number(r.points)])); setMap(pointsCache[key]); })
+    load().then((rows) => { pointsCache[key] = Object.fromEntries(rows.map((r) => [r.athlete_id, Number(r.points)])); setMap(pointsCache[key]); })
       .catch(() => setMap({}));
   }, [key]);
   return map || {};
+}
+// … im laufenden Jahr
+export function useRiderPoints(gender) {
+  const year = new Date().getFullYear();
+  return usePointsMap(`${gender}-${year}`, () => rpcAll('athlete_points', { p_gender: gender, p_year: year }));
+}
+// … in den letzten 12 Monaten (Tausch-Bewertung: zu Jahresbeginn hat im laufenden Jahr kaum jemand Punkte)
+export function useRiderPoints12m(gender) {
+  return usePointsMap(`${gender}-365d`, () => rpcAll('athlete_points_recent', { p_gender: gender, p_days: 365 }));
 }
 
 // ---- Formatierung --------------------------------------------------------

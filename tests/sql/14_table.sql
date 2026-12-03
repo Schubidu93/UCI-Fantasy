@@ -30,6 +30,15 @@ select is((select "position" from _league_table(league()) where manager_id = man
 insert into matchdays (id, league_id, name, starts_on, ends_on, deadline, status, waivers_done, locked)
 values (matchday(3), league(), 'S3', current_date - 2, current_date + 3, now() - interval '3 days', 'running', true, true);
 select ok((select result from _duel_results(league()) where matchday_id = matchday(3) and manager_id = manager(1)) is null, 'Laufender Spieltag: noch kein Ergebnis');
+-- Push nach dem Spieltag mit Duell-Ergebnis; die Wochen-Zusammenfassung nennt den nächsten Gegner
+insert into push_subscriptions (endpoint, user_id, p256dh, auth) values ('e1', user_id(1), 'k', 'a');
+update matchdays set status = 'running' where id = matchday(2);
+select run_maintenance();
+select ok(exists (select 1 from notifications where user_id = user_id(1) and title = '🏁 S2 abgeschlossen'
+  and body = 'Unentschieden ' || _fmt_pts(20) || ':' || _fmt_pts(20) || ' gegen Manager B · ' || _fmt_pts(20) || ' Punkte · Gesamt Platz 1'),
+  'Push „Spieltag abgeschlossen“ mit Duell-Ergebnis');
+select is(weekly_summary(), 1, 'Wochen-Zusammenfassung');
+select ok(exists (select 1 from notifications where title like '📊%' and body like '% · nächster Gegner: Manager B'), 'Nächster Gegner (S3) steht drin');
 -- drei Manager: je Spieltag einer spielfrei, nach drei Spieltagen hat jeder gegen jeden gespielt
 insert into managers (id, league_id, user_id, team_name, budget_left) values ('00000000-0000-0000-0000-0000000000c9', league(), user_id(3), 'Manager C2', 100);
 select is((select count(*)::int from _duel_pairs(league()) where matchday_id = matchday(1)), 2, 'Drei Manager: ein Duell, einer spielfrei');
