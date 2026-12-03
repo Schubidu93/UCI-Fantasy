@@ -44,7 +44,7 @@
   "tests/sql/_tap.sql": "bf82c6e041cf0545",
   "tests/supabase-stub.sql": "fd01d58c3044bcb4",
   "tests/ui/mock-api.ts": "db245d1d3863fd64",
-  "tests/ui/smoke.test.ts": "bea51802b583006c",
+  "tests/ui/smoke.test.ts": "661e73049cbb0eb8",
   "tests/upgrade.test.ts": "137f73fb975b1fa7",
   "tests/workflows.test.ts": "ddb6de0966fc3c57",
   "tsconfig.json": "7eae5139019e7d40",

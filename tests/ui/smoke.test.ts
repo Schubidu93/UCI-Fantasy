@@ -1,12 +1,15 @@
 // Oberflächentest (beide Apps gleich): Beispieldaten anlegen, Supabase-Nachbau und App starten und dann in der
 // iPhone-Ansicht jeden Bereich, jeden Unterreiter, jeden Admin-Bereich und ein Profil öffnen. Jeder JavaScript-Fehler
 // und jede fehlgeschlagene Anfrage lässt den Test scheitern. Die Seiten werden über die Navigation der App gefunden.
+// Dazu die wichtigsten Abläufe per Klick: Wechsel-/Waiver-Antrag, Tausch anbieten, Snake-Pick mit Ja/Nein
+// (Ergebnis wird in der Datenbank geprüft).
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
+import pg from "pg";
 import { chromium, devices, type Browser, type Page } from "playwright";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://postgres@localhost:54329/postgres?host=/tmp/fa-pg";
@@ -42,9 +45,16 @@ beforeAll(async () => {
   await ctx.addInitScript((s) => localStorage.setItem("sb-localhost-auth-token", s), JSON.stringify(session));
   page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`Fehler: ${e.message}`));
-  page.on("console", (m) => { if (m.type() === "error" && !/WebSocket|realtime/.test(m.text())) errors.push(`Konsole: ${m.text()}`); });
+  page.on("console", (m) => { if (m.type() === "error" && !/WebSocket|realtime|navigator\.vibrate/.test(m.text())) errors.push(`Konsole: ${m.text()}`); });
   page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("/realtime/")) errors.push(`HTTP ${r.status()}: ${r.url()}`); });
 }, 120_000);
+
+// Datenbank direkt (Ablauf-Tests: Ausgangslage anlegen, Ergebnis prüfen)
+async function sql<T = Record<string, unknown>>(query: string, params: unknown[] = []): Promise<T[]> {
+  const c = new pg.Client({ connectionString: dbUrl() });
+  await c.connect();
+  try { return (await c.query(query, params)).rows as T[]; } finally { await c.end(); }
+}
 
 afterAll(async () => {
   await browser?.close();
@@ -105,5 +115,75 @@ describe("Oberfläche (iPhone)", () => {
     await page.waitForTimeout(800);
     expect(await page.locator(".modal, [role=dialog]").count()).toBeGreaterThan(0);
     expect(errors).toEqual([]);
+  });
+});
+
+describe("Abläufe per Klick (iPhone)", () => {
+  // frisch laden: ein offenes Fenster (z. B. Profil aus dem Test davor) würde Klicks abfangen
+  beforeEach(async () => { await page.goto("about:blank"); });
+  const mainLeague = async () => (await sql<{ id: string }>("select id from leagues where status = 'active' order by created_at limit 1"))[0].id;
+  const count = async (table: string, league: string) =>
+    Number((await sql<{ n: string }>(`select count(*) n from ${table} where league_id = $1`, [league]))[0].n);
+
+  it("Antrag auf einen freien Platz stellen (bzw. in der freien Phase sofort holen)", async () => {
+    const L = await mainLeague();
+    // einen freien Platz schaffen (in den Beispieldaten kann jede Person vergeben sein): ein fremder Kaderplatz wird frei
+    await sql(`delete from roster_entries where id = (select r.id from roster_entries r join managers m on m.id = r.manager_id
+                where r.league_id = $1 and m.user_id <> $2 order by r.id limit 1)`, [L, userId]);
+    const before = (await count("waiver_claims", L)) + (await count("roster_entries", L));
+    await open(`/league/${L}/waiver`);
+    await page.getByRole("button", { name: /^(Antrag|Holen)$/ }).first().click();
+    await page.getByRole("button", { name: /^(Antrag stellen|Jetzt tauschen)$/ }).click();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
+    expect((await count("waiver_claims", L)) + (await count("roster_entries", L))).toBeGreaterThan(before);   // Antrag bzw. sofort geholt
+    expect(errors).toEqual([]);
+  });
+
+  it("Tausch anbieten", async () => {
+    const L = await mainLeague();
+    const before = await count("trades", L);
+    await open(`/league/${L}/team`);
+    await page.locator("summary", { hasText: "Neues Angebot" }).click();
+    const partner = page.locator("label", { hasText: "Tauschpartner" }).locator("select");
+    await partner.selectOption({ index: 1 });
+    const col = (h: string) => page.locator(".grid2 > div", { has: page.locator("h4", { hasText: h }) }).locator("input[type=checkbox]");
+    await col("Ich gebe").first().check();
+    await col("Ich bekomme").first().check();
+    await page.locator("button", { hasText: "Angebot senden" }).click();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
+    expect(await count("trades", L)).toBe(before + 1);
+    expect(errors).toEqual([]);
+  });
+
+  it("Snake-Draft: Pick erst nach „Ja“, „Nein“ bricht ab", async () => {
+    // eigene Liga im laufenden Snake-Draft (die Admin-Nutzerin darf auch für andere picken)
+    const [me] = await sql<{ id: string }>("select id from auth.users where id = $1", [userId]);
+    const [other] = await sql<{ id: string }>("select id from auth.users where id <> $1 order by email limit 1", [userId]);
+    const c = new pg.Client({ connectionString: dbUrl() });
+    await c.connect();
+    const as = (u: string) => c.query("select set_config('request.jwt.claim.sub', $1, false)", [u]);
+    await as(me.id);
+    const L = (await c.query("select create_league('Draft-Test', 'Team A', $1) id", [{ draft_mode: "snake", bid_seconds: 600 }])).rows[0].id;
+    const code = (await c.query("select invite_code from leagues where id = $1", [L])).rows[0].invite_code;
+    await as(other.id);
+    await c.query("select join_league($1, 'Team B')", [code]);
+    await as(me.id);
+    await c.query("select start_draft($1)", [L]);
+    await c.end();
+
+    await open(`/league/${L}/draft`);
+    const choose = page.locator(".picker button", { hasText: "Wählen" }).first();
+    await choose.click();
+    await expect.poll(() => page.locator(".confirm-pick").innerText()).toContain("draften?");
+    await page.locator(".confirm-pick button", { hasText: "Nein" }).click();
+    expect(await page.locator(".confirm-pick").count()).toBe(0);
+    expect(await count("roster_entries", L)).toBe(0);
+    await choose.click();
+    await page.locator(".confirm-pick button", { hasText: "Ja, draften" }).click();
+    await page.waitForLoadState("networkidle");
+    await expect.poll(() => count("roster_entries", L)).toBe(1);
+    expect(errors, JSON.stringify(errors)).toEqual([]);
   });
 });
