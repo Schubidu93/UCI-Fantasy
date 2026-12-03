@@ -41,6 +41,7 @@
   sportartspezifische Gestaltung in `web/sport/style.css`.
   Gemeinsam sind auch `datasync/db.py`, `send_push.py`, `send_feedback.py` (App-Name aus `datasync/app_info.py`), `web/vendor/`,
   `tsconfig.json` und der Testablauf `ci.yml`; ihre Tests stehen in `tests/datasync/test_common.py`.
+- Rückfragen nur über `ask()` (`web/lib.js`; übersetzt in Athletics Fantasy für NL-Ligen), nie `confirm()`.
 - Tests: `tests/sql/NN_*.sql` (Spiellogik, in beiden Apps gleich), `tests/*.test.ts` (u. a. `workflows.test.ts`: jeder von der
   Datenbank gestartete Ablauf existiert), Oberflächentest `tests/ui/smoke.test.ts`
   (öffnet alle Seiten in der iPhone-Ansicht und scheitert bei jedem Fehler; dazu Abläufe per Klick mit Prüfung in der Datenbank:

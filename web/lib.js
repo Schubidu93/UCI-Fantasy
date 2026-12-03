@@ -2,6 +2,7 @@
 import { html, useState, useEffect, useCallback, useRef } from './vendor/preact-htm.js';
 import cfg from './config.js';
 import { SPORT } from './sport/config.js';
+import { tr } from './i18n.js';
 
 export const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
 
@@ -164,6 +165,9 @@ export const Loading = ({ error }) =>
   error ? html`<p class="note err">${error}</p>` : html`<p class="muted">Lädt …</p>`;
 
 // Profil einer Person öffnen (Ergebnisse und Punkte der Saison), siehe sport/rider.js
+/** Rückfrage mit OK/Abbrechen in der Sprache der Liga (Browser-Abfragen übersetzt die Seite sonst nicht) */
+export const ask = (text) => confirm(tr(text));
+
 export const openRider = (slug) => dispatchEvent(new CustomEvent('rider:open', { detail: slug }));
 
 // Teamnamen lesbarer: "UAE TEAM EMIRATES XRG" → "UAE Team Emirates XRG" (bekannte Kürzel bleiben groß)
