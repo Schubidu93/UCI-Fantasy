@@ -134,7 +134,7 @@ describe("Oberfläche (iPhone)", () => {
     await page.waitForLoadState("networkidle");
     expect(await page.locator(".modal").count()).toBe(0);
     expect(new URL(page.url()).hash).toBe(`#${href}`);
-    expect(await page.locator("select").first().inputValue()).toBe(href.split("/").pop());
+    await expect.poll(() => page.locator("label.inline select").first().inputValue()).toBe(href.split("/").pop());
     expect(errors).toEqual([]);
   });
 
