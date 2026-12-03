@@ -1,5 +1,6 @@
-# Monatliche Update-Hinweise als Pull Request (Sicherheitsupdates sofort): Bausteine der Abläufe (GitHub Actions),
-# Pakete für Datenabruf und Tests (npm) und Python-Pakete. Übernommen wird nur mit grünen Tests (siehe CLAUDE.md).
+# Monatliche Update-Hinweise als je ein gebündelter Pull Request (Sicherheitsupdates sofort): Bausteine der Abläufe
+# (GitHub Actions), Pakete für Datenabruf und Tests (npm) und Python-Pakete. Große Versionssprünge (Major) von npm/pip
+# kommen nicht automatisch – die bewusst von Hand. Übernommen wird nur mit grünen Tests (siehe CLAUDE.md).
 # web/vendor/ (Preact, Supabase im Browser) liegt fest im Projekt und wird von Hand erneuert.
 version: 2
 updates:
@@ -10,8 +11,10 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: monthly }
-    groups: { npm: { patterns: ["*"], update-types: [minor, patch] } }
+    groups: { npm: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: pip
     directory: /datasync
     schedule: { interval: monthly }
     groups: { pip: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
