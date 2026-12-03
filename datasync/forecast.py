@@ -33,8 +33,8 @@ TYPE_LABEL = {"sprint": "Massensprint", "hilly": "kleine Gruppe", "hard": "schwe
               "gc": "Gesamtwertung", "points": "Punktewertung", "kom": "Bergwertung"}
 HALF_LIFE = 365          # Tage
 SHRINK = 2.0             # so viele „leere“ Starts zieht jede Stärke zur Mitte
-ALPHA = float(os.environ.get("FORECAST_ALPHA", "9"))    # wie stark die Stärke gegenüber dem Zufall zählt
-BLEND = float(os.environ.get("FORECAST_BLEND", "0"))    # Anteil der Gesamtstärke (alle Typen) an der Typ-Stärke
+ALPHA = float(os.environ.get("FORECAST_ALPHA", "15"))    # wie stark die Stärke gegenüber dem Zufall zählt
+BLEND = float(os.environ.get("FORECAST_BLEND", "0.6"))    # Anteil der Gesamtstärke (alle Typen) an der Typ-Stärke
 P_REPEAT = 0.75          # Startwahrscheinlichkeit, wenn im Vorjahr dabei
 
 
