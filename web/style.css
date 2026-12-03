@@ -351,7 +351,7 @@ label.sort-select select { width: auto; padding: 4px 8px; font-size: .9rem; }
 .people-tbl { width: 100%; table-layout: fixed; }
 .people-tbl .col-no { width: 2.6em; }
 .people-tbl .col-res { width: 6em; }
-.people-tbl .col-owner { width: 5.8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-tbl .col-owner { width: 7.5em; overflow-wrap: break-word; hyphens: auto; }
 .people-tbl .col-pts { width: 4.6em; }
 .people-tbl td { overflow: hidden; }
 .people-tbl td:nth-child(5), .people-tbl td.num { white-space: nowrap; }
@@ -360,11 +360,14 @@ label.sort-select select { width: auto; padding: 4px 8px; font-size: .9rem; }
 /* eigene Personen: schmaler Akzentstreifen und ein Hauch Farbe statt voller Fläche */
 .people-tbl tr.me td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .people-tbl tr.me td:nth-child(2) { box-shadow: inset 3px 0 0 var(--accent); padding-left: 9px; }
+.people-tbl .owner-name { color: var(--muted); text-decoration: none; }
 .people-tbl tr.me .owner-name { color: var(--accent); font-weight: 600; }
+.owner-line a { color: var(--accent); }
 @media (max-width: 720px) {
-  .people-tbl .col-pts { width: 6.4em; }
-  .people-tbl .owner-sm { display: block; margin-top: 3px; font-size: .72rem; font-weight: 500; color: var(--muted);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .people-tbl .col-pts { width: 7.2em; }
+  /* Teamname ganz ausschreiben: lieber zweizeilig als abgeschnitten */
+  .people-tbl .owner-sm { display: block; margin-top: 3px; font-size: .72rem; font-weight: 500; line-height: 1.25;
+    white-space: normal; overflow-wrap: break-word; hyphens: auto; }
   .people-tbl .owner-sm .tag { font-size: .68rem; padding: 0 6px; }
 }
 /* Admin-Spieltage als Liste statt breiter Tabelle */
