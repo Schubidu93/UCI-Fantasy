@@ -58,6 +58,13 @@ insert into managers (id, league_id, user_id, team_name, budget_left, prev_manag
 values ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f1', user_id(1), 'Manager A', 100, manager(1));
 select is((select defender from league_champions() where league_id = '00000000-0000-0000-0000-0000000000f1'), '00000000-0000-0000-0000-0000000000f2'::uuid,
   'Titelverteidiger in der neuen Saison');
+-- Manager-Profil: Saisons über die Vorsaison mit Titel, bester Draft-Pick; nur für Mitglieder
+select login(1);
+select is(jsonb_array_length(manager_profile('00000000-0000-0000-0000-0000000000f2') -> 'seasons'), 2, 'Profil zeigt laufende Saison und Vorsaison');
+select is((manager_profile('00000000-0000-0000-0000-0000000000f2') -> 'seasons' -> 1 ->> 'champion')::boolean, true, 'Titel der Vorsaison');
+select ok(manager_profile(manager(1)) -> 'best' ? 'draft', 'Bester Draft-Pick mit Punkten');
+select set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
+select throws_ok($$select manager_profile(manager(1))$$, 'P0001', 'Du bist kein Mitglied dieser Liga.', 'Profil nur für Mitglieder der Liga');
 update leagues set status = 'active' where id = league();
 -- Tabellenmodus nur bis zum ersten Spieltag änderbar
 select login(1);

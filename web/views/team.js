@@ -23,9 +23,30 @@ export function Team({ c, sub }) {
     </div>
     ${!pts.data ? html`<${Loading} error=${pts.error} />` : html`<${Roster} c=${c} managerId=${mid} points=${pts.data} />`}
     ${isMe && c.league.scoring_mode === 'lineup' && html`<${Lineup} c=${c} />`}
+    ${m && html`<${ManagerProfile} c=${c} managerId=${mid} key=${mid} />`}
     ${isMe && html`<${TeamName} c=${c} />`}
     ${c.league.status === 'active' && c.me && html`<${Trades} c=${c} />`}
   </div>`;
+}
+
+// Manager-Profil: Saisons (mit Vorsaisons), Titel und die punktbesten Zugänge je Weg
+function ManagerProfile({ c, managerId }) {
+  const prof = useLoad(() => rpc('manager_profile', { p_manager: managerId }), [managerId]);
+  if (!prof.data) return prof.error ? html`<${Loading} error=${prof.error} />` : null;
+  const { seasons, best } = prof.data;
+  const titles = seasons.filter((x) => x.champion).length;
+  const name = (id) => c.riderMap[id]?.name || id;
+  const ways = [['draft', 'Bester Draft-Pick'], ['trade', 'Bester Zugang per Tausch'], ['waiver', `Bester Zugang per ${SPORT.waiver}`]]
+    .filter(([k]) => best[k]);
+  return html`<section class="card">
+    <div class="row between"><h3>Manager-Profil</h3>${titles > 0 && html`<span title="Titel">${'🏆'.repeat(Math.min(titles, 5))}</span>`}</div>
+    <ul class="list compact">${seasons.map((x, i) => html`<li key=${i}>
+      <span>${x.year} · ${x.league}${x.champion ? ' 🏆' : ''}</span>
+      <span class="muted">${!x.position ? '–' : x.status === 'finished' ? `Platz ${x.position} von ${x.teams} · ${fmtPts(x.total)} Pkt.`
+        : `läuft: Platz ${x.position} von ${x.teams} · ${fmtPts(x.total)} Pkt.`}</span></li>`)}</ul>
+    ${ways.length > 0 && html`<ul class="list compact">${ways.map(([k, label]) => html`<li key=${k}>
+      <span>${label}</span><span><strong>${name(best[k].athlete_id)}</strong> <span class="muted">${fmtPts(best[k].points)} Pkt.</span></span></li>`)}</ul>`}
+  </section>`;
 }
 
 function Roster({ c, managerId, points }) {
