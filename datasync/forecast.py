@@ -298,13 +298,14 @@ def simulate(template, probs, strength, sims=400, seed=1):
             {a: gc_rank[a] / gc_n[a] for a in gc_n})
 
 
-def forecast_race(data, comp_id, cutoff, sims):
+def forecast_race(data, comp_id, cutoff, sims, startlist=None):
+    """startlist: bekannte Starter (dann sicher dabei, sonst niemand) – ohne: Startwahrscheinlichkeit geschätzt."""
     prev = previous_edition(data, comp_id)
     if not prev:
         return None
     template = data.races[prev]
     field = len(data.starters(prev)) or 150
-    probs = start_probs(data, prev, cutoff, field)
+    probs = {a: 1.0 for a in startlist} if startlist else start_probs(data, prev, cutoff, field)
     st = strengths_cached(data, cutoff)
     pts, gc = simulate(template, probs, st, sims=sims, seed=zlib.crc32(comp_id.encode()))
     return {"prev": prev, "points": pts, "gc": gc, "probs": probs,
@@ -355,9 +356,14 @@ def backtest(data, comp_id, sims):
     naive = {a: p for a, p in data.actual_points(fc["prev"]).items() if p > 0}
     riders = set(actual) | set(naive) | {a for a, p in fc["points"].items() if p >= 1}
     act = [actual.get(a, 0.0) for a in riders]
+    # Gegenprobe mit der echten Startliste: Wie gut ist das Modell, wenn man weiß, wer fährt?
+    known = forecast_race(data, comp_id, start, sims, startlist=data.starters(comp_id))
+    started = data.starters(comp_id)
     return {"rho": spearman([fc["points"].get(a, 0.0) for a in riders], act),
             "rho_naive": spearman([naive.get(a, 0.0) for a in riders], act),
-            "cap": captured(fc["points"], actual), "cap_naive": captured(naive, actual)}
+            "cap": captured(fc["points"], actual), "cap_naive": captured(naive, actual),
+            "cap_known": captured(known["points"], actual),
+            "cap_naive_known": captured({a: p for a, p in naive.items() if a in started}, actual)}
 
 
 # ---- Bericht ---------------------------------------------------------------------------------------
@@ -384,11 +390,15 @@ def report(db, genders=("men", "women"), sims=400, today=None):
                     "Punkte-Treffer: Wie viel der Punkte der 15 echten Besten holten die 15 vorhergesagten Besten? "
                     "Rangfolge: Übereinstimmung der ganzen Reihenfolge (0 = Zufall, 1 = perfekt). "
                     "Vergleich: einfach die Punkte im selben Rennen im Vorjahr.", "",
-                    "| Rennen | Punkte-Treffer | Vorjahr | Rangfolge | Vorjahr |", "|---|---|---|---|---|"]
+                    "Mit Startliste: dasselbe, wenn man vorher gewusst hätte, wer startet.", "",
+                    "| Rennen | Punkte-Treffer | Vorjahr | mit Startliste | Vorjahr mit Startliste | Rangfolge | Vorjahr |",
+                    "|---|---|---|---|---|---|---|"]
             for n, b in rows:
-                out.append(f"| {n} | {b['cap'] * 100:.0f} % | {b['cap_naive'] * 100:.0f} % | {b['rho']:.2f} | {b['rho_naive']:.2f} |")
+                out.append(f"| {n} | {b['cap'] * 100:.0f} % | {b['cap_naive'] * 100:.0f} % | {b['cap_known'] * 100:.0f} % | "
+                           f"{b['cap_naive_known'] * 100:.0f} % | {b['rho']:.2f} | {b['rho_naive']:.2f} |")
             avg = lambda k: sum(b[k] for _, b in rows if not math.isnan(b[k])) / max(1, sum(1 for _, b in rows if not math.isnan(b[k])))
             out.append(f"| **Durchschnitt** | **{avg('cap') * 100:.0f} %** | **{avg('cap_naive') * 100:.0f} %** | "
+                       f"**{avg('cap_known') * 100:.0f} %** | **{avg('cap_naive_known') * 100:.0f} %** | "
                        f"**{avg('rho'):.2f}** | **{avg('rho_naive'):.2f}** |")
             out.append("")
         # Vorhersage kommender Rennen
@@ -424,19 +434,19 @@ def report(db, genders=("men", "women"), sims=400, today=None):
 def tune(db, sims):
     """Rückblick 2026 für mehrere Einstellungen (ALPHA, BLEND) – Durchschnitt je Einstellung."""
     global ALPHA, BLEND
-    out = ["| Geschlecht | ALPHA | BLEND | Punkte-Treffer | Rangfolge |", "|---|---|---|---|---|"]
+    out = ["| Geschlecht | ALPHA | BLEND | Punkte-Treffer | mit Startliste |", "|---|---|---|---|---|"]
     for gender in ("men", "women"):
         data = Data(*load(db, gender))
         past = [c for c, v in data.comps.items() if v["start_date"][:4] == "2026" and c in data.races]
         naive = [b for b in (backtest(data, c, 10) for c in past) if b]
         out.append(f"| {gender} | Vorjahr | – | {sum(b['cap_naive'] for b in naive) / len(naive) * 100:.0f} % | "
-                   f"{sum(b['rho_naive'] for b in naive) / len(naive):.2f} |")
-        for alpha in (5, 9, 15, 25, 40, 60):
-            for blend in (0.0, 0.3, 0.6):
+                   f"{sum(b['cap_naive_known'] for b in naive) / len(naive) * 100:.0f} % |")
+        for alpha in (5, 9, 15, 25):
+            for blend in (0.3, 0.6):
                 ALPHA, BLEND = alpha, blend
                 bs = [b for b in (backtest(data, c, sims) for c in past) if b]
                 out.append(f"| {gender} | {alpha} | {blend} | {sum(b['cap'] for b in bs) / len(bs) * 100:.0f} % | "
-                           f"{sum(b['rho'] for b in bs if not math.isnan(b['rho'])) / len(bs):.2f} |")
+                           f"{sum(b['cap_known'] for b in bs) / len(bs) * 100:.0f} % |")
     return "\n".join(out)
 
 
