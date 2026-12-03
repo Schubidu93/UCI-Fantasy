@@ -51,6 +51,12 @@ language sql stable as $$ select null::text[] $$;
 create or replace function _draft_fits(p_open text[], p_athlete text) returns boolean
 language sql stable as $$ select true $$;
 
+-- Höhepunkt eines Ergebnisses für eine eigene Sofort-Nachricht (Athletics Fantasy: Rekorde, Bestleistungen) – im Radsport keiner
+create or replace function _point_highlight(p_athlete text, p_competition text, p_label text) returns text
+language sql stable as $$ select null::text $$;
+create or replace function _highlight_title(p_kind text, p_league uuid) returns text
+language sql stable as $$ select null::text $$;
+
 -- Sprache der Liga für Nachrichten der Datenbank (UCI Fantasy: immer Deutsch)
 create or replace function _league_lang(p_league uuid) returns text
 language sql stable as $$ select 'de' $$;

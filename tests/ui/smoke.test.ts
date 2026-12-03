@@ -138,6 +138,19 @@ describe("Oberfläche (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Tabelle als Bild teilen (ohne Teilen-Menü: Download)", async () => {
+    await open("/");
+    const league = (await links('a[href^="#/league/"]'))[0];
+    await open(`${league}/table`);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.click('button:has-text("Als Bild teilen")')]);
+    expect(download.suggestedFilename()).toBe("tabelle.png");
+    const png = readFileSync((await download.path())!);
+    expect(png.subarray(1, 4).toString()).toBe("PNG");
+    expect(png.readUInt32BE(16)).toBe(1080);   // Breite
+    if (process.env.SMOKE_DIR) await download.saveAs(`${process.env.SMOKE_DIR}/teilen-tabelle.png`);
+    expect(errors).toEqual([]);
+  });
+
   it("Profil einer Person öffnet sich", async () => {
     await open("/");
     const league = (await links('a[href^="#/league/"]'))[0];
