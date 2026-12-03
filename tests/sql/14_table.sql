@@ -44,6 +44,21 @@ insert into managers (id, league_id, user_id, team_name, budget_left) values ('0
 select is((select count(*)::int from _duel_pairs(league()) where matchday_id = matchday(1)), 2, 'Drei Manager: ein Duell, einer spielfrei');
 select is((select count(distinct least(manager_id::text, opponent_id::text) || greatest(manager_id::text, opponent_id::text))::int from _duel_pairs(league())), 3,
   'Nach drei Spieltagen: jeder gegen jeden');
+select login(1);
+-- Liga-Ticker: Spieltagssieger und beste Einzelergebnisse
+select ok(exists (select 1 from league_ticker(league()) where kind = 'matchday' and matchday_id = matchday(1) and manager_id = manager(1) and points = 30),
+  'Ticker: A gewinnt S1 mit 30 Punkten');
+select ok((select count(*) from league_ticker(league()) where kind = 'top') between 1 and 3, 'Ticker: höchstens drei Top-Ergebnisse');
+-- Meister (beendete Liga) und Titelverteidiger in der Folgesaison
+update leagues set status = 'finished' where id = league();
+select is((select champion from league_champions() where league_id = league()), manager(1), 'Meister ist Platz 1');
+insert into leagues (id, name, admin_user, season_start, season_end, prev_league)
+values ('00000000-0000-0000-0000-0000000000f1', 'Neue Saison', user_id(1), current_date, current_date + 300, league());
+insert into managers (id, league_id, user_id, team_name, budget_left, prev_manager)
+values ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f1', user_id(1), 'Manager A', 100, manager(1));
+select is((select defender from league_champions() where league_id = '00000000-0000-0000-0000-0000000000f1'), '00000000-0000-0000-0000-0000000000f2'::uuid,
+  'Titelverteidiger in der neuen Saison');
+update leagues set status = 'active' where id = league();
 -- Tabellenmodus nur bis zum ersten Spieltag änderbar
 select login(1);
 select throws_ok($$select update_league_settings(league(), '{"table_mode": "total"}')$$, 'P0001',

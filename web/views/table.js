@@ -9,6 +9,8 @@ export function Table({ c }) {
   const pts = useLoad(() => rpc('league_points', { p_league: c.league.id }), [c.league.id]);
   const duel = c.league.table_mode === 'duel';
   const duels = useLoad(() => (duel ? rpc('league_duels', { p_league: c.league.id }) : Promise.resolve([])), [c.league.id, duel]);
+  // 🏆 hinter dem Meister (beendete Liga) bzw. dem Titelverteidiger aus der Vorsaison
+  const champ = useLoad(async () => (await rpc('league_champions')).find((x) => x.league_id === c.league.id) || {}, [c.league.id]);
   const [view, setView] = useState('total');
   if (!table.data || !pts.data || !duels.data) return html`<${Loading} error=${table.error || pts.error || duels.error} />`;
 
@@ -16,6 +18,8 @@ export function Table({ c }) {
   const faab = c.league.waiver_mode === 'faab';   // Budget zählt nach dem Draft nur noch für FAAB-Gebote
   const sum = (mid, md) => pts.data.filter((p) => p.manager_id === mid && p.matchday_id === md).reduce((s, p) => s + Number(p.points), 0);
 
+  const Team = ({ r }) => html`${r.team_name}${r.manager_id === champ.data?.champion ? html` <span title="Meister">🏆</span>`
+    : r.manager_id === champ.data?.defender ? html` <span title="Titelverteidiger">🏆</span>` : ''}`;
   const empty = !c.matchdays.some((m) => m.starts_on <= new Date().toISOString().slice(0, 10));
   return html`<div class="stack">
     ${empty && html`<p class="note small">${c.matchdays.length
@@ -32,7 +36,7 @@ export function Table({ c }) {
         <thead><tr><th>#</th><th>Team</th><th class="num" title="Duell-Punkte: Sieg 3, Unentschieden 1">Pkt.</th>
           <th class="num" title="Siege – Unentschieden – Niederlagen">S-U-N</th><th class="num">Punkte</th></tr></thead>
         <tbody>${table.data.map((r) => html`<tr key=${r.manager_id} class=${r.manager_id === c.me?.id ? 'me' : ''}>
-          <td>${r.position}</td><td>${r.team_name}</td><td class="num"><strong>${r.duel_points}</strong></td>
+          <td>${r.position}</td><td><${Team} r=${r} /></td><td class="num"><strong>${r.duel_points}</strong></td>
           <td class="num">${r.duel_wins}-${r.duel_draws}-${r.duel_losses}</td><td class="num">${fmtPts(r.total)}</td></tr>`)}</tbody>
       </table>
       <p class="muted small">Duelle je Spieltag: Sieg 3, Unentschieden 1 Punkt. Gleichstand: zuerst mehr Gesamtpunkte, dann Spieltagssiege.</p>`
@@ -41,7 +45,7 @@ export function Table({ c }) {
         <thead><tr><th>#</th><th>Team</th><th class="num">Punkte</th><th class="num" title="Spieltagssiege">Siege</th>
           <th class="num" title="bester Spieltag">Bester</th>${faab && html`<th class="num" title="Restbudget für FAAB-Gebote">Budget</th>`}</tr></thead>
         <tbody>${table.data.map((r) => html`<tr key=${r.manager_id} class=${r.manager_id === c.me?.id ? 'me' : ''}>
-          <td>${r.position}</td><td>${r.team_name}</td><td class="num"><strong>${fmtPts(r.total)}</strong></td>
+          <td>${r.position}</td><td><${Team} r=${r} /></td><td class="num"><strong>${fmtPts(r.total)}</strong></td>
           <td class="num">${r.matchday_wins}</td><td class="num">${fmtPts(r.best_matchday)}</td>${faab && html`<td class="num">${c.managerMap[r.manager_id]?.budget_left}</td>`}</tr>`)}</tbody>
       </table>
       <p class="muted small">Gleichstand: zuerst mehr Spieltagssiege, dann höchster Einzelspieltag${draftCosts(c.league) ? ', dann weniger ausgegebenes Budget' : ''}.</p>`
