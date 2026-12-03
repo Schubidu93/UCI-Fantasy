@@ -149,13 +149,14 @@ ol.list { counter-reset: n; }
 .rider { display: inline-flex; flex-direction: column; min-width: 0; max-width: 100%; gap: 1px; }
 .rider-line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .rider-name { font-weight: 600; }
-.rank-chip { font-size: .7rem; font-weight: 600; color: var(--muted); background: var(--surface-2); padding: 0 6px; border-radius: 99px; white-space: nowrap; }
+.rank-chip { font-size: .72rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .rider-meta { font-size: .8rem; color: var(--muted); }
 .rider-team { font-size: .78rem; color: var(--muted); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .picker { display: flex; flex-direction: column; gap: 8px; }
 .picker .list { max-height: 360px; overflow-y: auto; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .filters > * { flex: 1 1 150px; }
+.filters input, .filters select { padding-top: 6px; padding-bottom: 6px; }   /* Schrift bleibt 16 px (sonst zoomt das iPhone) */
 /* Zeitraum von–bis: zwei gleich breite, kompakte Datumsfelder nebeneinander */
 .date-range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .date-range input { width: 100%; font-size: .9rem; padding: 6px 8px; min-height: 2.2rem; text-align: left; -webkit-appearance: none; appearance: none; }
@@ -355,6 +356,17 @@ label.sort-select select { width: auto; padding: 4px 8px; font-size: .9rem; }
 .people-tbl td { overflow: hidden; }
 .people-tbl td:nth-child(5), .people-tbl td.num { white-space: nowrap; }
 .people-tbl .rider { max-width: 100%; }
+.people-tbl .owner-sm { display: none; }
+/* eigene Personen: schmaler Akzentstreifen und ein Hauch Farbe statt voller Fläche */
+.people-tbl tr.me td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.people-tbl tr.me td:nth-child(2) { box-shadow: inset 3px 0 0 var(--accent); padding-left: 9px; }
+.people-tbl tr.me .owner-name { color: var(--accent); font-weight: 600; }
+@media (max-width: 720px) {
+  .people-tbl .col-pts { width: 6.4em; }
+  .people-tbl .owner-sm { display: block; margin-top: 3px; font-size: .72rem; font-weight: 500; color: var(--muted);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .people-tbl .owner-sm .tag { font-size: .68rem; padding: 0 6px; }
+}
 /* Admin-Spieltage als Liste statt breiter Tabelle */
 .md-help { margin: 0; padding-left: 18px; }
 .md-admin li { flex-wrap: nowrap; align-items: flex-start; gap: 10px; }
