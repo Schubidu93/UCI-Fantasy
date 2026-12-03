@@ -44,6 +44,7 @@ function DraftLobby({ c }) {
     <ul class="list">${c.managers.map((m) => html`<li key=${m.id}>${m.team_name}
       ${m.user_id ? '' : html`<span class="tag">Platzhalter</span>`}</li>`)}</ul>
     ${c.me && html`<h3>Dein Kader</h3><${DraftRoster} c=${c} managerId=${c.me.id} />`}
+    ${snake && c.me && html`<${LobbyQueue} c=${c} />`}
     ${c.isAdmin && !offline && html`<div class="row">
       <button class="primary" disabled=${a.busy || c.managers.length < 2}
         onClick=${() => a.run(async () => { await rpc('start_draft', { p_league: c.league.id }); c.reload(); })}>Draft starten</button>
@@ -53,6 +54,18 @@ function DraftLobby({ c }) {
     <${Msg} msg=${a.msg} />
     <${AutoReload} c=${c} />
   </section>`;
+}
+
+// Snake-Draft: Vormerkliste schon vor dem Start in Ruhe anlegen
+function LobbyQueue({ c }) {
+  const qu = useQueue(c, 0);
+  const free = c.people.filter((r) => !c.owner[pid(r)] && !r.inactive && rank(r) && selectable(r, c.league));
+  return html`<div class="stack">
+    <h3>Vormerken</h3>
+    <p class="muted small">Leg dir vor dem Draft eine Wunschliste an (☆). Läuft im Draft deine Uhr ab, wird der oberste noch freie ${SPORT.one} gewählt.</p>
+    <${RiderPicker} people=${free} limit=${40} marked=${qu.queued} onMark=${qu.mark} />
+    <${QueueList} c=${c} qu=${qu} />
+  </div>`;
 }
 
 // Keeper aus der Vorsaison wählen (nur vor dem Draft)
@@ -360,6 +373,53 @@ function adminConfirm(r, team, action) {
     : `Du bist im Admin-Modus und gerade nicht an der Reihe. Willst du wirklich ${r.name} für ${who} nominieren?`);
 }
 
+// Vormerkliste (Snake-Draft): bei Zeitablauf wählt die Datenbank den obersten noch freien Eintrag (vergebene fallen dort heraus)
+function useQueue(c, reloadKey) {
+  const a = useAction();
+  const L = c.league.id;
+  const queue = useLoad(() => (c.me ? q(sb.from('draft_queue').select('athlete_id,pos').eq('league_id', L).order('pos')) : Promise.resolve([])), [L, reloadKey]);
+  const queued = (queue.data || []).map((x) => x.athlete_id).filter((id) => !c.owner[id]);
+  const save = (ids) => a.run(async () => { await rpc('set_draft_queue', { p_league: L, p_athletes: ids }); await queue.reload(); });
+  return {
+    a, queued,
+    mark: (r) => save(queued.includes(pid(r)) ? queued.filter((id) => id !== pid(r)) : [...queued, pid(r)]),
+    move: (i, by) => { const ids = [...queued]; [ids[i], ids[i + by]] = [ids[i + by], ids[i]]; save(ids); },
+    remove: (id) => save(queued.filter((x) => x !== id)),
+  };
+}
+
+function QueueList({ c, qu }) {
+  const { a, queued } = qu;
+  return html`<section class="card">
+    <h3>Meine Vormerkliste (${queued.length})</h3>
+    ${queued.length === 0
+      ? html`<p class="muted small">Leer – mit ☆ in der Liste vormerken. Läuft deine Uhr ab, wird der oberste noch freie ${SPORT.one} gewählt, sonst automatisch ${SPORT.autoPick}.</p>`
+      : html`<ol class="list compact queue">${queued.map((id, i) => html`<li key=${id}>
+          <span>${c.riderMap[id]?.name || id}</span>
+          <span class="row">
+            <button class="small ghost" disabled=${a.busy || i === 0} onClick=${() => qu.move(i, -1)} aria-label="nach oben">↑</button>
+            <button class="small ghost" disabled=${a.busy || i === queued.length - 1} onClick=${() => qu.move(i, 1)} aria-label="nach unten">↓</button>
+            <button class="small ghost" disabled=${a.busy} onClick=${() => qu.remove(id)} aria-label="entfernen">✕</button>
+          </span></li>`)}</ol>`}
+    <${Msg} msg=${a.msg} />
+  </section>`;
+}
+
+// Draft-Board: Runde × Team (Spalten in Startreihenfolge), Picks per Snake-Reihenfolge
+function SnakeBoard({ c, lots, order, upTo }) {
+  const n = order.length;
+  const byLot = Object.fromEntries(lots.map((l) => [l.lot_no, l]));
+  const rounds = Math.min(c.league.roster_size, Math.ceil(upTo / n));
+  const short = (id) => { const nm = c.riderMap[id]?.name || id; return nm.split(' ').filter((w) => w === w.toUpperCase() && /[A-ZÄÖÜ]/.test(w)).join(' ') || nm; };
+  return html`<section class="card"><h3>Draft-Board</h3><div class="scroll-x"><table class="tbl board">
+    <thead><tr><th class="num">R</th>${order.map((m) => html`<th class=${m.id === c.me?.id ? 'me' : ''}>${m.team_name}</th>`)}</tr></thead>
+    <tbody>${Array.from({ length: rounds }, (_, r) => html`<tr key=${r}><td class="num muted">${r + 1}</td>${order.map((m, i) => {
+      const p = r * n + (r % 2 === 0 ? i : n - 1 - i) + 1;
+      const l = byLot[p];
+      return html`<td class=${`small ${m.id === c.me?.id ? 'me' : ''}`}>${l ? short(l.athlete_id) : html`<span class="muted">${p === upTo ? '…' : ''}</span>`}</td>`;
+    })}</tr>`)}</tbody></table></div></section>`;
+}
+
 // Snake-Draft: Reihenfolge 1…n, dann n…1, usw.
 function snakeManager(order, pick) {
   const n = order.length;
@@ -384,13 +444,8 @@ function SnakeRoom({ c, d, lots, remaining, load }) {
   const [pending, setPending] = useState(null);
   useEffect(() => setPending(null), [d.lot_no]);
   const pick = (r) => { setPending(null); a.run(async () => { await rpc('draft_snake_pick', { p_league: L, p_rider: pid(r) }); await load(); }); };
-  // Vormerkliste: bei Zeitablauf wählt die Datenbank den obersten noch freien Eintrag (vergebene fallen dort heraus)
-  const queue = useLoad(() => (me ? q(sb.from('draft_queue').select('athlete_id,pos').eq('league_id', L).order('pos')) : Promise.resolve([])), [L, d.lot_no]);
-  const taken = new Set(lots.map((l) => l.athlete_id));
-  const queued = (queue.data || []).map((x) => x.athlete_id).filter((id) => !taken.has(id) && !c.owner[id]);
-  const saveQueue = (ids) => a.run(async () => { await rpc('set_draft_queue', { p_league: L, p_athletes: ids }); await queue.reload(); });
-  const mark = (r) => saveQueue(queued.includes(pid(r)) ? queued.filter((id) => id !== pid(r)) : [...queued, pid(r)]);
-  const move = (i, by) => { const ids = [...queued]; [ids[i], ids[i + by]] = [ids[i + by], ids[i]]; saveQueue(ids); };
+  const qu = useQueue(c, d.lot_no);
+  const { queued, mark } = qu;
 
   return html`<div class="draft">
     <section class="card auction">
@@ -433,30 +488,14 @@ function SnakeRoom({ c, d, lots, remaining, load }) {
       ${next.length === 0 && html`<p class="muted small">Letzter Pick.</p>`}
     </section>
 
-    ${me && html`<section class="card">
-      <h3>Meine Vormerkliste (${queued.length})</h3>
-      ${queued.length === 0
-        ? html`<p class="muted small">Leer – mit ☆ in der Liste vormerken. Läuft deine Uhr ab, wird der oberste noch freie ${SPORT.one} gewählt, sonst automatisch ${SPORT.autoPick}.</p>`
-        : html`<ol class="list compact queue">${queued.map((id, i) => html`<li key=${id}>
-            <span>${c.riderMap[id]?.name || id}</span>
-            <span class="row">
-              <button class="small ghost" disabled=${a.busy || i === 0} onClick=${() => move(i, -1)} aria-label="nach oben">↑</button>
-              <button class="small ghost" disabled=${a.busy || i === queued.length - 1} onClick=${() => move(i, 1)} aria-label="nach unten">↓</button>
-              <button class="small ghost" disabled=${a.busy} onClick=${() => saveQueue(queued.filter((x) => x !== id))} aria-label="entfernen">✕</button>
-            </span></li>`)}</ol>`}
-    </section>`}
+    ${me && html`<${QueueList} c=${c} qu=${qu} />`}
 
     ${me && html`<section class="card">
       <h3>Mein Kader (${c.active.filter((r) => r.manager_id === me.id).length}/${c.league.roster_size})</h3>
       <${DraftRoster} c=${c} managerId=${me.id} />
     </section>`}
 
-    <section class="card">
-      <h3>Letzte Picks</h3>
-      <ul class="list compact">${lots.slice(0, 15).map((l) => html`<li key=${l.id}>
-        <span>${l.lot_no}. ${c.riderMap[l.athlete_id]?.name || l.athlete_id}</span>
-        <span class="muted">${c.managerMap[l.manager_id]?.team_name}</span></li>`)}</ul>
-    </section>
+    <${SnakeBoard} c=${c} lots=${lots} order=${order} upTo=${d.lot_no} />
   </div>`;
 }
 

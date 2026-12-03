@@ -171,14 +171,19 @@ describe("Abläufe per Klick (iPhone)", () => {
     await as(other.id);
     await c.query("select join_league($1, 'Team B')", [code]);
     await as(me.id);
+
+    // vor dem Start: vormerken (☆) landet in der eigenen Vormerkliste
+    await open(`/league/${L}/draft`);
+    await page.getByRole("button", { name: "vormerken" }).first().click();
+    await expect.poll(() => count("draft_queue", L)).toBe(1);
     await c.query("select start_draft($1)", [L]);
     await c.end();
 
+    // im Draft-Raum: Vormerkliste und Draft-Board
+    await page.goto("about:blank");
     await open(`/league/${L}/draft`);
-    // vormerken (☆) landet in der eigenen Vormerkliste
-    await page.getByRole("button", { name: "vormerken" }).first().click();
-    await expect.poll(() => count("draft_queue", L)).toBe(1);
     await expect.poll(() => page.locator(".queue li").count()).toBe(1);
+    expect(await page.locator(".board").count()).toBe(1);
     const choose = page.locator(".picker button", { hasText: "Wählen" }).first();
     await choose.click();
     await expect.poll(() => page.locator(".confirm-pick").innerText()).toContain("draften?");
@@ -190,7 +195,8 @@ describe("Abläufe per Klick (iPhone)", () => {
     await page.waitForLoadState("networkidle");
     await expect.poll(() => count("roster_entries", L)).toBe(1);
     // im Profil einer freien Person: Vormerken (bzw. Draften, wenn man dran ist)
-    await page.locator(".picker .rider-name").first().click();
+    await page.waitForLoadState("networkidle");
+    await page.locator(".picker .rider-name").last().click();   // sicher frei (der eben Gewählte steht oben)
     await expect.poll(() => page.locator(".draft-actions button").count()).toBeGreaterThan(0);
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
