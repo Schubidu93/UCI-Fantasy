@@ -115,15 +115,28 @@ end $$;
 
 create or replace function run_maintenance() returns void
 language plpgsql security definer set search_path = public as $$
-declare md matchdays;
+declare md matchdays; v_nl boolean; v_duel boolean;
 begin
   perform process_due(null);
+  -- Spieltag abgeschlossen: Punkte und Tabellenplatz, im Duell-Modus zuerst das Duell-Ergebnis
   for md in update matchdays set status = 'closed', closed_at = now() where status = 'running' and ends_on < current_date
              returning * loop
-    perform _notify(t.manager_id, '🏁 ' || md.name || ' abgeschlossen',
-        coalesce((select _fmt_pts(sum(p.points)) from _league_points(md.league_id) p
+    v_nl := _league_lang(md.league_id) = 'nl';
+    v_duel := (select table_mode = 'duel' from leagues where id = md.league_id);
+    perform _notify(t.manager_id, '🏁 ' || md.name || case when v_nl then ' afgesloten' else ' abgeschlossen' end,
+        case when not v_duel then ''
+             else coalesce((select case d.result when 'W' then case when v_nl then 'Winst' else 'Sieg' end
+                                                 when 'L' then case when v_nl then 'Verlies' else 'Niederlage' end
+                                                 else case when v_nl then 'Gelijkspel' else 'Unentschieden' end end
+                                   || ' ' || _fmt_pts(d.points) || ':' || _fmt_pts(d.opp_points)
+                                   || case when v_nl then ' tegen ' else ' gegen ' end || o.team_name
+                              from _duel_results(md.league_id) d join managers o on o.id = d.opponent_id
+                             where d.matchday_id = md.id and d.manager_id = t.manager_id),
+                           case when v_nl then 'Vrij' else 'Spielfrei' end) || ' · ' end
+        || coalesce((select _fmt_pts(sum(p.points)) from _league_points(md.league_id) p
                    where p.matchday_id = md.id and p.manager_id = t.manager_id), _fmt_pts(0))
-        || ' Punkte · Gesamt Platz ' || t."position", '#/league/' || md.league_id || '/table')
+        || case when v_nl then ' punten · totaal plaats ' else ' Punkte · Gesamt Platz ' end || t."position",
+        '#/league/' || md.league_id || '/table')
        from _league_table(md.league_id) t;
   end loop;
   for md in select * from matchdays where status = 'closed' and not frozen and closed_at <= now() - interval '7 days' loop

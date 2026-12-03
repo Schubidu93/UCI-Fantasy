@@ -2,7 +2,7 @@ import { html, useState } from '../vendor/preact-htm.js';
 import { Lineup } from '../sport/lineup.js';
 
 import { NextDeadline } from './deadline.js';
-import { budgetRelevant, fmtDate, fmtPts, Loading, Msg, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints } from '../lib.js';
+import { budgetRelevant, fmtDate, fmtPts, Loading, Msg, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
 import { RiderCell, SPORT } from '../sport/index.js';
 
 export function Team({ c }) {
@@ -79,7 +79,7 @@ function Trades({ c }) {
   const [drop, setDrop] = useState([]);          // zusätzlich entlassen (wenn ich mehr bekomme)
   const [accept, setAccept] = useState(null);    // Angebot, das ich gerade annehme (mit Entlassungen)
   const a = useAction();
-  const pts = useRiderPoints(c.league.gender);
+  const pts = useRiderPoints12m(c.league.gender);   // Bewertung nach den Punkten der letzten 12 Monate
   const name = (s) => c.riderMap[s]?.name || s;
   const withPts = (s) => html`${name(s)} <span class="muted small">${fmtPts(pts[s] || 0)}</span>`;
   const sumPts = (list) => list.reduce((x, s) => x + (pts[s] || 0), 0);
@@ -92,6 +92,12 @@ function Trades({ c }) {
   // Fahrer, die ich zusätzlich entlassen muss, wenn ich mehr bekomme als ich abgebe
   const needDrop = (getN, giveN) => Math.max(0, getN - giveN - openSlots);
   const myNeed = needDrop(take.length, give.length);
+  // Bewertung aus meiner Sicht: Punkte der letzten 12 Monate, die ich abgebe bzw. bekomme, und der Saldo
+  const Balance = ({ give: g, take: k }) => {
+    const diff = sumPts(k) - sumPts(g);
+    return html`<p class="small trade-sum">Punkte der letzten 12 Monate: du gibst <strong>${fmtPts(sumPts(g))}</strong>,
+      du bekommst <strong>${fmtPts(sumPts(k))}</strong> · <strong class=${diff > 0 ? 'good' : diff < 0 ? 'bad' : ''}>${diff > 0 ? '+' : ''}${fmtPts(diff)} für dich</strong></p>`;
+  };
   const DropPicker = ({ exclude, need, sel, set }) => html`<div class="drop-pick">
     <h4>Zusätzlich entlassen (${sel.length}/${need})</h4>
     <p class="muted small">Du bekommst mehr ${SPORT.many} als du abgibst – damit der Kader nicht zu groß wird. ${SPORT.many} aus offenen ${SPORT.waiver}-Anträgen sind ausgenommen.</p>
@@ -108,10 +114,13 @@ function Trades({ c }) {
       const incoming = t.to_manager === c.me.id;
       const vetoOpen = t.status === 'accepted' && Date.now() < new Date(t.accepted_at).getTime() + 864e5;
       const need = needDrop(t.give_athletes.length, t.take_athletes.length);
+      const mineT = t.from_manager === c.me.id || incoming;
       return html`<li key=${t.id} class="stack-sm">
         <div><strong>${c.managerMap[t.from_manager]?.team_name}</strong> gibt ${t.give_athletes.map(name).join(', ')} <span class="muted small">(${fmtPts(sumPts(t.give_athletes))})</span>
           ↔ <strong>${c.managerMap[t.to_manager]?.team_name}</strong> gibt ${t.take_athletes.map(name).join(', ')} <span class="muted small">(${fmtPts(sumPts(t.take_athletes))})</span>
-          ${(t.from_drop?.length || t.to_drop?.length) ? html`<div class="muted small">entlassen: ${[...(t.from_drop || []), ...(t.to_drop || [])].map(name).join(', ')}</div>` : ''}</div>
+          ${(t.from_drop?.length || t.to_drop?.length) ? html`<div class="muted small">entlassen: ${[...(t.from_drop || []), ...(t.to_drop || [])].map(name).join(', ')}</div>` : ''}
+          ${mineT && ['proposed', 'accepted'].includes(t.status) && html`<${Balance}
+            give=${incoming ? t.take_athletes : t.give_athletes} take=${incoming ? t.give_athletes : t.take_athletes} />`}</div>
         <div class="row"><span class="tag">${TRADE_STATUS[t.status]}</span>
           ${incoming && t.status === 'proposed' && html`
             <button class="small primary" onClick=${() => (need ? setAccept({ id: t.id, need, drop: [], exclude: t.take_athletes })
@@ -141,7 +150,7 @@ function Trades({ c }) {
           <div><h4>Ich bekomme</h4>${theirs.map((r) => html`<label class="check" key=${r.id}>
             <input type="checkbox" checked=${take.includes(r.athlete_id)} onChange=${() => flip(take, setTake, r.athlete_id)} /> ${withPts(r.athlete_id)}</label>`)}</div>
         </div>
-        ${(give.length > 0 || take.length > 0) && html`<p class="small trade-sum">Punkte ${new Date().getFullYear()}: du gibst <strong>${fmtPts(sumPts(give))}</strong>, du bekommst <strong>${fmtPts(sumPts(take))}</strong></p>`}
+        ${(give.length > 0 || take.length > 0) && html`<${Balance} give=${give} take=${take} />`}
         ${myNeed > 0 && html`<${DropPicker} exclude=${give} need=${myNeed} sel=${drop} set=${setDrop} />`}
         ${give.length > take.length && take.length > 0 && html`<p class="muted small">Du gibst mehr ${SPORT.many} ab – ${c.managerMap[partner]?.team_name} wählt bei der Annahme, wen er dafür entlässt.</p>`}
         <button class="primary" disabled=${a.busy || !give.length || !take.length || drop.length !== myNeed}
