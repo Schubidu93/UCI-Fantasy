@@ -68,6 +68,16 @@ export function useRiderPoints12m(gender) {
   return usePointsMap(`${gender}-365d`, () => rpcAll('athlete_points_recent', { p_gender: gender, p_days: 365 }));
 }
 
+// Für welches Team hat ein Ergebnis gezählt (im Kader und ggf. aufgestellt)? owner(athlete, competition) → Manager oder undefined.
+// Für Markierungen in Ergebnislisten – der heutige Besitzer (c.owner) kann ein anderer sein.
+export function useResultOwners(c, competitions) {
+  const key = [...new Set(competitions)].sort().join('|');
+  const rows = useLoad(() => (key ? rpcAll('result_owners', { p_league: c.league.id, p_competitions: key.split('|') }) : Promise.resolve([])),
+    [c.league.id, key]).data || [];
+  const map = Object.fromEntries(rows.map((r) => [`${r.athlete_id}|${r.competition_id}`, r.manager_id]));
+  return (athlete, competition) => c.managerMap[map[`${athlete}|${competition}`]];
+}
+
 // ---- Formatierung --------------------------------------------------------
 
 // Einheitlich TT.MM.JJ (z. B. 04.07.26)

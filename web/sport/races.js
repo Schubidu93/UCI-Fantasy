@@ -1,6 +1,6 @@
 // Rennen der Saison mit Ergebnislisten (Rang, Fahrer, Team, Zeit, UCI-Punkte)
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
-import { all, flag, fmtDate, fmtPts, Loading, nationCode, normName, openRider, q, sb, useLoad, withFlag } from '../lib.js';
+import { all, flag, fmtDate, fmtPts, Loading, nationCode, normName, openRider, q, sb, useLoad, useResultOwners, withFlag } from '../lib.js';
 import { labelText } from './index.js';
 
 // Standard: WorldTour (Männer/Frauen), WM, EM
@@ -201,11 +201,12 @@ const eventOrder = (n) => (EVENT_LABELS.find(([re]) => re.test(n || ''))?.[2] ??
 
 function ResultTable({ c, event, race }) {
   const rows = useLoad(() => q(sb.from('event_results').select('*').eq('event_id', event.id).order('sort_order')), [event.id]);
+  const counted = useResultOwners(c, [event.competition_id]);   // Team, für das ein Ergebnis gezählt hat
   if (!rows.data) return html`<${Loading} error=${rows.error} />`;
   return html`<section class="card"><div class="scroll-x"><table class="tbl">
     <thead><tr><th class="num">Rang</th><th>Fahrer</th><th class="hide-sm">Team</th><th class="num">Zeit</th><th class="num">Pkt.</th><th class="hide-sm">Kader</th></tr></thead>
     <tbody>${rows.data.map((r) => {
-      const m = r.athlete_id && c.managerMap[c.owner[r.athlete_id]];
+      const m = r.athlete_id && counted(r.athlete_id, event.competition_id);
       return html`<tr key=${r.sort_order} class=${m && m.id === c.me?.id ? 'me' : ''}>
         <td class="num">${r.rank_text || r.rank || ''}</td>
         <td>${r.athlete_id ? html`<button class="linkish" onClick=${() => openRider(r.athlete_id)}>${r.athlete_name}</button>` : r.athlete_name}

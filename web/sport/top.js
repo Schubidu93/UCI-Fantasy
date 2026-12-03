@@ -1,7 +1,7 @@
 // Top-Ergebnisse: einzelne Ergebnisse mit den meisten Punkten in einem Zeitraum (Standard: letzte 30 Tage);
 // ab dem ersten Spieltag auch nur die Ergebnisse, die einem Team der Liga Punkte gebracht haben
 import { html, useState } from '../vendor/preact-htm.js';
-import { fmtDate, fmtPts, Loading, openRider, rpc, useLoad } from '../lib.js';
+import { fmtDate, fmtPts, Loading, openRider, rpc, useLoad, useResultOwners } from '../lib.js';
 import { labelText } from './index.js';
 
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -30,6 +30,7 @@ export function TopResults({ c }) {
   const list = useLoad(() => rpc('top_results', { p_gender: c.league.gender, p_from: a, p_to: b, p_limit: 100,
     p_league: c.league.id, p_manager: team || null }), [c.league.id, c.league.gender, a, b, team]);
   const rows = list.data || [];
+  const counted = useResultOwners(c, rows.map((r) => r.competition_id));   // Team, für das ein Ergebnis gezählt hat
 
   return html`<section class="card">
     <h2>Top-Ergebnisse</h2>
@@ -45,12 +46,12 @@ export function TopResults({ c }) {
       <label>bis<input type="date" value=${to} min=${from} onChange=${(e) => setTo(e.target.value)} /></label></div>`}
     ${!list.data ? html`<${Loading} error=${list.error} />` : rows.length === 0 ? html`<p class="muted">Keine Ergebnisse mit Punkten in diesem Zeitraum.</p>` : html`
       <ul class="list compact">${rows.map((r, i) => {
-        const owner = c.managerMap[c.owner[r.athlete_id]];
+        const owner = counted(r.athlete_id, r.competition_id);
         return html`<li key=${`${r.athlete_id}|${r.competition_id}|${r.label}`} class=${`pts-right${owner && owner.id === c.me?.id ? ' me' : ''}`}>
           <span><span class="res-place">${i + 1}.</span>${' '}
             <button type="button" class="linkish" onClick=${() => openRider(r.athlete_id)}>${c.riderMap[r.athlete_id]?.name || r.athlete_id}</button>
             <small class="muted"><br />${r.competition || r.competition_id}${r.category ? ` (${r.category})` : ''} · ${labelText(r.label)}${r.rank ? ` · Platz ${r.rank}` : ''}
-              <br />${fmtDate(r.result_date)} · ${owner ? owner.team_name : 'frei'}</small></span>
+              <br />${fmtDate(r.result_date)}${owner ? ` · für ${owner.team_name}` : ''}</small></span>
           <span><strong>${fmtPts(r.points)}</strong></span></li>`;
       })}</ul>`}
   </section>`;
