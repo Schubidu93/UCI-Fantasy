@@ -24,6 +24,7 @@ export function Home({ session }) {
   const ids = (leagues.data || []).map((m) => m.leagues?.id).filter(Boolean);
   const mds = useLoad(() => (ids.length ? q(sb.from('matchdays').select('league_id,name,starts_on,ends_on').in('league_id', ids).order('starts_on'))
     : Promise.resolve([])), [ids.join()]);
+  const champs = useLoad(async () => Object.fromEntries((await rpc('league_champions')).map((x) => [x.league_id, x])), [ids.join()]);
   const [creating, setCreating] = useState(false);
   const [code, setCode] = useState('');
 
@@ -40,6 +41,7 @@ export function Home({ session }) {
             <span class="row between"><strong>${m.leagues.name}</strong>
               ${m.leagues.admin_user === session.user.id && html`<span class="tag admin-tag" title="Du verwaltest diese Liga">⚙️ Admin</span>`}</span>
             <span class="muted">${m.team_name} · ${genderLabel(m.leagues.gender)}</span>
+            ${champs.data?.[m.leagues.id]?.champion && html`<span class="small">🏆 Meister: <strong>${champs.data[m.leagues.id].champion_team}</strong></span>`}
             ${(([text, cls]) => html`<span class=${`tag ${cls}`}>${text}</span>`)(leagueStatus(m.leagues, (mds.data || []).filter((x) => x.league_id === m.leagues.id)))}
             <span class="muted small">${fmtDate(m.leagues.season_start)} – ${fmtDate(m.leagues.season_end)}</span>
           </a></li>`)}</ul>`}

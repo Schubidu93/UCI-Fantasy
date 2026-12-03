@@ -197,6 +197,48 @@ begin
   return n;
 end $$;
 
+-- ---- Übersicht: Liga-Ticker und Meister ------------------------------------------------------
+-- Liga-Ticker (Übersicht): was in den letzten 30 Tagen passiert ist, als Daten – die Texte baut die App (übersetzbar).
+-- trade: Tausch ausgeführt (manager gibt athletes, other gibt others) · pickup: freie Person geholt (Wechsel/Waiver, freie Phase)
+-- matchday: Spieltagssieger mit Punkten · top: beste gezählte Einzelergebnisse der letzten 14 Tage
+create or replace function league_ticker(p_league uuid)
+returns table (at timestamptz, kind text, manager_id uuid, other_id uuid, athletes text[], others text[], points numeric, matchday_id uuid)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (is_member(p_league) or _is_service()) then raise exception 'Keine Berechtigung.'; end if;
+  return query
+  with md as (select lp.matchday_id, lp.manager_id, sum(lp.points) p from _league_points(p_league) lp group by 1, 2),
+  win as (select distinct on (md.matchday_id) md.matchday_id, md.manager_id, md.p from md order by md.matchday_id, md.p desc, md.manager_id)
+  select t.done_at, 'trade', t.from_manager, t.to_manager, t.give_athletes, t.take_athletes, null::numeric, null::uuid
+    from trades t where t.league_id = p_league and t.status = 'done' and t.done_at > now() - interval '30 days'
+  union all
+  select r.acquired_at, 'pickup', r.manager_id, null, array[r.athlete_id], null, null, null
+    from roster_entries r where r.league_id = p_league and r.source in ('waiver', 'free') and r.acquired_at > now() - interval '30 days'
+  union all
+  select (m.ends_on + 1)::timestamptz, 'matchday', w.manager_id, null, null, null, w.p, m.id
+    from win w join matchdays m on m.id = w.matchday_id
+   where m.ends_on < current_date and m.ends_on >= current_date - 30 and w.p > 0
+  union all
+  select * from (
+    select s.result_date::timestamptz, 'top', s.manager_id, null::uuid, array[s.athlete_id], null::text[], s.points, s.matchday_id
+      from _score_rows(p_league) s where s.result_date > current_date - 14 and s.points > 0
+     order by s.points desc limit 3) x;
+end $$;
+
+-- Meister: Platz 1 einer beendeten Liga; Titelverteidiger: der Manager der Folgesaison, der damals Meister war
+-- (managers.prev_manager). Für alle Ligen des angemeldeten Nutzers (Ligenliste und Tabelle).
+create or replace function league_champions()
+returns table (league_id uuid, champion uuid, champion_team text, defender uuid)
+language sql stable security definer set search_path = public as $$
+  with mine as (select l.* from leagues l where exists (select 1 from managers m where m.league_id = l.id and m.user_id = auth.uid())),
+  champ as (select l.id, (select t.manager_id from _league_table(l.id) t order by t."position" limit 1) mid
+              from leagues l where l.status = 'finished'
+                and (l.id in (select id from mine) or l.id in (select prev_league from mine)))
+  select l.id, c.mid, (select team_name from managers where id = c.mid),
+         (select m.id from managers m join champ p on p.id = l.prev_league where m.league_id = l.id and m.prev_manager = p.mid)
+    from mine l left join champ c on c.id = l.id;
+$$;
+
 -- ---- Gesundheitscheck ---------------------------------------------------------------------
 -- Läuft täglich im Ablauf „Gesundheitscheck“ (health.yml, nur lesend) gegen die echte Datenbank und liefert je Problem
 -- eine Zeile; keine Zeile = alles in Ordnung. Sportart-Werte (Abrufrhythmus) kommen aus 02_sportart.sql (_app).
