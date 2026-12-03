@@ -359,7 +359,9 @@ label.sort-select select { width: auto; padding: 4px 8px; font-size: .9rem; }
 .people-tbl .owner-sm { display: none; }
 /* eigene Personen: schmaler Akzentstreifen und ein Hauch Farbe statt voller Fläche */
 .people-tbl tr.me td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
-.people-tbl tr.me td:nth-child(2) { box-shadow: inset 3px 0 0 var(--accent); padding-left: 9px; }
+/* Streifen als Hintergrundbild, nicht als Schatten: Schatten legt Safari auf eine eigene Ebene, dann verrutscht dort die Trennlinie */
+.people-tbl tr.me td:nth-child(2) { background-image: linear-gradient(var(--accent), var(--accent)); background-size: 3px 100%;
+  background-repeat: no-repeat; padding-left: 9px; }
 .people-tbl .owner-name { color: var(--muted); text-decoration: none; }
 .people-tbl tr.me .owner-name { color: var(--accent); font-weight: 600; }
 .owner-line a { color: var(--accent); }
