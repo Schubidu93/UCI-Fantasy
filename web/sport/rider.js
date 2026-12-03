@@ -3,6 +3,7 @@ import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { describeEvent } from './races.js';
 import { all, flag, fmtPts, q, sb, teamName } from '../lib.js';
 import { DraftActions } from '../views/draftactions.js';
+import { OwnerLine } from '../views/owner.js';
 
 // Ergebnisse werden ab dieser Saison geladen; ältere Einzeldaten sind lückenhaft und werden nicht angezeigt
 const FIRST_YEAR = 2025;
@@ -118,6 +119,7 @@ export function RiderModal() {
             teamName(r.team)].filter(Boolean).join(' · ')}</div>`}
           ${rankLine && html`<div class="small"><strong>${rankLine}</strong></div>`}
           ${yearLine && html`<div class="small">${yearLine}</div>`}
+          ${r && L && html`<${OwnerLine} league=${L} athleteId=${r.id} onGo=${() => setSlug(null)} />`}
           ${r && L && html`<${DraftActions} league=${L} athleteId=${r.id} name=${r.name} />`}
         </div>
         <button class="ghost small" onClick=${() => setSlug(null)} aria-label="Schließen">✕</button>

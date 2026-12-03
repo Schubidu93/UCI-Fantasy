@@ -1,5 +1,6 @@
 // Fahrer-Übersicht: alle Fahrer der Wertung mit UCI-Punkten der Saison und Besitzer in der Liga
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
+import { teamHref } from '../views/owner.js';
 import { Loading, normName, rpc, rpcAll, SearchSelect, teamName, useLoad, withFlag } from '../lib.js';
 import { RiderCell } from './index.js';
 
@@ -66,7 +67,7 @@ export function Riders({ c }) {
         const m = c.managerMap[c.owner[r.id]];
         const p = pmap[r.id];
         // Kader: am Handy klein unter den Punkten, sonst eigene Spalte
-        const own = m ? html`<span class="owner-name">${m.team_name}</span>` : html`<span class="tag ok">frei</span>${hotSet.has(r.id) ? html` <span title="Heiß: unter den 10 freien Fahrern mit den meisten Punkten der letzten 30 Tage">🔥</span>` : ''}`;
+        const own = m ? html`<a class="owner-name" href=${teamHref(c.league.id, m.id)}>${m.team_name}</a>` : html`<span class="tag ok">frei</span>${hotSet.has(r.id) ? html` <span title="Heiß: unter den 10 freien Fahrern mit den meisten Punkten der letzten 30 Tage">🔥</span>` : ''}`;
         return html`<tr key=${r.id} class=${m && m.id === c.me?.id ? 'me' : ''}>
           <td class="num muted hide-sm">${i + 1}</td>
           <td><${RiderCell} r=${r} /></td>

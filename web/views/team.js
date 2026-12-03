@@ -1,12 +1,13 @@
-import { html, useState } from '../vendor/preact-htm.js';
+import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { Lineup } from '../sport/lineup.js';
 
 import { NextDeadline } from './deadline.js';
 import { budgetRelevant, fmtDate, fmtPts, Loading, Msg, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
 import { RiderCell, SPORT } from '../sport/index.js';
 
-export function Team({ c }) {
-  const [mid, setMid] = useState(c.me?.id || c.managers[0]?.id);
+export function Team({ c, sub }) {
+  const [mid, setMid] = useState(c.managerMap[sub] ? sub : c.me?.id || c.managers[0]?.id);
+  useEffect(() => { if (c.managerMap[sub]) setMid(sub); }, [sub]);   // Link aus Profil oder Athletenliste
   const pts = useLoad(() => rpc('league_points', { p_league: c.league.id }), [c.league.id]);
   const m = c.managerMap[mid];
   const isMe = c.me && mid === c.me.id;

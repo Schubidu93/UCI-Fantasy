@@ -121,6 +121,23 @@ describe("Oberfläche (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Teamname in Liste und Profil öffnet den Kader dieses Teams", async () => {
+    await open("/");
+    const league = (await links('a[href^="#/league/"]'))[0];
+    await open(league);
+    await open((await links(".mainnav a"))[2]);   // dritter Bereich: Athleten bzw. Fahrer
+    const href = (await links("tr a.owner-name"))[0];
+    expect(href).toMatch(/\/team\/[0-9a-f-]{36}$/);
+    // im Profil: „Im Kader von …“ antippen → Profil schließt, Kader des Teams ist gewählt
+    await page.locator("tr:has(a.owner-name) .rider-name").first().click();
+    await page.locator(".owner-line a").click();
+    await page.waitForLoadState("networkidle");
+    expect(await page.locator(".modal").count()).toBe(0);
+    expect(new URL(page.url()).hash).toBe(`#${href}`);
+    expect(await page.locator("select").first().inputValue()).toBe(href.split("/").pop());
+    expect(errors).toEqual([]);
+  });
+
   it("Profil einer Person öffnet sich", async () => {
     await open("/");
     const league = (await links('a[href^="#/league/"]'))[0];
