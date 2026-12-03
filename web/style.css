@@ -348,10 +348,10 @@ label.sort-select select { width: auto; padding: 4px 8px; font-size: .9rem; }
 .fa-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .fa-side .pts-chip { margin-left: 0; }
 /* Fahrerliste: feste Spalten, damit nichts rechts abgeschnitten wird – nur der Fahrer-Block kürzt/umbricht */
-.people-tbl { width: 100%; table-layout: fixed; }
+.people-tbl { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }   /* jede Zelle zeichnet ihre Linie selbst: gleich dick über die ganze Zeile */
 .people-tbl .col-no { width: 2.6em; }
 .people-tbl .col-res { width: 6em; }
-.people-tbl .col-owner { width: 7.5em; overflow-wrap: break-word; hyphens: auto; }
+.people-tbl .col-owner { width: 7.5em; overflow-wrap: break-word; }
 .people-tbl .col-pts { width: 4.6em; }
 .people-tbl td { overflow: hidden; }
 .people-tbl td:nth-child(5), .people-tbl td.num { white-space: nowrap; }
@@ -367,7 +367,7 @@ label.sort-select select { width: auto; padding: 4px 8px; font-size: .9rem; }
   .people-tbl .col-pts { width: 7.2em; }
   /* Teamname ganz ausschreiben: lieber zweizeilig als abgeschnitten */
   .people-tbl .owner-sm { display: block; margin-top: 3px; font-size: .72rem; font-weight: 500; line-height: 1.25;
-    white-space: normal; overflow-wrap: break-word; hyphens: auto; }
+    white-space: normal; overflow-wrap: break-word; }
   .people-tbl .owner-sm .tag { font-size: .68rem; padding: 0 6px; }
 }
 /* Admin-Spieltage als Liste statt breiter Tabelle */
