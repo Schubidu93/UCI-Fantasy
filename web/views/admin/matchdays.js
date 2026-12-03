@@ -1,7 +1,7 @@
 // Admin → Spieltage: anlegen, ändern, löschen und automatisch vorschlagen (Vorschläge je Sportart)
 import { html, useState } from '../../vendor/preact-htm.js';
 import { MatchdayProposals, EMPTY_HINT, NAME_PLACEHOLDER } from '../../sport/matchdays.js';
-import { fmtDate, fmtUntil, Msg, rpc, today, useAction } from '../../lib.js';
+import { fmtDate, fmtUntil, Msg, rpc, useAction } from '../../lib.js';
 import { SPORT } from '../../sport/index.js';
 
 export function Matchdays({ c }) {

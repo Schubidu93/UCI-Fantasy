@@ -60,7 +60,8 @@ richtet `.claude/hooks/session-start.sh` Pakete und das Test-PostgreSQL ein.
 
 ## Lokal testen
 
-- Syntax: `node --check web/views/<datei>.js`; TypeScript: `npm run lint`.
+- `npm run lint`: TypeScript (`tsc`) und ESLint für den App-Code in `web/` (`eslint.config.mjs`, gemeinsam): unbekannte Namen
+  (Tippfehler, fehlender Import – sonst Absturz erst beim Klick) und unbenutzte Variablen sind Fehler. Syntax einzeln: `node --check web/views/<datei>.js`.
 - Datenabruf: `tests/datasync/test_*.py` (unittest, ohne Netz: DataRide und Wettkampfverzeichnis nachgebildet, `FakeDb` statt `db.py`; auch Push und Feedback),
   laufen in `npm test` mit (`tests/datasync.test.ts`) oder einzeln: `python3 -m unittest discover -s tests/datasync -t tests/datasync`.
   Echte DataRide-Antworten (Saison 2025, Rangliste, Tour de France Etappe 1) in `tests/datasync/fixtures/` (`test_real_data.py`),

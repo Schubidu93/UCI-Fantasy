@@ -1,6 +1,6 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { NextDeadline, windowStart } from './deadline.js';
-import { fmtDate, fmtPts, fmtUntil, Loading, rpc, today, useLoad } from '../lib.js';
+import { NextDeadline } from './deadline.js';
+import { fmtDate, fmtPts, fmtUntil, Loading, rpc, useLoad } from '../lib.js';
 import { labelText, SPORT } from '../sport/index.js';
 
 const MD_STATUS = (md) => (md.frozen ? 'eingefroren' : md.status === 'closed' ? 'abgeschlossen (Korrekturen 7 Tage)' : md.status === 'running' ? 'läuft' : 'geplant');

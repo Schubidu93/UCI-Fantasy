@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { DraftReport } from './report.js';
-import { all, Msg, q, rpc, sb, useAction, useLoad } from '../lib.js';
+import { Msg, q, rpc, sb, useAction, useLoad } from '../lib.js';
 import { pid, rank, RiderCell, selectable, SPORT } from '../sport/index.js';
 import { DraftRoster } from '../sport/lineup.js';
 import { RiderPicker } from './picker.js';

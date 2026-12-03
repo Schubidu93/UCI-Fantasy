@@ -1,7 +1,7 @@
 // Rennen der Saison mit Ergebnislisten (Rang, Fahrer, Team, Zeit, UCI-Punkte)
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
-import { all, flag, fmtDate, fmtPts, Loading, nationCode, normName, openRider, q, sb, today, useLoad, withFlag } from '../lib.js';
-import { labelText, rank } from './index.js';
+import { all, flag, fmtDate, fmtPts, Loading, nationCode, normName, openRider, q, sb, useLoad, withFlag } from '../lib.js';
+import { labelText } from './index.js';
 
 // Standard: WorldTour (Männer/Frauen), WM, EM
 const WT = ['1.UWT', '2.UWT', '1.WWT', '2.WWT'];

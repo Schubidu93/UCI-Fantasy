@@ -1,7 +1,7 @@
-import { html, useState, useEffect } from '../vendor/preact-htm.js';
+import { html, useState } from '../vendor/preact-htm.js';
 import { Lineup } from '../sport/lineup.js';
 
-import { NextDeadline, fmtDeadline } from './deadline.js';
+import { NextDeadline } from './deadline.js';
 import { budgetRelevant, fmtDate, fmtPts, Loading, Msg, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints } from '../lib.js';
 import { RiderCell, SPORT } from '../sport/index.js';
 
