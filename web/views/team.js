@@ -2,7 +2,7 @@ import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { Lineup } from '../sport/lineup.js';
 
 import { NextDeadline } from './deadline.js';
-import { budgetRelevant, fmtDate, fmtPts, Loading, Msg, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
+import { budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
 import { RiderCell, SPORT } from '../sport/index.js';
 
 export function Team({ c, sub }) {
@@ -103,6 +103,8 @@ function Trades({ c }) {
   const a = useAction();
   const pts = useRiderPoints12m(c.league.gender);   // Bewertung nach den Punkten der letzten 12 Monate
   const name = (s) => c.riderMap[s]?.name || s;
+  // Namen antippbar: öffnet das Profil
+  const people = (ids) => ids.map((s, i) => html`${i ? ', ' : ''}<button class="linkish" onClick=${() => openRider(s)}>${name(s)}</button>`);
   const withPts = (s) => html`${name(s)} <span class="muted small">${fmtPts(pts[s] || 0)}</span>`;
   const sumPts = (list) => list.reduce((x, s) => x + (pts[s] || 0), 0);
   const mine = c.active.filter((r) => r.manager_id === c.me.id);
@@ -138,9 +140,9 @@ function Trades({ c }) {
       const need = needDrop(t.give_athletes.length, t.take_athletes.length);
       const mineT = t.from_manager === c.me.id || incoming;
       return html`<li key=${t.id} class="stack-sm">
-        <div><strong>${c.managerMap[t.from_manager]?.team_name}</strong> gibt ${t.give_athletes.map(name).join(', ')} <span class="muted small">(${fmtPts(sumPts(t.give_athletes))})</span>
-          ↔ <strong>${c.managerMap[t.to_manager]?.team_name}</strong> gibt ${t.take_athletes.map(name).join(', ')} <span class="muted small">(${fmtPts(sumPts(t.take_athletes))})</span>
-          ${(t.from_drop?.length || t.to_drop?.length) ? html`<div class="muted small">entlassen: ${[...(t.from_drop || []), ...(t.to_drop || [])].map(name).join(', ')}</div>` : ''}
+        <div><strong>${c.managerMap[t.from_manager]?.team_name}</strong> gibt ${people(t.give_athletes)} <span class="muted small">(${fmtPts(sumPts(t.give_athletes))})</span>
+          ↔ <strong>${c.managerMap[t.to_manager]?.team_name}</strong> gibt ${people(t.take_athletes)} <span class="muted small">(${fmtPts(sumPts(t.take_athletes))})</span>
+          ${(t.from_drop?.length || t.to_drop?.length) ? html`<div class="muted small">entlassen: ${people([...(t.from_drop || []), ...(t.to_drop || [])])}</div>` : ''}
           ${mineT && ['proposed', 'accepted'].includes(t.status) && html`<${Balance}
             give=${incoming ? t.take_athletes : t.give_athletes} take=${incoming ? t.give_athletes : t.take_athletes} />`}</div>
         <div class="row"><span class="tag">${TRADE_STATUS[t.status]}</span>
