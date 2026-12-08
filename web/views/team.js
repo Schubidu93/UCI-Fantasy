@@ -89,8 +89,8 @@ function TeamName({ c }) {
     </form><${Msg} msg=${a.msg} /></details>`;
 }
 
-const TRADE_STATUS = { proposed: 'offen', accepted: 'angenommen – wird zum nächsten Stichtag ausgeführt', declined: 'abgelehnt',
-  cancelled: 'zurückgezogen', vetoed: 'Veto des Admins', done: 'ausgeführt', failed: 'gescheitert' };
+const TRADE_STATUS = { proposed: 'offen', accepted: 'angenommen – wird zum Stichtag ausgeführt', declined: 'abgelehnt',
+  cancelled: 'zurückgezogen', vetoed: 'vom Admin rückgängig gemacht', done: 'ausgeführt', failed: 'gescheitert' };
 
 function Trades({ c }) {
   const trades = useLoad(() => q(sb.from('trades').select('*').eq('league_id', c.league.id).order('created_at', { ascending: false }).limit(50)), [c.league.id]);
@@ -133,10 +133,11 @@ function Trades({ c }) {
   return html`<section class="card stack">
     <h3>Tausch</h3>
     <p class="muted small">Auch ungleich möglich (z. B. 1 gegen 2): Wer mehr ${SPORT.many} bekommt, entlässt dafür eigene. Beide müssen zustimmen;
-      danach hat der Admin 24 Stunden Vetorecht. Ausgeführt wird zum nächsten Stichtag.</p>
+      ausgeführt wird sofort mit der Zusage, die ${SPORT.many} zählen ab dem nächsten Spieltag für das neue Team.
+      Der Admin kann den Tausch 24 Stunden lang rückgängig machen.</p>
     ${trades.data && trades.data.length > 0 && html`<ul class="list">${trades.data.map((t) => {
       const incoming = t.to_manager === c.me.id;
-      const vetoOpen = t.status === 'accepted' && Date.now() < new Date(t.accepted_at).getTime() + 864e5;
+      const vetoOpen = ['accepted', 'done'].includes(t.status) && Date.now() < new Date(t.accepted_at).getTime() + 864e5;
       const need = needDrop(t.give_athletes.length, t.take_athletes.length);
       const mineT = t.from_manager === c.me.id || incoming;
       return html`<li key=${t.id} class="stack-sm">
@@ -150,9 +151,10 @@ function Trades({ c }) {
             <button class="small primary" onClick=${() => (need ? setAccept({ id: t.id, need, drop: [], exclude: t.take_athletes })
               : act('respond_trade', { p_trade: t.id, p_accept: true }))}>Annehmen</button>
             <button class="small" onClick=${() => act('respond_trade', { p_trade: t.id, p_accept: false })}>Ablehnen</button>`}
+          ${t.status === 'done' && t.effective_on && html`<span class="muted small">zählt ab ${fmtDate(t.effective_on)}</span>`}
           ${t.from_manager === c.me.id && ['proposed', 'accepted'].includes(t.status) && html`
             <button class="small ghost" onClick=${() => act('cancel_trade', { p_trade: t.id })}>Zurückziehen</button>`}
-          ${c.isAdmin && vetoOpen && html`<button class="small danger" onClick=${() => act('veto_trade', { p_trade: t.id })}>Veto</button>`}
+          ${c.isAdmin && vetoOpen && html`<button class="small danger" onClick=${() => act('veto_trade', { p_trade: t.id })}>Rückgängig (Veto)</button>`}
         </div>
         ${accept?.id === t.id && html`<div class="stack">
           <${DropPicker} exclude=${accept.exclude} need=${accept.need} sel=${accept.drop} set=${(d) => setAccept({ ...accept, drop: d })} />

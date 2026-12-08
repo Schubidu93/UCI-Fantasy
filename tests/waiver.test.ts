@@ -89,7 +89,7 @@ describe("Waiver", () => {
     await expect(db.query("select free_move($1, 'r-6', 'r-2')", [L.id])).rejects.toThrow(/keine freie Phase/);
   });
 
-  it("Tausch: Push an beide Seiten bei Angebot, Zusage und Ausführung", async () => {
+  it("Tausch: Push bei Angebot und Zusage, Ausführung sofort mit der Zusage", async () => {
     const L = await league({});
     for (const u of [alice, bob]) await db.query("insert into push_subscriptions (endpoint, user_id, p256dh, auth) values ($1, $2, 'k', 'a')", [String(u), u]);
     const msgs = async (u: string) => (await db.all("select title, body from notifications where user_id = $1 order by id", [u])).map((m) => m.title);
@@ -98,15 +98,9 @@ describe("Waiver", () => {
     await as(db, bob);
     await db.query("select respond_trade($1, true)", [id]);
     expect(await msgs(alice)).toEqual(["✅ Tausch angenommen"]);
-    // Vetofrist vorbei, Stichtag erreicht → Tausch wird ausgeführt
-    await db.query("update trades set accepted_at = now() - interval '2 days' where id = $1", [id]);
-    await db.query("update matchdays set deadline = now(), waiver_deadline = now() where id = $1", [L.md]);
-    await db.query("select process_due(null)");
     expect(await roster(L.alice)).toEqual(["r-2", "r-3"]);
-    expect((await msgs(alice)).at(-1)).toBe("✅ Tausch ausgeführt");
-    expect((await msgs(bob)).at(-1)).toBe("✅ Tausch ausgeführt");
-    const body = (await db.one("select body from notifications where user_id = $1 order by id desc limit 1", [bob])).body;
-    expect(body).toBe("Neu im Kader: Fahrer 1 · abgegeben: Fahrer 3");
+    const body = (await db.one("select body from notifications where user_id = $1 order by id desc limit 1", [alice])).body;
+    expect(body).toMatch(/sofort ausgeführt\. Neu im Kader: \S+ 3 \(zählt ab \d\d\.\d\d\.\)/);
   });
 
   it("Tausch zurückgezogen: Empfänger bekommt Push", async () => {
