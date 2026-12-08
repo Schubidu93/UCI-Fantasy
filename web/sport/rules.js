@@ -85,10 +85,10 @@ export function Rules({ c }) {
         ${two ? html`
           ${row('Waiver-Runde', 'bis eine Woche vor Spieltagstart (bei kurzen Spieltagen bis zur Hälfte des vorigen), dann Auswertung.')}
           ${row('Freie Phase', 'danach bis zum Stichtag: freie Fahrer sofort holen und abgeben – wer zuerst kommt.')}
-          ${row('Stichtag', `Ende des Vortags: Tausche ausgeführt, Kader${lineup ? ' und Aufstellung' : ''} fest.`)}`
+          ${row('Stichtag', `Ende des Vortags: Kader${lineup ? ' und Aufstellung' : ''} fest.`)}`
         : html`
           ${row('Waiver', 'Anträge vom vorigen bis zum eigenen Stichtag.')}
-          ${row('Stichtag', `Vortag 20 Uhr: Waiver und Tausche ausgeführt, Kader${lineup ? ' und Aufstellung' : ''} fest.`)}`}
+          ${row('Stichtag', `Vortag 20 Uhr: Waiver ausgeführt, Kader${lineup ? ' und Aufstellung' : ''} fest.`)}`}
         ${row('Spieltag', 'Wechsel gelten erst ab dem nächsten Spieltag. Punkte zwischen zwei Spieltagen verfallen.')}
         ${row('Danach', '7 Tage nach Ende eingefroren; bis dahin werden Korrekturen übernommen.')}
       </tbody></table>
@@ -103,7 +103,8 @@ export function Rules({ c }) {
       </ul>
       <h4 class="rule-sub">Tausch</h4>
       <ul>
-        <li>Beide stimmen zu, dann 24 Stunden Veto für den Admin; ausgeführt zum nächsten Stichtag.</li>
+        <li>Beide stimmen zu – dann wird sofort getauscht; die neuen Besitzer bekommen die Punkte ab dem nächsten Spieltag. Andere offene Angebote mit denselben Fahrern sind damit hinfällig.</li>
+        <li>Der Admin kann einen Tausch 24 Stunden lang rückgängig machen (Veto).</li>
         <li>Ungleich möglich (1 gegen 2): Wer mehr bekommt, gibt dafür eigene Fahrer ab; wer weniger bekommt, füllt per Waiver auf.</li>
       </ul>
       <h4 class="rule-sub">Tabelle und Nachrichten</h4>

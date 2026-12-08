@@ -16,16 +16,23 @@ select ok((select from_drop = array[rider(5)] from trades where id = (select id 
 select login(2);
 select throws_ok($$select cancel_trade((select id from tr where n = 1))$$, 'P0001', 'Nicht dein Angebot.', 'Empfänger kann das Angebot nicht zurückziehen');
 select lives_ok($$select respond_trade((select id from tr where n = 1), true)$$, 'Empfänger nimmt an');
--- Veto des Admins innerhalb von 24 Stunden
+select ok((select status = 'done' from trades where id = (select id from tr where n = 1))
+      and exists (select 1 from roster_entries where manager_id = manager(1) and athlete_id = rider(4) and released_on is null)
+      and not exists (select 1 from roster_entries where manager_id = manager(1) and athlete_id = rider(5) and released_on is null),
+  'Ungleicher Tausch wird sofort ausgeführt, der Entlassene ist frei');
+-- Veto des Admins innerhalb von 24 Stunden macht den Tausch rückgängig
 select login(1);
 select lives_ok($$select veto_trade((select id from tr where n = 1))$$, 'Admin legt Veto ein');
 select is((select status from trades where id = (select id from tr where n = 1)), 'vetoed', 'Tausch ist gestoppt');
-select is((select count(*)::int from notifications where title = '🚫 Tausch gestoppt'), 2, 'Beide Seiten bekommen Push „Tausch gestoppt“');
+select ok(exists (select 1 from roster_entries where manager_id = manager(1) and athlete_id = rider(5) and released_on is null)
+      and exists (select 1 from roster_entries where manager_id = manager(2) and athlete_id = rider(4) and released_on is null),
+  'Veto stellt beide Kader samt Entlassenem wieder her');
+select is((select count(*)::int from notifications where title = '🚫 Tausch rückgängig'), 2, 'Beide Seiten bekommen Push „Tausch rückgängig“');
 -- Veto nach 24 Stunden nicht mehr möglich
 insert into tr select 2, propose_trade(league(), manager(2), array[rider(2)], array[rider(3)]);
 update trades set status = 'accepted', accepted_at = now() - interval '25 hours' where id = (select id from tr where n = 2);
 select throws_ok($$select veto_trade((select id from tr where n = 2))$$, 'P0001', 'Veto nur innerhalb von 24 Stunden nach Zustimmung.', 'Veto nach 24 Stunden ist nicht mehr möglich');
--- geplatzter Tausch: Sportler vor dem Stichtag nicht mehr im Kader
+-- früher angenommener Tausch (vor der Umstellung) platzt am Stichtag, wenn ein Sportler fehlt
 select _release(league(), manager(2), rider(3), current_date);
 insert into matchdays (id, league_id, name, starts_on, ends_on, deadline) values (matchday(), league(), 'T', current_date + 3, current_date + 9, now() + interval '2 days');
 select _process_trades(matchday());
