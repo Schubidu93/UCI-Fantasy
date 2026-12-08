@@ -1,0 +1,43 @@
+name: Podcast-Hinweise (Prototyp)
+
+# Schreibt die neueste Folge von Radsport-Podcasts mit Whisper ab (kostenlos, läuft hier auf GitHub) und sucht Sätze
+# mit Fahrer + Hinweis („will ride“, „skipping“, „crash“ …) – datasync/podcasts.py. Liest nur, schreibt nichts in die Datenbank.
+# Bericht in der Zusammenfassung des Laufs, Abschrift als Datei zum Herunterladen.
+on:
+  workflow_dispatch:
+    inputs:
+      episodes:
+        description: "Wie viele der neuesten Folgen"
+        default: "1"
+      model:
+        description: "Whisper-Modell (tiny.en schnell, base.en, small.en genauer aber langsam)"
+        default: "base.en"
+  push:
+    branches: [claude/dreamy-ride-47psvw]
+    paths: [datasync/podcasts.py, .github/workflows/podcasts.yml]
+
+jobs:
+  podcasts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests faster-whisper
+      - run: python podcasts.py
+        working-directory: datasync
+        env:
+          EPISODES: ${{ inputs.episodes || '1' }}
+          WHISPER_MODEL: ${{ inputs.model || 'base.en' }}
+          OUT_DIR: ${{ github.workspace }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      - run: cat podcast-hinweise.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: podcast
+          path: |
+            podcast-hinweise.md
+            abschrift-*.txt

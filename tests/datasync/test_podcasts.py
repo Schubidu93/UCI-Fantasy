@@ -1,0 +1,58 @@
+"""Podcast-Hinweise (Prototyp): Namen und Hinweise in Sätzen finden – ohne Netz und ohne Whisper."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "datasync"))
+import podcasts as pc  # noqa: E402
+
+ATHLETES = [
+    {"id": "uci-1", "name": "Tadej POGAČAR"},
+    {"id": "uci-2", "name": "Jonas VINGEGAARD"},
+    {"id": "uci-3", "name": "Dan MARTIN"},
+    {"id": "uci-4", "name": "Guillaume MARTIN"},
+    {"id": "uci-5", "name": "Mathieu VAN DER POEL"},
+]
+RACES = [{"id": "giro-d-italia/2027", "name": "Giro d'Italia"},
+         {"id": "paris-roubaix/2027", "name": "Paris - Roubaix (2027)"}]
+
+
+class Hints(unittest.TestCase):
+    def setUp(self):
+        self.names = pc.Names(ATHLETES, RACES)
+
+    def test_surname(self):
+        self.assertEqual(pc.surname("Tadej POGAČAR"), "POGAČAR")
+        self.assertEqual(pc.surname("VAN DER POEL Mathieu"), "VAN DER POEL")
+        self.assertEqual(pc.surname("Tom Pidcock"), "Pidcock")
+
+    def test_riders_without_accents_and_unique_surnames(self):
+        found = {a["id"] for a in self.names.riders("I think Pogacar and van der Poel are flying")}
+        self.assertEqual(found, {"uci-1", "uci-5"})
+        self.assertEqual(self.names.riders("Martin was strong"), [])            # zwei Martins
+        self.assertEqual([a["id"] for a in self.names.riders("Guillaume Martin attacked")], ["uci-4"])
+
+    def test_signals(self):
+        self.assertEqual(pc.signals("Vingegaard will ride the Giro"), ["startet"])
+        self.assertIn("fehlt", pc.signals("he is skipping Roubaix"))
+        self.assertIn("Verletzung", pc.signals("after his crash in Paris-Nice"))
+        self.assertEqual(pc.signals("I'll say it was a nice day"), [])
+
+    def test_find_hints_with_race_from_neighbour_sentence(self):
+        segs = [(0.0, "Let's talk about the Giro d'Italia."), (5.0, "Vingegaard will ride it this year."),
+                (9.0, "Pogacar looked great."), (12.0, "Weather is nice.")]
+        hits = pc.find_hints(segs, self.names)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["riders"][0]["id"], "uci-2")
+        self.assertEqual([c["id"] for c in hits[0]["races"]], ["giro-d-italia/2027"])
+        text = pc.report([("Show", {"title": "Folge 1", "date": "heute"}, hits)])
+        self.assertIn("**Jonas VINGEGAARD**", text)
+        self.assertIn("0:00:05 (startet · Rennen: Giro d'Italia)", text)
+
+    def test_sentences_join_segments(self):
+        self.assertEqual(pc.sentences([(1, "He said"), (2, "he will ride."), (3, "Next")]),
+                         [(1, "He said he will ride."), (3, "Next")])
+
+
+if __name__ == "__main__":
+    unittest.main()
