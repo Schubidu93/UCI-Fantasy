@@ -78,8 +78,14 @@ def transcribe(audio_url, model_name, hint, path):
         with open(path, "wb") as f:
             for chunk in r.iter_content(1 << 20):
                 f.write(chunk)
+    # Audio selbst mit ffmpeg umwandeln (16 kHz mono) – faster-whispers eigener Decoder hängt an der av-Version
+    import subprocess
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", path, "-f", "s16le", "-ac", "1",
+                          "-ar", "16000", "-"], check=True, capture_output=True).stdout
+    audio = np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
     model = WhisperModel(model_name, device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(path, language="en", vad_filter=True, initial_prompt=hint)
+    segments, _ = model.transcribe(audio, language="en", vad_filter=True, initial_prompt=hint)
     return [(s.start, s.text.strip()) for s in segments]
 
 
