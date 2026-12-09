@@ -157,7 +157,8 @@ RACE_ALIASES = {"giro": "giro d italia", "vuelta": "vuelta", "tour de france": "
                 "wm": "world championships", "weltmeisterschaft": "world championships"}
 # Nachnamen, die auch gewöhnliche Wörter sind, nie allein als Fahrer werten
 COMMON_WORDS = {"young", "power", "strong", "world", "price", "story", "black", "brown", "green", "white",
-                "march", "april", "money", "major", "great", "small", "short", "storm", "stage", "giro"}
+                "march", "april", "money", "major", "great", "small", "short", "storm", "stage", "giro", "double",
+                "single", "little", "baker", "summer", "winter"}
 
 
 class Names:
@@ -407,7 +408,7 @@ def main():
     key = os.environ["PODCAST"]
     p = PODCASTS[key]
     n = int(os.environ.get("EPISODES", "1"))
-    model = model_for(os.environ.get("WHISPER_MODEL", "base"), p["lang"])
+    model = model_for(os.environ.get("WHISPER_MODEL", "small"), p["lang"])
     out_dir = os.environ.get("OUT_DIR", ".")
     athletes = _page(db, "athletes", {"select": "id,name,pool_rank", "order": "pool_rank.asc.nullslast,id"})
     today = date.today()

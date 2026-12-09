@@ -13,7 +13,7 @@ on:
         default: "1"
       model:
         description: "Whisper-Modell (tiny schnell, base, small genauer aber langsam)"
-        default: "base"
+        default: "small"
       llm:
         description: "KI-Modell bei GitHub Models"
         default: "openai/gpt-4.1-mini"
@@ -52,7 +52,7 @@ jobs:
         env:
           PODCAST: ${{ matrix.podcast }}
           EPISODES: ${{ inputs.episodes || '1' }}
-          WHISPER_MODEL: ${{ inputs.model || 'base' }}
+          WHISPER_MODEL: ${{ inputs.model || 'small' }}
           OUT_DIR: ${{ github.workspace }}
           LLM_MODEL: ${{ inputs.llm || 'openai/gpt-4.1-mini' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
