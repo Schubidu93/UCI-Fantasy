@@ -1,25 +1,31 @@
 name: Podcast-Hinweise (Prototyp)
 
-# Schreibt die neueste Folge von Radsport-Podcasts mit Whisper ab (kostenlos, läuft hier auf GitHub) und sucht Sätze
-# mit Fahrer + Hinweis („will ride“, „skipping“, „crash“ …) – datasync/podcasts.py. Liest nur, schreibt nichts in die Datenbank.
-# Bericht in der Zusammenfassung des Laufs, Abschrift als Datei zum Herunterladen.
+# Schreibt die neuesten Folgen von Radsport-Podcasts mit Whisper ab (kostenlos, läuft hier auf GitHub) und sucht Sätze
+# mit Fahrer + Hinweis („will ride“/„fährt“, „skipping“/„verzichtet“, „crash“/„Sturz“ …) – datasync/podcasts.py.
+# Jeder Podcast läuft parallel als eigener Teil. Liest nur, schreibt nichts in die Datenbank.
+# Bericht in der Zusammenfassung des Laufs, Abschriften als Datei zum Herunterladen (7 Tage).
 on:
   workflow_dispatch:
     inputs:
       episodes:
-        description: "Wie viele der neuesten Folgen"
+        description: "Wie viele der neuesten Folgen je Podcast"
         default: "1"
       model:
-        description: "Whisper-Modell (tiny.en schnell, base.en, small.en genauer aber langsam)"
-        default: "base.en"
+        description: "Whisper-Modell (tiny schnell, base, small genauer aber langsam)"
+        default: "base"
   push:
     branches: [claude/dreamy-ride-47psvw]
     paths: [datasync/podcasts.py, .github/workflows/podcasts.yml]
 
 jobs:
-  podcasts:
+  podcast:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        # gleiche Schlüssel wie PODCASTS in datasync/podcasts.py (Test prüft das)
+        podcast: [lanterne-rouge, cycling-podcast, fantasy-cycling, cyclingdane, escape-collective, tourfunk, besenwagen]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -29,15 +35,17 @@ jobs:
       - run: python podcasts.py
         working-directory: datasync
         env:
+          PODCAST: ${{ matrix.podcast }}
           EPISODES: ${{ inputs.episodes || '1' }}
-          WHISPER_MODEL: ${{ inputs.model || 'base.en' }}
+          WHISPER_MODEL: ${{ inputs.model || 'base' }}
           OUT_DIR: ${{ github.workspace }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-      - run: cat podcast-hinweise.md >> "$GITHUB_STEP_SUMMARY"
+      - run: cat hinweise-${{ matrix.podcast }}.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: podcast
+          name: podcast-${{ matrix.podcast }}
+          retention-days: 7
           path: |
-            podcast-hinweise.md
+            hinweise-*.md
             abschrift-*.txt

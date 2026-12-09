@@ -20,10 +20,22 @@ from datetime import date, timedelta
 import requests
 
 UA = "UCI-Fantasy-Podcast-Prototyp/0.1 (privates Fantasy-Spiel)"
-FEEDS = {"Lanterne Rouge": "https://feeds.acast.com/public/shows/6565736dd2e37200126fbf93"}
+# Podcasts: Feed direkt oder über das öffentliche Apple-Podcast-Verzeichnis (ID bzw. Suche + Namensteil)
+PODCASTS = {
+    "lanterne-rouge": {"name": "Lanterne Rouge", "lang": "en",
+                       "feed": "https://feeds.acast.com/public/shows/6565736dd2e37200126fbf93"},
+    "cycling-podcast": {"name": "The Cycling Podcast", "lang": "en", "apple": 665713706},
+    "fantasy-cycling": {"name": "The Fantasy Cycling Podcast", "lang": "en", "apple": 1732696958},
+    "cyclingdane": {"name": "thecyclingdane", "lang": "en", "apple": 1515044036},
+    "escape-collective": {"name": "Escape Collective", "lang": "en", "search": "Escape Collective",
+                          "match": "escape collective"},
+    "tourfunk": {"name": "Sportschau Tourfunk", "lang": "de", "search": "Sportschau Tourfunk", "match": "tourfunk"},
+    "besenwagen": {"name": "Besenwagen", "lang": "de", "search": "Besenwagen Radsport Podcast",
+                   "match": "besenwagen", "exclude": "worldwide"},
+}
 
-# Hinweise, nach Bedeutung gruppiert (englisch, da die Podcasts englisch sind)
-SIGNALS = {
+# Hinweise, nach Bedeutung gruppiert – je Sprache des Podcasts
+SIGNALS = {"en": {
     "startet": [r"\bwill (?:be )?rid(?:e|ing)\b", r"\b(?:is|are|'s) riding\b", r"\bon the start ?list\b",
                 r"\bline(?:s)? up\b", r"\bdebut\b", r"\bset to (?:ride|race|start)\b", r"\bconfirmed\b",
                 r"\bheading to\b", r"\breturn(?:s|ing)? (?:at|to|in)\b", r"\bcomeback\b"],
@@ -34,8 +46,18 @@ SIGNALS = {
               r"\babandon"],
     "Verletzung": [r"\binjur", r"\bcrash(?:ed|es)?\b", r"\bbroke(?:n)?\b", r"\bfracture", r"\bsurgery\b",
                    r"\bill(?:ness)?\b", r"\bsick\b", r"\bcovid\b", r"\bconcussion\b"],
-}
-SIGNAL_RES = {k: [re.compile(p, re.I) for p in v] for k, v in SIGNALS.items()}
+}, "de": {
+    "startet": [r"\bf(?:ä|ae)hrt\b", r"\bstartet\b", r"\bam start\b", r"\b(?:ist|sind|wäre|wird) (?:(?!nicht\b|kein)[\w'’]+ ){0,5}dabei\b", r"\bdebüt",
+                r"\bcomeback\b", r"\bkehrt .{0,40}zurück\b", r"\bgemeldet\b", r"\bbestätigt\b"],
+    "Ziel": [r"\b(?:sein|ihr|großes|klares) ziel\b", r"\bkapitän\b", r"\bfavorit", r"\bkonzentriert sich\b", r"\bfokus\b",
+             r"\bsaisonhöhepunkt\b", r"\bleader\b"],
+    "fehlt": [r"\bverzicht", r"\bfehlt\b", r"\bnicht dabei\b", r"\bauslass", r"\blässt .{0,30} aus\b",
+              r"\bnicht (?:am start|starten)\b", r"\babgesagt\b", r"\baufgegeben\b", r"\baufgabe\b"],
+    "Verletzung": [r"\bverletz", r"\bsturz\b", r"\bgestürzt\b", r"\bgebrochen\b", r"(?:bein|arm|hand|hüft|wirbel|rippen|knochen)bruch\b",
+                   r"\boperation\b", r"\boperiert\b", r"\bkrank", r"\bgehirnerschütterung\b"],
+}}
+SIGNAL_RES = {lang: {k: [re.compile(p, re.I) for p in v] for k, v in groups.items()}
+              for lang, groups in SIGNALS.items()}
 
 
 def norm(s):
@@ -54,6 +76,34 @@ def surname(name):
 
 # ---- Feed und Abschrift ----------------------------------------------------------------------------
 
+def feed_url(p):
+    """Feed-Adresse: direkt angegeben oder aus dem Apple-Podcast-Verzeichnis (öffentliche Suche)."""
+    if p.get("feed"):
+        return p["feed"]
+    if p.get("apple"):
+        params = {"id": p["apple"], "entity": "podcast"}
+        url = "https://itunes.apple.com/lookup"
+    else:
+        params = {"term": p["search"], "media": "podcast", "limit": 25}
+        url = "https://itunes.apple.com/search"
+    r = requests.get(url, params=params, headers={"User-Agent": UA}, timeout=30)
+    r.raise_for_status()
+    return pick_feed(r.json().get("results", []), p)
+
+
+def pick_feed(results, p):
+    for r in results:
+        text = f"{r.get('collectionName', '')} {r.get('artistName', '')}".lower()
+        if not r.get("feedUrl"):
+            continue
+        if p.get("match") and p["match"] not in text:
+            continue
+        if p.get("exclude") and p["exclude"] in text:
+            continue
+        return r["feedUrl"]
+    raise RuntimeError(f"Kein Feed gefunden für {p['name']}")
+
+
 def episodes(url, n):
     r = requests.get(url, headers={"User-Agent": UA}, timeout=60)
     r.raise_for_status()
@@ -70,7 +120,7 @@ def episodes(url, n):
     return out
 
 
-def transcribe(audio_url, model_name, hint, path):
+def transcribe(audio_url, model_name, hint, path, lang="en"):
     from faster_whisper import WhisperModel  # nur hier nötig – die Tests kommen ohne aus
 
     with requests.get(audio_url, headers={"User-Agent": UA}, stream=True, timeout=120) as r:
@@ -85,7 +135,7 @@ def transcribe(audio_url, model_name, hint, path):
                           "-ar", "16000", "-"], check=True, capture_output=True).stdout
     audio = np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
     model = WhisperModel(model_name, device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(audio, language="en", vad_filter=True, initial_prompt=hint)
+    segments, _ = model.transcribe(audio, language=lang, vad_filter=True, initial_prompt=hint)
     return [(s.start, s.text.strip()) for s in segments]
 
 
@@ -125,8 +175,8 @@ class Names:
         return [c for k, c in self.races.items() if self._has(t, k)]
 
 
-def signals(text):
-    return [k for k, res in SIGNAL_RES.items() if any(r.search(text) for r in res)]
+def signals(text, lang="en"):
+    return [k for k, res in SIGNAL_RES[lang].items() if any(r.search(text) for r in res)]
 
 
 def sentences(segments):
@@ -144,12 +194,12 @@ def sentences(segments):
     return out
 
 
-def find_hints(segments, names):
+def find_hints(segments, names, lang="en"):
     """Sätze mit Fahrer + Hinweis; der Satz davor/danach zählt für Rennen mit."""
     sents = sentences(segments)
     hits = []
     for i, (t, s) in enumerate(sents):
-        sig = signals(s)
+        sig = signals(s, lang)
         if not sig:
             continue
         riders = names.riders(s)
@@ -166,11 +216,9 @@ def mmss(sec):
 
 
 def report(results):
-    lines = ["# Podcast-Hinweise (Prototyp)", "",
-             "Automatisch erkannte Sätze mit Fahrer und Hinweis. Abschrift per Spracherkennung – Namen und "
-             "Sätze können falsch sein, bitte im Zweifel reinhören.", ""]
+    lines = []
     for show, ep, hits in results:
-        lines += [f"## {show}: {ep['title']}", f"_{ep['date']}_ – {len(hits)} Hinweise", ""]
+        lines += [f"### {show}: {ep['title']}", f"_{ep['date']}_ – {len(hits)} Hinweise", ""]
         per_rider = defaultdict(list)
         for h in hits:
             for a in h["riders"]:
@@ -197,11 +245,18 @@ def _page(db, table, params, size=1000):
         off += size
 
 
+def model_for(size, lang):
+    """Englisch: schnellere reine Englisch-Modelle (base.en); Deutsch: mehrsprachiges Modell."""
+    return f"{size}.en" if lang == "en" and size in ("tiny", "base", "small", "medium") else size
+
+
 def main():
     import db
 
+    key = os.environ["PODCAST"]
+    p = PODCASTS[key]
     n = int(os.environ.get("EPISODES", "1"))
-    model = os.environ.get("WHISPER_MODEL", "base.en")
+    model = model_for(os.environ.get("WHISPER_MODEL", "base"), p["lang"])
     out_dir = os.environ.get("OUT_DIR", ".")
     athletes = _page(db, "athletes", {"select": "id,name,pool_rank", "order": "pool_rank.asc.nullslast,id"})
     today = date.today()
@@ -209,19 +264,21 @@ def main():
                                        "start_date": f"gte.{today - timedelta(days=30)}", "order": "start_date"})
     names = Names(athletes, races)
     # Bekannte Nachnamen helfen Whisper bei der Schreibweise (Anfangstext ist kurz begrenzt)
-    hint = "Cycling podcast. Riders: " + ", ".join(surname(a["name"]).title() for a in athletes[:60]) + "."
+    intro = "Radsport-Podcast. Fahrer: " if p["lang"] == "de" else "Cycling podcast. Riders: "
+    hint = intro + ", ".join(surname(a["name"]).title() for a in athletes[:60]) + "."
 
+    url = feed_url(p)
+    print(f"{p['name']}: Feed {url}", flush=True)
     results = []
-    for show, url in FEEDS.items():
-        for k, ep in enumerate(episodes(url, n)):
-            print(f"{show}: {ep['title']} – Abschrift …", flush=True)
-            segs = transcribe(ep["audio"], model, hint, os.path.join(out_dir, f"folge{k}.mp3"))
-            with open(os.path.join(out_dir, f"abschrift-{k}.txt"), "w") as f:
-                f.write(f"{show}: {ep['title']} ({ep['date']})\n\n")
-                f.writelines(f"[{mmss(t)}] {s}\n" for t, s in segs)
-            results.append((show, ep, find_hints(segs, names)))
+    for k, ep in enumerate(episodes(url, n)):
+        print(f"{p['name']}: {ep['title']} – Abschrift ({model}) …", flush=True)
+        segs = transcribe(ep["audio"], model, hint, os.path.join(out_dir, f"folge{k}.mp3"), p["lang"])
+        with open(os.path.join(out_dir, f"abschrift-{key}-{k}.txt"), "w") as f:
+            f.write(f"{p['name']}: {ep['title']} ({ep['date']})\n\n")
+            f.writelines(f"[{mmss(t)}] {s}\n" for t, s in segs)
+        results.append((p["name"], ep, find_hints(segs, names, p["lang"])))
     text = report(results)
-    with open(os.path.join(out_dir, "podcast-hinweise.md"), "w") as f:
+    with open(os.path.join(out_dir, f"hinweise-{key}.md"), "w") as f:
         f.write(text)
     print(text)
 

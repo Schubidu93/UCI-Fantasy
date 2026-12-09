@@ -47,7 +47,32 @@ class Hints(unittest.TestCase):
         self.assertEqual([c["id"] for c in hits[0]["races"]], ["giro-d-italia/2027"])
         text = pc.report([("Show", {"title": "Folge 1", "date": "heute"}, hits)])
         self.assertIn("**Jonas VINGEGAARD**", text)
+        self.assertIn("### Show: Folge 1", text)
         self.assertIn("0:00:05 (startet · Rennen: Giro d'Italia)", text)
+
+    def test_german(self):
+        self.assertEqual(pc.signals("Pogacar fährt die Tour", "de"), ["startet"])
+        self.assertIn("fehlt", pc.signals("Vingegaard verzichtet auf den Giro", "de"))
+        self.assertIn("Verletzung", pc.signals("nach seinem Schlüsselbeinbruch", "de"))
+        self.assertEqual(pc.signals("Dabei war das Ziel noch weit weg", "de"), [])
+        hits = pc.find_hints([(0, "Vingegaard ist beim Giro d'Italia dabei.")], self.names, "de")
+        self.assertEqual([c["id"] for c in hits[0]["races"]], ["giro-d-italia/2027"])
+        self.assertEqual(pc.signals("Er ist beim Giro nicht dabei", "de"), ["fehlt"])
+
+    def test_pick_feed_from_directory(self):
+        results = [{"collectionName": "Besenwagen Worldwide", "feedUrl": "https://a"},
+                   {"collectionName": "Besenwagen - der Radsport Podcast", "feedUrl": "https://b"}]
+        self.assertEqual(pc.pick_feed(results, pc.PODCASTS["besenwagen"]), "https://b")
+        with self.assertRaises(RuntimeError):
+            pc.pick_feed([{"collectionName": "Anderes", "feedUrl": "https://c"}], pc.PODCASTS["tourfunk"])
+
+    def test_model_and_workflow_list(self):
+        self.assertEqual(pc.model_for("base", "en"), "base.en")
+        self.assertEqual(pc.model_for("base", "de"), "base")
+        with open(os.path.join(os.path.dirname(__file__), "..", "..", ".github", "workflows", "podcasts.yml")) as f:
+            wf = f.read()
+        line = next(x for x in wf.splitlines() if x.strip().startswith("podcast: ["))
+        self.assertEqual(line.split("[")[1].rstrip("]").replace(" ", "").split(","), list(pc.PODCASTS))
 
     def test_sentences_join_segments(self):
         self.assertEqual(pc.sentences([(1, "He said"), (2, "he will ride."), (3, "Next")]),
