@@ -80,6 +80,11 @@ class Hints(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             pc.pick_feed([{"collectionName": "Anderes", "feedUrl": "https://c"}], pc.PODCASTS["tourfunk"])
 
+    def test_pick_feed_prefers_race_show(self):
+        results = [{"collectionName": "Geek Warning", "artistName": "Escape Collective", "feedUrl": "https://g"},
+                   {"collectionName": "How the Race was Won", "artistName": "Escape Collective", "feedUrl": "https://r"}]
+        self.assertEqual(pc.pick_feed(results, pc.PODCASTS["escape-collective"]), "https://r")
+
     def test_model_and_workflow_list(self):
         self.assertEqual(pc.model_for("base", "en"), "base.en")
         self.assertEqual(pc.model_for("base", "de"), "base")

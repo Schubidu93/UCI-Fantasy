@@ -42,11 +42,15 @@ jobs:
       - run: sudo apt-get install -y -qq ffmpeg >/dev/null && pip install -q requests numpy faster-whisper
       - name: Verfügbare KI-Modelle (zur Info)
         continue-on-error: true
-        run: >-
-          curl -s https://models.github.ai/catalog/models -H "Authorization: Bearer $GITHUB_TOKEN"
-          | python3 -c "import json,sys; [print(m['id'], m.get('rate_limit_tier')) for m in json.load(sys.stdin)]"
+        run: |
+          curl -sS -o katalog.json -w 'Status %{http_code}\n' https://models.github.ai/catalog/models -H "Authorization: Bearer $GITHUB_TOKEN"
+          python3 -c "import json; [print(m['id'], m.get('rate_limit_tier')) for m in json.load(open('katalog.json'))]" || head -c 500 katalog.json
+          curl -sS -w '\nStatus %{http_code}\n' https://models.github.ai/inference/chat/completions \
+            -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"model\": \"$LLM_MODEL\", \"messages\": [{\"role\": \"user\", \"content\": \"Say ok\"}]}" | head -c 800
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LLM_MODEL: ${{ inputs.llm || 'openai/gpt-4.1-mini' }}
       - run: python podcasts.py
         working-directory: datasync
         env:

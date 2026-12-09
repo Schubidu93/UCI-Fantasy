@@ -19,6 +19,7 @@ import sys
 import time
 import unicodedata
 import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 from collections import defaultdict
 from datetime import date, timedelta
 
@@ -33,7 +34,7 @@ PODCASTS = {
     "fantasy-cycling": {"name": "The Fantasy Cycling Podcast", "lang": "en", "apple": 1732696958},
     "cyclingdane": {"name": "thecyclingdane", "lang": "en", "apple": 1515044036},
     "escape-collective": {"name": "Escape Collective", "lang": "en", "search": "Escape Collective",
-                          "match": "escape collective"},
+                          "match": "escape", "prefer": ["how the race was won", "spin cycle", "placeholder"]},
     "tourfunk": {"name": "Sportschau Tourfunk", "lang": "de", "search": "Sportschau Tourfunk", "match": "tourfunk"},
     "besenwagen": {"name": "Besenwagen", "lang": "de", "search": "Besenwagen Radsport Podcast",
                    "match": "besenwagen", "exclude": "worldwide"},
@@ -97,6 +98,11 @@ def feed_url(p):
 
 
 def pick_feed(results, p):
+    """Passender Eintrag aus dem Verzeichnis; bei mehreren Sendungen eines Anbieters die bevorzugte."""
+    for want in p.get("prefer", []):
+        for r in results:
+            if r.get("feedUrl") and want in r.get("collectionName", "").lower():
+                return r["feedUrl"]
     for r in results:
         text = f"{r.get('collectionName', '')} {r.get('artistName', '')}".lower()
         if not r.get("feedUrl"):
@@ -109,13 +115,23 @@ def pick_feed(results, p):
     raise RuntimeError(f"Kein Feed gefunden für {p['name']}")
 
 
-def episodes(url, n):
+def _date(text):
+    try:
+        return parsedate_to_datetime(text).date()
+    except (TypeError, ValueError):
+        return None
+
+
+def episodes(url, n, max_age=None):
     r = requests.get(url, headers={"User-Agent": UA}, timeout=60)
     r.raise_for_status()
     out = []
     for item in ET.fromstring(r.content).iter("item"):
         enc = item.find("enclosure")
         if enc is None or not enc.get("url"):
+            continue
+        when = _date(item.findtext("pubDate"))
+        if max_age and when and (date.today() - when).days > max_age:
             continue
         out.append({"title": (item.findtext("title") or "").strip(),
                     "date": (item.findtext("pubDate") or "").strip(),
@@ -306,9 +322,12 @@ def chat(messages, model, token, tries=6):
             print(f"GitHub Models: {r.status_code}, warte {min(wait, 120)} s", flush=True)
             time.sleep(min(wait, 120))
             continue
-        if not r.ok:
-            raise RuntimeError(f"GitHub Models: {r.status_code} {r.text[:300]}")
-        return r.json()["choices"][0]["message"]["content"]
+        try:
+            if not r.ok:
+                raise ValueError
+            return r.json()["choices"][0]["message"]["content"]
+        except (ValueError, KeyError, IndexError):
+            raise RuntimeError(f"GitHub Models: {r.status_code} {r.headers.get('content-type')} {r.text[:300]!r}")
     raise RuntimeError("GitHub Models: Ratenlimit – später erneut versuchen")
 
 
@@ -422,7 +441,10 @@ def main():
     url = feed_url(p)
     print(f"{p['name']}: Feed {url}", flush=True)
     results = []
-    for k, ep in enumerate(episodes(url, n)):
+    eps = episodes(url, n, int(os.environ.get("MAX_AGE_DAYS", "60")))
+    if not eps:
+        results.append((p["name"], {"title": "keine neue Folge in den letzten 60 Tagen", "date": ""}, [], None))
+    for k, ep in enumerate(eps):
         print(f"{p['name']}: {ep['title']} – Abschrift ({model}) …", flush=True)
         segs = transcribe(ep["audio"], model, hint, os.path.join(out_dir, f"folge{k}.mp3"), p["lang"])
         with open(os.path.join(out_dir, f"abschrift-{key}-{k}.txt"), "w") as f:
