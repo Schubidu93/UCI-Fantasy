@@ -5,13 +5,18 @@ Ablauf:
 2. Abschrift mit Whisper (faster-whisper, läuft auf dem GitHub-Rechner, kostenlos).
 3. Sätze suchen, in denen ein Fahrer aus unserer Liste und ein Hinweis vorkommen
    („will ride“, „skipping“, „crash“ …) – optional mit Rennen aus unserem Kalender.
-4. Bericht als Markdown (Zusammenfassung des Laufs) und Abschrift als Datei.
+4. Zusätzlich liest eine KI (GitHub Models, kostenlos mit Tageslimit) die Abschrift und listet Fahrer, Rennen,
+   Status (startet/fehlt/Ziel/Verletzung/Form) mit Zitat; Namen werden auf unsere Fahrer- und Rennliste abgebildet.
+5. Bericht als Markdown (Zusammenfassung des Laufs) und Abschrift als Datei.
 
 Schreibt nichts in die Datenbank. Die Datenbank wird nur gelesen, um Fahrer- und Rennnamen zu kennen.
 """
 import os
 import re
+import difflib
+import json
 import sys
+import time
 import unicodedata
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -192,6 +197,30 @@ class Names:
         found.update({a["id"]: a for k, a in self.surname.items() if self._has(t, k)})
         return list(found.values())
 
+    def lookup(self, name):
+        """Fahrer zu einem Namen, wie ihn die KI nennt – auch bei kleinen Schreibfehlern der Abschrift."""
+        t = norm(name)
+        if t in self.full:
+            return self.full[t]
+        if t in self.surname:
+            return self.surname[t]
+        flipped = " ".join(t.split()[1:] + t.split()[:1])          # „Tadej Pogacar“ ↔ „Pogacar Tadej“
+        if flipped in self.full:
+            return self.full[flipped]
+        close = difflib.get_close_matches(t, list(self.full), n=1, cutoff=0.85) \
+            or difflib.get_close_matches(flipped, list(self.full), n=1, cutoff=0.85)
+        if close:
+            return self.full[close[0]]
+        close = difflib.get_close_matches(t.split()[-1] if t else "", list(self.surname), n=1, cutoff=0.88)
+        return self.surname[close[0]] if close else None
+
+    def race_lookup(self, text):
+        found = self.races_in(text or "")
+        if found:
+            return found[0]
+        close = difflib.get_close_matches(norm(text), list(self.races), n=1, cutoff=0.8)
+        return self.races[close[0]] if close else None
+
     def races_in(self, text):
         t = norm(text)
         return list({c["id"]: c for k, c in self.races.items() if self._has(t, k)}.values())
@@ -236,15 +265,111 @@ def find_hints(segments, names, lang="en"):
     return hits
 
 
+# ---- KI-Auswertung (GitHub Models, kostenlos mit Tageslimit) ------------------------------------------
+
+LLM_URL = "https://models.github.ai/inference/chat/completions"
+STATUS = ["startet", "fehlt", "Ziel", "Verletzung", "Form", "unklar"]
+PROMPT = """You read a transcript chunk of a professional road cycling podcast ({lang}). The transcript comes from
+speech recognition, so rider names may be misspelled - write them as the real rider's full name if you recognise it.
+Extract every statement about whether a rider will or will not race a specific race or season goal, and about
+injuries, illness or form that affect upcoming races. Ignore pure race history unless it says something about
+upcoming plans. Answer only with JSON: {{"mentions": [{{"rider": "full name", "race": "race name or empty",
+"status": one of {status}, "quote": "short original quote (max 25 words)", "confidence": "high"|"medium"|"low"}}]}}.
+"status": startet = will race it, fehlt = will not race it, Ziel = main goal / leader there, Verletzung = injury or
+illness, Form = notable good or bad form, unklar = rumour or open. Empty list if nothing relevant."""
+
+
+def chunks(segments, max_chars=14000):
+    """Abschrift in Stücke teilen, die ins Eingabelimit passen (gratis: ca. 8000 Tokens je Anfrage)."""
+    out, buf, start = [], [], None
+    for t, text in segments:
+        if buf and sum(len(x) for x in buf) + len(text) > max_chars:
+            out.append((start, " ".join(buf)))
+            buf, start = [], None
+        start = t if start is None else start
+        buf.append(text)
+    if buf:
+        out.append((start, " ".join(buf)))
+    return out
+
+
+def chat(messages, model, token, tries=6):
+    """Eine Anfrage an GitHub Models; bei Ratenlimit (429) warten und erneut versuchen."""
+    for k in range(tries):
+        r = requests.post(LLM_URL, timeout=180, headers={"Authorization": f"Bearer {token}", "User-Agent": UA,
+                                                         "Content-Type": "application/json"},
+                          json={"model": model, "messages": messages, "temperature": 0,
+                                "response_format": {"type": "json_object"}})
+        if r.status_code == 429 or r.status_code >= 500:
+            wait = int(r.headers.get("retry-after") or 0) or 20 * (k + 1)
+            print(f"GitHub Models: {r.status_code}, warte {min(wait, 120)} s", flush=True)
+            time.sleep(min(wait, 120))
+            continue
+        if not r.ok:
+            raise RuntimeError(f"GitHub Models: {r.status_code} {r.text[:300]}")
+        return r.json()["choices"][0]["message"]["content"]
+    raise RuntimeError("GitHub Models: Ratenlimit – später erneut versuchen")
+
+
+def parse_mentions(text):
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError):
+        m = re.search(r"\{.*\}", text or "", re.S)
+        data = json.loads(m.group(0)) if m else {}
+    items = data.get("mentions", []) if isinstance(data, dict) else []
+    return [x for x in items if isinstance(x, dict) and x.get("rider")]
+
+
+def ai_hints(segments, names, lang, model, token, ask=None):
+    """KI liest die Abschrift stückweise; Namen und Rennen werden auf unsere Listen abgebildet."""
+    ask = ask or (lambda msgs: chat(msgs, model, token))
+    system = PROMPT.format(lang="German" if lang == "de" else "English", status=STATUS)
+    out = []
+    for start, text in chunks(segments):
+        for m in parse_mentions(ask([{"role": "system", "content": system}, {"role": "user", "content": text}])):
+            rider = names.lookup(m["rider"])
+            out.append({"time": start, "name": m["rider"], "rider": rider,
+                        "race": names.race_lookup(m.get("race")) if m.get("race") else None,
+                        "race_text": m.get("race") or "", "status": m.get("status") if m.get("status") in STATUS
+                        else "unklar", "quote": m.get("quote") or "", "confidence": m.get("confidence") or ""})
+    return out
+
+
 def mmss(sec):
     sec = int(sec or 0)
     return f"{sec // 3600}:{sec % 3600 // 60:02d}:{sec % 60:02d}"
 
 
+CONF = {"high": "sicher", "medium": "eher sicher", "low": "unsicher"}
+
+
+def ai_report(items):
+    lines = [f"#### KI-Auswertung – {len(items)} Hinweise", ""]
+    known = [i for i in items if i["rider"]]
+    per_rider = defaultdict(list)
+    for i in known:
+        per_rider[i["rider"]["name"]].append(i)
+    for name in sorted(per_rider, key=lambda n: -len(per_rider[n])):
+        lines.append(f"**{name}**")
+        for i in per_rider[name]:
+            race = i["race"]["name"] if i["race"] else i["race_text"]
+            tag = " · ".join(x for x in [i["status"], race, CONF.get(i["confidence"], "")] if x)
+            lines.append(f"- {mmss(i['time'])} ({tag}): „{i['quote']}“")
+        lines.append("")
+    unknown = sorted({i["name"] for i in items if not i["rider"]})
+    if unknown:
+        lines += [f"_Nicht in unserer Fahrerliste: {', '.join(unknown)}_", ""]
+    return lines
+
+
 def report(results):
     lines = []
-    for show, ep, hits in results:
-        lines += [f"### {show}: {ep['title']}", f"_{ep['date']}_ – {len(hits)} Hinweise", ""]
+    for show, ep, hits, *ai in results:
+        lines += [f"### {show}: {ep['title']}", f"_{ep['date']}_", ""]
+        if ai and ai[0] is not None:
+            lines += ai_report(ai[0])
+        lines += [f"#### Wortsuche (Vergleich) – {len(hits)} Hinweise", ""]
         per_rider = defaultdict(list)
         for h in hits:
             for a in h["riders"]:
@@ -302,7 +427,14 @@ def main():
         with open(os.path.join(out_dir, f"abschrift-{key}-{k}.txt"), "w") as f:
             f.write(f"{p['name']}: {ep['title']} ({ep['date']})\n\n")
             f.writelines(f"[{mmss(t)}] {s}\n" for t, s in segs)
-        results.append((p["name"], ep, find_hints(segs, names, p["lang"])))
+        ai = None
+        token = os.environ.get("GITHUB_TOKEN")
+        if token:
+            try:
+                ai = ai_hints(segs, names, p["lang"], os.environ.get("LLM_MODEL", "openai/gpt-4.1-mini"), token)
+            except Exception as e:  # KI ist eine Zugabe – die Wortsuche läuft trotzdem
+                print(f"KI-Auswertung fehlgeschlagen: {e}", flush=True)
+        results.append((p["name"], ep, find_hints(segs, names, p["lang"]), ai))
     text = report(results)
     with open(os.path.join(out_dir, f"hinweise-{key}.md"), "w") as f:
         f.write(text)

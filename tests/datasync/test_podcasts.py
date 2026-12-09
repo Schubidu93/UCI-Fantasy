@@ -1,4 +1,5 @@
 """Podcast-Hinweise (Prototyp): Namen und Hinweise in Sätzen finden – ohne Netz und ohne Whisper."""
+import json
 import os
 import sys
 import unittest
@@ -86,6 +87,42 @@ class Hints(unittest.TestCase):
             wf = f.read()
         line = next(x for x in wf.splitlines() if x.strip().startswith("podcast: ["))
         self.assertEqual(line.split("[")[1].rstrip("]").replace(" ", "").split(","), list(pc.PODCASTS))
+
+    def test_lookup_tolerates_transcription_errors(self):
+        self.assertEqual(self.names.lookup("Tadej Pogacar")["id"], "uci-1")
+        self.assertEqual(self.names.lookup("POGACAR Tadej")["id"], "uci-1")
+        self.assertEqual(self.names.lookup("Jonas Vingegard")["id"], "uci-2")      # Schreibfehler
+        self.assertEqual(self.names.lookup("Vingegaard")["id"], "uci-2")
+        self.assertIsNone(self.names.lookup("Remco Evenepoel"))                   # nicht in der Liste
+        self.assertIsNone(self.names.lookup("Martin"))
+        self.assertEqual(self.names.race_lookup("Giro")["id"], "giro-d-italia/2027")
+        self.assertEqual(self.names.race_lookup("Paris-Roubaix")["id"], "paris-roubaix/2027")
+
+    def test_ai_hints_with_fake_model(self):
+        segs = [(i * 10.0, "x" * 5000) for i in range(5)]
+        self.assertEqual([t for t, _ in pc.chunks(segs)], [0.0, 20.0, 40.0])
+        calls = []
+
+        def ask(msgs):
+            calls.append(msgs)
+            if len(calls) > 1:
+                return "kein JSON"
+            return json.dumps({"mentions": [
+                {"rider": "Jonas Vingegard", "race": "Giro", "status": "startet", "quote": "he rides the Giro",
+                 "confidence": "high"},
+                {"rider": "Remco Evenepoel", "race": "", "status": "Form", "quote": "flying", "confidence": "low"},
+                {"rider": "Tadej Pogacar", "status": "seltsam", "quote": "?"}]})
+
+        items = pc.ai_hints(segs, self.names, "en", "m", "t", ask=ask)
+        self.assertEqual(len(calls), 3)
+        self.assertIn("English", calls[0][0]["content"])
+        self.assertEqual([(i["rider"] or {}).get("id") for i in items], ["uci-2", None, "uci-1"])
+        self.assertEqual(items[0]["race"]["id"], "giro-d-italia/2027")
+        self.assertEqual(items[2]["status"], "unklar")
+        text = pc.report([("Show", {"title": "F", "date": "d"}, [], items)])
+        self.assertIn("- 0:00:00 (startet · Giro d'Italia · sicher): „he rides the Giro“", text)
+        self.assertIn("_Nicht in unserer Fahrerliste: Remco Evenepoel_", text)
+        self.assertIn("#### Wortsuche (Vergleich) – 0 Hinweise", text)
 
     def test_sentences_join_segments(self):
         self.assertEqual(pc.sentences([(1, "He said"), (2, "he will ride."), (3, "Next")]),
