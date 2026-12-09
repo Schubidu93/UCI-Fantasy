@@ -12,6 +12,8 @@ ATHLETES = [
     {"id": "uci-3", "name": "Dan MARTIN"},
     {"id": "uci-4", "name": "Guillaume MARTIN"},
     {"id": "uci-5", "name": "Mathieu VAN DER POEL"},
+    {"id": "uci-6", "name": "Chloe PATRICK"},
+    {"id": "uci-7", "name": "Patrick KONRAD"},
 ]
 RACES = [{"id": "giro-d-italia/2027", "name": "Giro d'Italia"},
          {"id": "paris-roubaix/2027", "name": "Paris - Roubaix (2027)"}]
@@ -31,6 +33,17 @@ class Hints(unittest.TestCase):
         self.assertEqual(found, {"uci-1", "uci-5"})
         self.assertEqual(self.names.riders("Martin was strong"), [])            # zwei Martins
         self.assertEqual([a["id"] for a in self.names.riders("Guillaume Martin attacked")], ["uci-4"])
+        self.assertEqual(self.names.riders("Patrick pushes so many watts"), [])  # Patrick ist auch Vorname
+        self.assertEqual([a["id"] for a in self.names.riders("Chloe Patrick won")], ["uci-6"])
+
+    def test_rider_with_race_counts_without_signal_word(self):
+        hits = pc.find_hints([(0, "Van der Poel goes to Roubaix and the Giro."), (3, "Pogacar is great.")],
+                             self.names)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["signals"], ["Rennen"])
+        self.assertEqual({c["id"] for c in hits[0]["races"]}, {"paris-roubaix/2027", "giro-d-italia/2027"})
+        self.assertEqual(pc.signals("the consistency throughout moments that I miss"), [])
+        self.assertEqual(pc.signals("he will miss the Tour"), ["fehlt"])
 
     def test_signals(self):
         self.assertEqual(pc.signals("Vingegaard will ride the Giro"), ["startet"])

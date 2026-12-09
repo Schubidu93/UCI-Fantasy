@@ -41,7 +41,7 @@ SIGNALS = {"en": {
                 r"\bheading to\b", r"\breturn(?:s|ing)? (?:at|to|in)\b", r"\bcomeback\b"],
     "Ziel": [r"\btarget(?:s|ing|ed)?\b", r"\bfocus(?:es|ing|ed)? on\b", r"\bpeak(?:s|ing)? for\b",
              r"\bgoal\b", r"\bleader\b", r"\bfavou?rite\b"],
-    "fehlt": [r"\bskip(?:s|ping|ped)?\b", r"\bmiss(?:es|ing|ed)?\b", r"\bwon'?t (?:ride|race|start)\b",
+    "fehlt": [r"\bskip(?:s|ping|ped)?\b", r"\b(?:will|to|would) miss\b", r"\bmiss(?:es|ing|ed)? (?:out|the (?:race|tour|giro|vuelta|classics|start))\b", r"\bwon'?t (?:ride|race|start)\b",
               r"\bnot (?:riding|racing|starting)\b", r"\bpull(?:s|ed)? out\b", r"\bwithdr[ae]w", r"\bdnf\b",
               r"\babandon"],
     "Verletzung": [r"\binjur", r"\bcrash(?:ed|es)?\b", r"\bbroke(?:n)?\b", r"\bfracture", r"\bsurgery\b",
@@ -141,24 +141,46 @@ def transcribe(audio_url, model_name, hint, path, lang="en"):
 
 # ---- Auswertung ------------------------------------------------------------------------------------
 
+# Kurzformen, wie sie in Podcasts fallen → Teil des offiziellen Rennnamens
+RACE_ALIASES = {"giro": "giro d italia", "vuelta": "vuelta", "tour de france": "tour de france",
+                "roubaix": "roubaix", "flanders": "ronde van vlaanderen", "ronde": "ronde van vlaanderen",
+                "flandern": "ronde van vlaanderen", "sanremo": "sanremo", "san remo": "sanremo",
+                "lombardia": "lombardia", "lombardei": "lombardia", "liege": "liege", "luttich": "liege",
+                "strade bianche": "strade bianche", "amstel": "amstel", "fleche": "fleche wallonne",
+                "dauphine": "dauphine", "romandie": "romandie", "catalunya": "catalunya", "tirreno": "tirreno",
+                "paris nice": "paris nice", "suisse": "suisse", "worlds": "world championships",
+                "wm": "world championships", "weltmeisterschaft": "world championships"}
+# Nachnamen, die auch gewöhnliche Wörter sind, nie allein als Fahrer werten
+COMMON_WORDS = {"young", "power", "strong", "world", "price", "story", "black", "brown", "green", "white",
+                "march", "april", "money", "major", "great", "small", "short", "storm", "stage", "giro"}
+
+
 class Names:
     """Findet Fahrer (voller Name oder eindeutiger Nachname) und Rennen in einem Satz."""
 
     def __init__(self, athletes, races):
         by_surname = defaultdict(list)
+        first_names = set()
         self.full = {}
         for a in athletes:
             self.full[norm(a["name"])] = a
             sn = norm(surname(a["name"]))
+            first_names.update(set(norm(a["name"]).split()) - set(sn.split()))
             if len(sn) >= 5:
                 by_surname[sn].append(a)
-        # Nachname allein nur, wenn er eindeutig ist (sonst „Martin“, „Thomas“ …)
-        self.surname = {k: v[0] for k, v in by_surname.items() if len(v) == 1}
+        # Nachname allein nur, wenn er eindeutig ist (sonst „Martin“, „Thomas“ …) und kein Vorname
+        # oder gewöhnliches Wort (sonst wird aus „Patrick“ die Fahrerin Chloe Patrick)
+        self.surname = {k: v[0] for k, v in by_surname.items()
+                        if len(v) == 1 and k not in first_names and k not in COMMON_WORDS}
         self.races = {}
         for c in races:
             key = norm(re.sub(r"\(.*?\)|\d{4}", "", c["name"]))
             if len(key) >= 4:
                 self.races.setdefault(key, c)
+        for alias, part in RACE_ALIASES.items():
+            race = next((c for k, c in self.races.items() if part in k), None)
+            if race:
+                self.races.setdefault(alias, race)
 
     @staticmethod
     def _has(text, key):
@@ -172,7 +194,7 @@ class Names:
 
     def races_in(self, text):
         t = norm(text)
-        return [c for k, c in self.races.items() if self._has(t, k)]
+        return list({c["id"]: c for k, c in self.races.items() if self._has(t, k)}.values())
 
 
 def signals(text, lang="en"):
@@ -195,15 +217,19 @@ def sentences(segments):
 
 
 def find_hints(segments, names, lang="en"):
-    """Sätze mit Fahrer + Hinweis; der Satz davor/danach zählt für Rennen mit."""
+    """Sätze mit Fahrer und Hinweiswort oder Rennen (Fahrer + Rennen im selben Satz deutet oft auf einen Start).
+    Für Rennen zählen bei Hinweiswörtern auch der Satz davor und danach."""
     sents = sentences(segments)
     hits = []
     for i, (t, s) in enumerate(sents):
-        sig = signals(s, lang)
-        if not sig:
-            continue
         riders = names.riders(s)
         if not riders:
+            continue
+        sig = signals(s, lang)
+        if not sig:
+            races = names.races_in(s)
+            if races:
+                hits.append({"time": t, "text": s, "signals": ["Rennen"], "riders": riders, "races": races})
             continue
         around = " ".join(x for _, x in sents[max(0, i - 1):i + 2])
         hits.append({"time": t, "text": s, "signals": sig, "riders": riders, "races": names.races_in(around)})
