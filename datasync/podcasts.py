@@ -5,7 +5,7 @@ Ablauf:
 2. Abschrift mit Whisper (faster-whisper, läuft auf dem GitHub-Rechner, kostenlos).
 3. Sätze suchen, in denen ein Fahrer aus unserer Liste und ein Hinweis vorkommen
    („will ride“, „skipping“, „crash“ …) – optional mit Rennen aus unserem Kalender.
-4. Zusätzlich liest eine KI (GitHub Models, kostenlos mit Tageslimit) die Abschrift und listet Fahrer, Rennen,
+4. Zusätzlich liest eine KI (kleines offenes Modell über Ollama, läuft auf dem GitHub-Rechner, kostenlos) die Abschrift und listet Fahrer, Rennen,
    Status (startet/fehlt/Ziel/Verletzung/Form) mit Zitat; Namen werden auf unsere Fahrer- und Rennliste abgebildet.
 5. Bericht als Markdown (Zusammenfassung des Laufs) und Abschrift als Datei.
 
@@ -282,9 +282,9 @@ def find_hints(segments, names, lang="en"):
     return hits
 
 
-# ---- KI-Auswertung (GitHub Models, kostenlos mit Tageslimit) ------------------------------------------
+# ---- KI-Auswertung (offenes Modell über Ollama auf dem GitHub-Rechner, kostenlos, ohne Schlüssel) -------
 
-LLM_URL = "https://models.github.ai/inference/chat/completions"
+LLM_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434") + "/api/chat"
 STATUS = ["startet", "fehlt", "Ziel", "Verletzung", "Form", "unklar"]
 PROMPT = """You read a transcript chunk of a professional road cycling podcast ({lang}). The transcript comes from
 speech recognition, so rider names may be misspelled - write them as the real rider's full name if you recognise it.
@@ -297,7 +297,7 @@ illness, Form = notable good or bad form, unklar = rumour or open. Empty list if
 
 
 def chunks(segments, max_chars=14000):
-    """Abschrift in Stücke teilen, die ins Eingabelimit passen (gratis: ca. 8000 Tokens je Anfrage)."""
+    """Abschrift in Stücke teilen, die gut ins Kontextfenster des Modells passen (ca. 4000 Tokens)."""
     out, buf, start = [], [], None
     for t, text in segments:
         if buf and sum(len(x) for x in buf) + len(text) > max_chars:
@@ -310,25 +310,19 @@ def chunks(segments, max_chars=14000):
     return out
 
 
-def chat(messages, model, token, tries=6):
-    """Eine Anfrage an GitHub Models; bei Ratenlimit (429) warten und erneut versuchen."""
+def chat(messages, model, tries=3):
+    """Eine Anfrage an das lokale Modell (Ollama). Größeres Kontextfenster, damit ein Stück ganz hineinpasst."""
     for k in range(tries):
-        r = requests.post(LLM_URL, timeout=180, headers={"Authorization": f"Bearer {token}", "User-Agent": UA,
-                                                         "Content-Type": "application/json"},
-                          json={"model": model, "messages": messages, "temperature": 0,
-                                "response_format": {"type": "json_object"}})
-        if r.status_code == 429 or r.status_code >= 500:
-            wait = int(r.headers.get("retry-after") or 0) or 20 * (k + 1)
-            print(f"GitHub Models: {r.status_code}, warte {min(wait, 120)} s", flush=True)
-            time.sleep(min(wait, 120))
-            continue
         try:
-            if not r.ok:
-                raise ValueError
-            return r.json()["choices"][0]["message"]["content"]
-        except (ValueError, KeyError, IndexError):
-            raise RuntimeError(f"GitHub Models: {r.status_code} {r.headers.get('content-type')} {r.text[:300]!r}")
-    raise RuntimeError("GitHub Models: Ratenlimit – später erneut versuchen")
+            r = requests.post(LLM_URL, timeout=1800, json={
+                "model": model, "messages": messages, "stream": False, "format": "json",
+                "options": {"temperature": 0, "num_ctx": 8192}})
+            r.raise_for_status()
+            return r.json()["message"]["content"]
+        except (requests.RequestException, ValueError, KeyError) as e:
+            print(f"KI-Anfrage fehlgeschlagen ({e}), Versuch {k + 1}/{tries}", flush=True)
+            time.sleep(10)
+    raise RuntimeError("KI nicht erreichbar")
 
 
 def parse_mentions(text):
@@ -341,9 +335,9 @@ def parse_mentions(text):
     return [x for x in items if isinstance(x, dict) and x.get("rider")]
 
 
-def ai_hints(segments, names, lang, model, token, ask=None):
+def ai_hints(segments, names, lang, model, ask=None):
     """KI liest die Abschrift stückweise; Namen und Rennen werden auf unsere Listen abgebildet."""
-    ask = ask or (lambda msgs: chat(msgs, model, token))
+    ask = ask or (lambda msgs: chat(msgs, model))
     system = PROMPT.format(lang="German" if lang == "de" else "English", status=STATUS)
     out = []
     for start, text in chunks(segments):
@@ -451,10 +445,11 @@ def main():
             f.write(f"{p['name']}: {ep['title']} ({ep['date']})\n\n")
             f.writelines(f"[{mmss(t)}] {s}\n" for t, s in segs)
         ai = None
-        token = os.environ.get("GITHUB_TOKEN")
-        if token:
+        if os.environ.get("LLM_MODEL"):
             try:
-                ai = ai_hints(segs, names, p["lang"], os.environ.get("LLM_MODEL", "openai/gpt-4.1-mini"), token)
+                t0 = time.time()
+                ai = ai_hints(segs, names, p["lang"], os.environ["LLM_MODEL"])
+                print(f"KI-Auswertung: {len(ai)} Hinweise in {int(time.time() - t0)} s", flush=True)
             except Exception as e:  # KI ist eine Zugabe – die Wortsuche läuft trotzdem
                 print(f"KI-Auswertung fehlgeschlagen: {e}", flush=True)
         results.append((p["name"], ep, find_hints(segs, names, p["lang"]), ai))

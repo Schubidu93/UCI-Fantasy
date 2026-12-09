@@ -2,7 +2,8 @@ name: Podcast-Hinweise (Prototyp)
 
 # Schreibt die neuesten Folgen von Radsport-Podcasts mit Whisper ab (kostenlos, läuft hier auf GitHub) und sucht Sätze
 # mit Fahrer + Hinweis („will ride“/„fährt“, „skipping“/„verzichtet“, „crash“/„Sturz“ …) – datasync/podcasts.py.
-# Danach liest eine KI (GitHub Models, kostenlos mit Tageslimit) die Abschrift und listet, wer wo startet/fehlt.
+# Danach liest eine KI (offenes Modell über Ollama, läuft auf dem GitHub-Rechner, kostenlos, ohne Schlüssel)
+# die Abschrift und listet, wer wo startet/fehlt.
 # Jeder Podcast läuft parallel als eigener Teil. Liest nur, schreibt nichts in die Datenbank.
 # Bericht in der Zusammenfassung des Laufs, Abschriften als Datei zum Herunterladen (7 Tage).
 on:
@@ -15,15 +16,14 @@ on:
         description: "Whisper-Modell (tiny schnell, base, small genauer aber langsam)"
         default: "small"
       llm:
-        description: "KI-Modell bei GitHub Models"
-        default: "openai/gpt-4.1-mini"
+        description: "KI-Modell (Ollama); aus = ohne KI"
+        default: "qwen2.5:7b"
   push:
     branches: [claude/dreamy-ride-47psvw]
     paths: [datasync/podcasts.py, .github/workflows/podcasts.yml]
 
 permissions:
   contents: read
-  models: read
 
 jobs:
   podcast:
@@ -40,17 +40,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: sudo apt-get install -y -qq ffmpeg >/dev/null && pip install -q requests numpy faster-whisper
-      - name: Verfügbare KI-Modelle (zur Info)
-        continue-on-error: true
+      - name: KI-Modell laden (Ollama)
+        if: ${{ inputs.llm != 'aus' }}
         run: |
-          curl -sS -o katalog.json -w 'Status %{http_code}\n' https://models.github.ai/catalog/models -H "Authorization: Bearer $GITHUB_TOKEN"
-          python3 -c "import json; [print(m['id'], m.get('rate_limit_tier')) for m in json.load(open('katalog.json'))]" || head -c 500 katalog.json
-          curl -sS -w '\nStatus %{http_code}\n' https://models.github.ai/inference/chat/completions \
-            -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json" \
-            -d "{\"model\": \"$LLM_MODEL\", \"messages\": [{\"role\": \"user\", \"content\": \"Say ok\"}]}" | head -c 800
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LLM_MODEL: ${{ inputs.llm || 'openai/gpt-4.1-mini' }}
+          curl -fsSL https://ollama.com/install.sh | sh
+          timeout 60 sh -c 'until curl -s localhost:11434 >/dev/null; do sleep 1; done' || (ollama serve >/dev/null 2>&1 &)
+          sleep 3
+          ollama pull "${{ inputs.llm || 'qwen2.5:7b' }}"
       - run: python podcasts.py
         working-directory: datasync
         env:
@@ -58,8 +54,7 @@ jobs:
           EPISODES: ${{ inputs.episodes || '1' }}
           WHISPER_MODEL: ${{ inputs.model || 'small' }}
           OUT_DIR: ${{ github.workspace }}
-          LLM_MODEL: ${{ inputs.llm || 'openai/gpt-4.1-mini' }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LLM_MODEL: ${{ inputs.llm != 'aus' && (inputs.llm || 'qwen2.5:7b') || '' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       - run: cat hinweise-${{ matrix.podcast }}.md >> "$GITHUB_STEP_SUMMARY"

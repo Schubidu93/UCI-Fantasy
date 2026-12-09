@@ -118,7 +118,7 @@ class Hints(unittest.TestCase):
                 {"rider": "Remco Evenepoel", "race": "", "status": "Form", "quote": "flying", "confidence": "low"},
                 {"rider": "Tadej Pogacar", "status": "seltsam", "quote": "?"}]})
 
-        items = pc.ai_hints(segs, self.names, "en", "m", "t", ask=ask)
+        items = pc.ai_hints(segs, self.names, "en", "m", ask=ask)
         self.assertEqual(len(calls), 3)
         self.assertIn("English", calls[0][0]["content"])
         self.assertEqual([(i["rider"] or {}).get("id") for i in items], ["uci-2", None, "uci-1"])
