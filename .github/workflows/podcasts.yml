@@ -17,13 +17,13 @@ on:
       llm:
         description: "KI-Modell bei GitHub Models"
         default: "openai/gpt-4.1-mini"
+  push:
+    branches: [claude/dreamy-ride-47psvw]
+    paths: [datasync/podcasts.py, .github/workflows/podcasts.yml]
 
 permissions:
   contents: read
   models: read
-  push:
-    branches: [claude/dreamy-ride-47psvw]
-    paths: [datasync/podcasts.py, .github/workflows/podcasts.yml]
 
 jobs:
   podcast:
