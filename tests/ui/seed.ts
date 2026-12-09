@@ -54,6 +54,11 @@ for (const [slug, name, cls, country, off] of RACES) {
   await db.query(`insert into competitions (id, name, gender, start_date, end_date, category, country, season, dataride_id)
                   values ($1, $2, 'men', $3, $4, $5, $6, $7, $8)`, [slug, name, day(off), day(off + (cls.startsWith("2.") ? 2 : 0)), cls, country, Y, 50000 + ev++]);
 }
+// Tour de France der Saison, die eine neue Liga vorschlägt (ab Oktober die nächste): vorläufig aus dem Wettkampfverzeichnis
+const NEXT = new Date().getMonth() >= 9 ? Y + 1 : Y;
+await db.query(`insert into competitions (id, name, gender, start_date, end_date, category, country, season, provisional)
+                values ($1, 'Tour de France', 'men', $2, $3, '2.UWT', 'FRA', $4, true) on conflict do nothing`,
+  [`tour-de-france/${NEXT}`, `${NEXT}-07-04`, `${NEXT}-07-26`, NEXT]);
 const result = async (race: string, stage: string | null, eventName: string, date: string, label: string, rows: [number, number][]) => {
   await db.query("insert into race_events (id, competition_id, stage_name, stage_no, event_name, event_date, winner) values ($1, $2, $3, $4, $5, $6, $7)",
     [++ev, race, stage, stage ? Number(stage.replace(/\D/g, "")) || 99 : null, eventName, date, RIDERS[rows[0][0]][0]]);

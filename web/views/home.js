@@ -3,6 +3,8 @@ import { LEAGUE_DEFAULTS, SEASON_END, GENDER_OPTIONS, genderLabel, DRAFT_MODE_OR
 import { PushToggle } from './push.js';
 import { fmtDate, fmtDateTime, Loading, Msg, q, rpc, sb, useAction, useLoad } from '../lib.js';
 import { SPORT } from '../sport/index.js';
+import { defaultMatchdays } from '../sport/matchdays.js';
+import { createMatchdays } from './admin/matchdays.js';
 
 // Echter Stand der Liga: Draft geplant/läuft/abgeschlossen, Saison läuft mit aktuellem Spieltag, beendet
 function leagueStatus(l, mds) {
@@ -83,6 +85,13 @@ function CreateLeague({ onCancel }) {
         ...settingsPayload(f), season_start: f.season_start, season_end: f.season_end,
       };
       const id = await rpc('create_league', { p_name: f.name, p_team_name: f.team_name, p_settings: s });
+      // Spieltage gleich vorschlagen und anlegen (Sportart: z. B. Saisonblöcke); der Admin kann sie danach ändern.
+      // Klappt das nicht (z. B. Kalender noch leer), bleibt die Liga ohne Spieltage – sie lassen sich im Admin-Bereich anlegen.
+      try {
+        const [league] = await q(sb.from('leagues').select('*').eq('id', id));
+        const list = await defaultMatchdays(league);
+        if (list?.length) await createMatchdays(id, list);
+      } catch (err) { console.warn(err); }
       location.hash = `#/league/${id}/admin`;
     });
   };
