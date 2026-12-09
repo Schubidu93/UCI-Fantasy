@@ -244,4 +244,16 @@ describe("Abläufe per Klick (iPhone)", () => {
     await expect.poll(() => page.locator(".draft-actions button").count()).toBeGreaterThan(0);
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
+
+  it("Liga anlegen: bekommt gleich Spieltage (Vorschlag der Sportart)", async () => {
+    await open("/");
+    await page.click('button:has-text("Liga anlegen")');
+    await page.getByLabel("Name der Liga").fill("Neue Liga");
+    await page.getByLabel("Dein Teamname").fill("Neues Team");
+    await page.click('button:has-text("Anlegen")');
+    await page.waitForURL(/\/admin/);
+    const [l] = await sql<{ id: string }>("select id from leagues where name = 'Neue Liga'");
+    await expect.poll(() => count("matchdays", l.id)).toBeGreaterThan(0);
+    expect(errors, JSON.stringify(errors)).toEqual([]);
+  });
 });

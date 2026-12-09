@@ -4,6 +4,14 @@ import { MatchdayProposals, EMPTY_HINT, NAME_PLACEHOLDER } from '../../sport/mat
 import { ask, fmtDate, fmtUntil, Msg, rpc, useAction } from '../../lib.js';
 import { SPORT } from '../../sport/index.js';
 
+/** Vorgeschlagene Spieltage anlegen (Spieltage in der Vergangenheit werden übersprungen) */
+export async function createMatchdays(league, list) {
+  const today = new Date().toISOString().slice(0, 10);
+  for (const m of list.filter((x) => x.starts_on > today)) {
+    await rpc('upsert_matchday', { p_league: league, p_id: null, p_name: m.name, p_start: m.starts_on, p_end: m.ends_on });
+  }
+}
+
 export function Matchdays({ c }) {
   const empty = { id: null, name: '', starts_on: '', ends_on: '', deadline: '', waiver_deadline: '' };
   const two = c.league.transfer_mode === 'waiver_free';
@@ -23,10 +31,7 @@ export function Matchdays({ c }) {
     }, 'Gespeichert.');
   };
   const createAll = () => a.run(async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    for (const m of gen.filter((x) => x.starts_on > today)) {
-      await rpc('upsert_matchday', { p_league: c.league.id, p_id: null, p_name: m.name, p_start: m.starts_on, p_end: m.ends_on });
-    }
+    await createMatchdays(c.league.id, gen);
     setGen(null); c.reload();
   }, 'Spieltage angelegt.');
 

@@ -50,6 +50,9 @@ async function calendarProposal(league) {
   return out;
 }
 
+/** Spieltage, die eine neue Liga gleich bekommt (Admin kann sie danach ändern): Rennblöcke aus dem Kalender */
+export const defaultMatchdays = (league) => calendarProposal(league);
+
 /** Knöpfe für „Spieltage automatisch vorschlagen“ (Admin → Spieltage) */
 export function MatchdayProposals({ c, setGen, a }) {
   return html`<div class="row">
