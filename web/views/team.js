@@ -1,5 +1,5 @@
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
-import { Lineup } from '../sport/lineup.js';
+import { FixedSlot, Lineup, loadFixedLineup } from '../sport/lineup.js';
 
 import { NextDeadline } from './deadline.js';
 import { budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
@@ -11,6 +11,11 @@ export function Team({ c, sub, sub2 }) {
   const pts = useLoad(() => rpc('league_points', { p_league: c.league.id }), [c.league.id]);
   const m = c.managerMap[mid];
   const isMe = c.me && mid === c.me.id;
+  // Laufender Spieltag (Stichtag vorbei, noch nicht zu Ende): Kader und Aufstellung sind dafür fest
+  const today = new Date().toISOString().slice(0, 10);
+  const running = [...c.matchdays].reverse().find((x) => new Date(x.deadline) <= new Date() && x.ends_on >= today);
+  const [view, setView] = useState('now');
+  const showNow = running && view === 'now';
 
   return html`<div class="stack">
     ${isMe && html`<${NextDeadline} c=${c} compact />`}
@@ -21,8 +26,14 @@ export function Team({ c, sub, sub2 }) {
         </select></label>
       ${m && budgetRelevant(c.league) && html`<span class="muted">Restbudget ${m.budget_left}${c.league.waiver_mode === 'faab' ? ' (FAAB)' : ''}</span>`}
     </div>
-    ${!pts.data ? html`<${Loading} error=${pts.error} />` : html`<${Roster} c=${c} managerId=${mid} points=${pts.data} />`}
-    ${isMe && c.league.scoring_mode === 'lineup' && html`<${Lineup} c=${c} />`}
+    ${running && html`<div class="seg small">
+      <button class=${showNow ? 'active' : ''} onClick=${() => setView('now')}>Laufender Spieltag</button>
+      <button class=${showNow ? '' : 'active'} onClick=${() => setView('next')}>Nächster Spieltag</button>
+    </div>`}
+    ${!pts.data ? html`<${Loading} error=${pts.error} />`
+      : showNow ? html`<${MatchdayRoster} c=${c} managerId=${mid} md=${running} points=${pts.data} key=${mid + running.id} />`
+      : html`<${Roster} c=${c} managerId=${mid} points=${pts.data} />`}
+    ${!showNow && isMe && c.league.scoring_mode === 'lineup' && html`<${Lineup} c=${c} />`}
     ${m && html`<${ManagerProfile} c=${c} managerId=${mid} key=${mid} />`}
     ${isMe && html`<${TeamName} c=${c} />`}
     ${c.league.status === 'active' && c.me && html`<${Trades} c=${c} preset=${sub === 'trade' ? sub2 : null} />`}
@@ -77,6 +88,37 @@ function Roster({ c, managerId, points }) {
         <span>${c.riderMap[r.athlete_id]?.name || r.athlete_id}</span>
         <span class="muted">${fmtDate(r.acquired_on)} – ${fmtDate(r.released_on)} · ${fmtPts(p(r.athlete_id))} Pkt.</span></li>`)}</ul>
     </details>`}
+  </section>`;
+}
+
+// Kader im laufenden Spieltag, wie er dafür fest gilt (nur ansehen): Aufstellung, Punkte, Ab- und Zugänge.
+// Mit Aufstellung zählt der Kader am Spieltagstart, sonst jeder, der während des Spieltags im Kader war.
+function MatchdayRoster({ c, managerId, md, points }) {
+  const lineup = (md.scoring_mode || c.league.scoring_mode) === 'lineup';
+  const fixed = useLoad(() => (lineup ? loadFixedLineup(md, managerId) : Promise.resolve([])), [md.id, managerId]);
+  if (!fixed.data) return html`<${Loading} error=${fixed.error} />`;
+  const mine = points.filter((x) => x.manager_id === managerId && x.matchday_id === md.id);
+  const p = (id) => mine.filter((x) => x.athlete_id === id).reduce((s, x) => s + Number(x.points), 0);
+  const total = mine.reduce((s, x) => s + Number(x.points), 0);
+  const entries = c.roster.filter((r) => r.manager_id === managerId && (!r.released_on || r.released_on > md.starts_on)
+    && r.acquired_on <= (lineup ? md.starts_on : md.ends_on));
+  const byId = Object.fromEntries(entries.map((r) => [r.athlete_id, r]));
+  const slotOf = Object.fromEntries(fixed.data.map((x) => [x.athlete_id, x.slot]));
+  const set = fixed.data.map((x) => byId[x.athlete_id]).filter(Boolean);
+  const rest = entries.filter((r) => !(r.athlete_id in slotOf)).sort((a, b) => p(b.athlete_id) - p(a.athlete_id));
+  const row = (r) => html`<tr key=${r.id}>
+    <td>${slotOf[r.athlete_id] && html`<span class="muted small"><${FixedSlot} slot=${slotOf[r.athlete_id]} /></span> `}<${RiderCell} r=${c.riderMap[r.athlete_id]} noRank />
+      ${r.acquired_on > md.starts_on && html`<span class="tag">${SOURCE_LABEL[r.source]} ab ${fmtDate(r.acquired_on)}</span>`}
+      ${r.released_on && html`<span class="tag">abgegeben ab ${fmtDate(r.released_on)}</span>`}</td>
+    <td class="num">${lineup && !(r.athlete_id in slotOf) ? '–' : fmtPts(p(r.athlete_id))}</td></tr>`;
+  return html`<section class="card">
+    <div class="row between split"><h2>${md.name}</h2><span class="big">${fmtPts(total)} <span class="muted small">Punkte</span></span></div>
+    <p class="muted small">Fest bis ${fmtDate(md.ends_on)}, nur ansehen.${lineup && html` <span>Es punkten nur die Aufgestellten.</span>`}</p>
+    <div class="scroll-x"><table class="tbl">
+      <thead><tr><th>${lineup ? 'Aufstellung' : SPORT.one}</th><th class="num">Punkte</th></tr></thead>
+      <tbody>${(lineup ? set : rest).map(row)}</tbody>
+      ${lineup && rest.length > 0 && html`<thead><tr><th colspan="2">Nicht aufgestellt</th></tr></thead><tbody>${rest.map(row)}</tbody>`}
+    </table></div>
   </section>`;
 }
 

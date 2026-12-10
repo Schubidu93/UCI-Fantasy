@@ -47,7 +47,7 @@
   "tests/sql/_tap.sql": "bf82c6e041cf0545",
   "tests/supabase-stub.sql": "fd01d58c3044bcb4",
   "tests/ui/mock-api.ts": "db245d1d3863fd64",
-  "tests/ui/smoke.test.ts": "996414d68acc5aae",
+  "tests/ui/smoke.test.ts": "ad96b41d5e9023ee",
   "tests/upgrade.test.ts": "137f73fb975b1fa7",
   "tests/workflows.test.ts": "ddb6de0966fc3c57",
   "tsconfig.json": "7eae5139019e7d40",
@@ -82,7 +82,7 @@
   "web/views/results.js": "9d981703edf472de",
   "web/views/share.js": "232b027d5c18f06c",
   "web/views/table.js": "ba05aa3cf0444966",
-  "web/views/team.js": "163056f936f77e1d",
+  "web/views/team.js": "ff0b7d38a8e8d5ed",
   "web/views/teampoints.js": "40f3809c68accf75",
   "web/views/waiver.js": "dcaa3ce88cea4619"
 }
