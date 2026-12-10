@@ -2,6 +2,7 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { all, flag, fmtDate, fmtPts, Loading, nationCode, normName, openRider, q, sb, useLoad, useResultOwners, withFlag } from '../lib.js';
 import { labelText } from './index.js';
+import { resultText } from './times.js';
 
 // Standard: WorldTour (Männer/Frauen), WM, EM
 const WT = ['1.UWT', '2.UWT', '1.WWT', '2.WWT'];
@@ -203,6 +204,7 @@ function ResultTable({ c, event, race }) {
   const rows = useLoad(() => q(sb.from('event_results').select('*').eq('event_id', event.id).order('sort_order')), [event.id]);
   const counted = useResultOwners(c, [event.competition_id]);   // Team, für das ein Ergebnis gezählt hat
   if (!rows.data) return html`<${Loading} error=${rows.error} />`;
+  const winner = (rows.data.find((r) => r.rank === 1) || rows.data[0])?.result;   // Siegerzeit, sonst Rückstand
   return html`<section class="card"><div class="scroll-x"><table class="tbl">
     <thead><tr><th class="num">Rang</th><th>Fahrer</th><th class="hide-sm">Team</th><th class="num">Zeit</th><th class="num">Pkt.</th><th class="hide-sm">Kader</th></tr></thead>
     <tbody>${rows.data.map((r) => {
@@ -212,7 +214,7 @@ function ResultTable({ c, event, race }) {
         <td>${r.athlete_id ? html`<button class="linkish" onClick=${() => openRider(r.athlete_id)}>${r.athlete_name}</button>` : r.athlete_name}
           ${r.nation ? html` <span class="muted small" title=${r.nation}>${flag(r.nation) || r.nation}</span>` : ''}</td>
         <td class="small hide-sm">${r.team || ''}</td>
-        <td class="num">${r.result || ''}</td>
+        <td class="num">${resultText(r.result, winner, r.rank)}</td>
         <td class="num">${r.points ? html`<strong>${fmtPts(r.points)}</strong>` : ''}</td>
         <td class="small hide-sm">${m ? m.team_name : ''}</td></tr>`;
     })}</tbody></table></div>

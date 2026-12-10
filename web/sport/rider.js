@@ -4,6 +4,7 @@ import { describeEvent } from './races.js';
 import { all, flag, fmtPts, q, sb, teamName } from '../lib.js';
 import { DraftActions } from '../views/draftactions.js';
 import { OwnerLine } from '../views/owner.js';
+import { resultText } from './times.js';
 
 // Ergebnisse werden ab dieser Saison geladen; ältere Einzeldaten sind lückenhaft und werden nicht angezeigt
 const FIRST_YEAR = 2025;
@@ -39,6 +40,11 @@ async function loadRider(slug) {
   for (let i = 0; i < ids.length; i += 150) {
     for (const e of await q(sb.from('race_events').select('id,competition_id,stage_name,stage_no,event_name,event_date').in('id', ids.slice(i, i + 150)))) events[e.id] = e;
   }
+  // Siegerzeit je Wertung – alle anderen sehen ihren Rückstand
+  const winner = {};
+  for (let i = 0; i < ids.length; i += 150) {
+    for (const w of await q(sb.from('event_results').select('event_id,result').eq('rank', 1).in('event_id', ids.slice(i, i + 150)))) winner[w.event_id] ??= w.result;
+  }
   const slugs = [...new Set(Object.values(events).map((e) => e.competition_id))];
   const races = {};
   for (let i = 0; i < slugs.length; i += 100) {
@@ -47,7 +53,7 @@ async function loadRider(slug) {
   // Saisonplätze aller Jahre direkt mitladen (fest gespeichert, keine Berechnung nötig)
   const season = Object.fromEntries((await q(sb.from('athlete_season_stats').select('year,season_rank,points,athletes').eq('athlete_id', slug)))
     .map((x) => [x.year, x]));
-  const results = rows.filter((r) => events[r.event_id]).map((r) => ({ ...r, ev: events[r.event_id], race: races[events[r.event_id].competition_id] }));
+  const results = rows.filter((r) => events[r.event_id]).map((r) => ({ ...r, result: resultText(r.result, winner[r.event_id], r.rank), ev: events[r.event_id], race: races[events[r.event_id].competition_id] }));
   return { rider, results, season };
 }
 
