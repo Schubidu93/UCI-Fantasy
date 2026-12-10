@@ -37,7 +37,7 @@ fällige Fristen ab und startet die Workflows über die GitHub-API.
 | Workflow | Wann | Was |
 |---|---|---|
 | Fahrerliste importieren | täglich 6 Uhr | alle Fahrer mit UCI-Punkten (Rang, Team, Nation, Geburtsdatum) |
-| Rennergebnisse laden (UCI) | täglich 20 Uhr | Kalender (inkl. nächster Saison), Ergebnislisten und Punkte: neue Rennen, laufende Rundfahrten, letzte 3 Tage; mittwochs 3 Wochen (Korrekturen) |
+| Rennergebnisse laden (UCI) | täglich 20 Uhr; WorldTour/WM am Renntag 15–22 Uhr alle 30 Min. bis zum Ergebnis | Kalender (inkl. nächster Saison), Ergebnislisten und Punkte: neue Rennen, laufende Rundfahrten, letzte 3 Tage; mittwochs 3 Wochen (Korrekturen) |
 | Benachrichtigungen senden | nach jedem Ergebnisabruf und bei neuen Nachrichten | Web-Push (Waiver, Draft, „Du bist dran“, neue Punkte …) |
 | Feedback senden | direkt nach dem Absenden in der App (Mehr → Feedback) | E-Mail mit Text und Bildern an den Betreiber |
 | App veröffentlichen | bei Änderungen auf `main` | App auf GitHub Pages |

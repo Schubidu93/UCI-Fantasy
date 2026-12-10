@@ -18,7 +18,7 @@
   "supabase/schema/13_tausch.sql": "c8f6ff827c5d14b0",
   "supabase/schema/14_stichtage.sql": "4009cfd517e8ad6b",
   "supabase/schema/16_admin.sql": "8df856698d9afdf3",
-  "supabase/schema/17_zeitplaner.sql": "70b4e49f7be721b9",
+  "supabase/schema/17_zeitplaner.sql": "592e5547342b2888",
   "tests/datasync.test.ts": "f9086e61984ba012",
   "tests/datasync/helpers.py": "d79d02b2bc5a8543",
   "tests/datasync/test_common.py": "4bfb087465852c1f",

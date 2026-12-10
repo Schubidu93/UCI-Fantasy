@@ -18,7 +18,7 @@ export const SPORT = {
   bestBy: 'nach UCI-Rang', orderLabel: 'UCI-Rangliste',   // Draft: automatische Wahl, Reihenfolge
   autoPick: 'der beste freie Fahrer nach UCI-Rang',   // Snake-Draft bei Zeitablauf ohne Vormerkliste
   csvNameHint: 'Fahrername wie in der UCI-Rangliste, z. B. „POGAČAR Tadej“', inPoolWord: 'im Ranking',   // Offline-Draft (CSV)
-  resultsSchedule: 'Rennergebnisse kommen täglich um 20 Uhr.',
+  resultsSchedule: 'Rennergebnisse kommen täglich um 20 Uhr, WorldTour-Rennen schon kurz nach dem Ziel.',
 };
 /** Schlüssel einer Person (Athlet bzw. Fahrer) */
 export const pid = (r) => r?.id;

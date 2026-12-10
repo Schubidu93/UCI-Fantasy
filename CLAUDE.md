@@ -102,6 +102,8 @@ richtet `.claude/hooks/session-start.sh` Pakete und das Test-PostgreSQL ein.
   (`datasync/uci_calendar.py`, uci-competition.tech.uci.ch). Ehrliche Kennung, Pausen zwischen Abfragen. Keine anderen
   Quellen (kein ProCyclingStats), keine Umgehung von Bot-Schutz.
 - `datasync/race_results.py`: Kalender, Ergebnislisten und Punkte (täglich 20 Uhr; WorldTour/ProSeries/WM vollständig).
+  Renntag-Abruf (`LIVE=1`, Eingabe `renntag`): WorldTour/WM am Renntag 15–22 Uhr alle 30 Minuten nur der heutige Renntag,
+  bis das Ergebnis da ist (`_live_races_pending()`/`_live_classes()` in `02_sportart.sql`, `_sport_tick(h, m)`).
   Punkte der Wertung stehen in `results`, die Ergebnislisten in `race_events`/`event_results`.
 - `datasync/import_riders.py`: Fahrerliste (täglich 6 Uhr).
 - Namen wie in Athletics Fantasy: Fahrer in `athletes` (`id` = `uci-<DataRide-ID>`, Fremdschlüssel überall `athlete_id`, Weltranglistenplatz

@@ -2,6 +2,8 @@ name: Rennergebnisse laden (UCI)
 
 # Rennkalender und Ergebnislisten (Rang, Zeit, UCI-Punkte) aller Rennen der Saison.
 # Täglich um 20:00 Uhr deutscher Zeit (gestartet vom Zeitplaner in der Datenbank); übernimmt die Punkte auch in die Fantasy-Wertung.
+# Renntag-Abruf (renntag): an Tagen mit WorldTour-Rennen oder WM zwischen 15 und 22 Uhr alle 30 Minuten nur der heutige
+# Renntag, bis das Ergebnis da ist (_live_races_pending() in 02_sportart.sql).
 # Der erste Lauf baut die ganze Saison auf (einige Stunden), danach nur Neues.
 
 on:
@@ -19,6 +21,10 @@ on:
         description: "Nur diese Rennklassen, z. B. CN,CC,CM (leer = alle)"
         required: false
         default: ""
+      renntag:
+        description: "Renntag-Abruf: nur heutige WorldTour-/WM-Rennen"
+        type: boolean
+        default: false
 
 concurrency:
   group: race-results
@@ -39,6 +45,7 @@ jobs:
         env:
           REFRESH: ${{ inputs.neu_laden && '1' || '' }}
           CLASSES: ${{ inputs.klassen }}
+          LIVE: ${{ inputs.renntag && '1' || '' }}
           SEASON_YEAR: ${{ inputs.saison }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}

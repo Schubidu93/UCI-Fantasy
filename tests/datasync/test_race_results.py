@@ -1,6 +1,6 @@
 """Rennen und Ergebnislisten: Hilfsfunktionen und Übernahme der UCI-Punkte in die Wertung (results)."""
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from helpers import FakeDb
 import race_results as rr
@@ -29,6 +29,30 @@ class Helpers(unittest.TestCase):
             self.assertFalse(rr.full_list(wt, {"EventName": side}), side)
         self.assertFalse(rr.full_list({"ClassCode": "1.2"}, {"EventName": "Result"}))
         self.assertTrue(rr.full_list({"ClassCode": "CM"}, {"EventName": "Result"}))
+
+
+class Renntag(unittest.TestCase):
+    def comp(self, cid, cls, start, end):
+        return {"CompetitionId": cid, "ClassCode": cls, "StartDate": f"/Date({int(datetime(start.year, start.month, start.day).timestamp() * 1000)})/",
+                "EndDate": f"/Date({int(datetime(end.year, end.month, end.day).timestamp() * 1000)})/"}
+
+    def test_nur_heute_laufende_worldtour_rennen(self):
+        comps = [self.comp(1, "2.UWT", TODAY - timedelta(days=3), TODAY + timedelta(days=5)),
+                 self.comp(2, "1.Pro", TODAY, TODAY),
+                 self.comp(3, "1.UWT", TODAY - timedelta(days=2), TODAY - timedelta(days=2))]
+        todo, full = rr.select_todo(comps, {}, TODAY, live=True)
+        self.assertEqual([c["CompetitionId"] for c in todo], [1])
+        self.assertEqual(full, set(), "Renntag-Abruf lädt nie komplett neu")
+
+    def test_nur_der_heutige_renntag(self):
+        self.assertFalse(rr.skip_stage(TODAY, "Stage 6", set(), False, TODAY, TODAY, live=True))
+        self.assertTrue(rr.skip_stage(TODAY - timedelta(days=1), "Stage 5", set(), True, TODAY, TODAY, live=True))
+        self.assertTrue(rr.skip_stage(TODAY + timedelta(days=1), "Stage 7", set(), True, TODAY, TODAY, live=True))
+        # täglicher Abruf: ältere, schon gespeicherte Etappen überspringen, sonst laden
+        cutoff = TODAY - timedelta(days=3)
+        self.assertTrue(rr.skip_stage(TODAY - timedelta(days=5), "Stage 1", {"Stage 1"}, False, cutoff, TODAY, live=False))
+        self.assertFalse(rr.skip_stage(TODAY - timedelta(days=5), "Stage 1", {"Stage 1"}, True, cutoff, TODAY, live=False))
+        self.assertFalse(rr.skip_stage(TODAY, "Stage 6", {"Stage 6"}, False, cutoff, TODAY, live=False))
 
 
 class SavePoints(unittest.TestCase):
