@@ -16,6 +16,9 @@
 - Der Draft-Report (Noten, „beste Aufstellung“) ist bewusst **nicht** in den Regeln beschrieben – Überraschung für die Mitspieler.
 - Datenbankänderungen nur über `supabase/schema/NN_*.sql` (nach Themen, Einspielen in Dateireihenfolge), und zwar **idempotent** (`create or replace`, `add column if not exists`,
   `drop function if exists` bei geänderter Signatur). Nach dem Merge spielt „Datenbank einrichten“ sie automatisch ein.
+- **Kaderwechsel stimmig halten** (ausdrücklicher Wunsch des Nutzers): Bei jeder Änderung an Tausch, Waiver/Wechsel, freier Phase,
+  Sofort-Ersatz, Veto oder Aufstellung prüfen, dass alles zusammenpasst – keine Logikfehler, keine doppelt vergebenen Sportler,
+  keine unmöglichen Kader oder hängenden Angebote (Ablauf: Skill `aenderung`, Abschnitt „Absichern“).
 - Spielregeln werden in der Datenbank erzwungen (security-definer-Funktionen), nicht in der App.
 - `web/config.js` ist nur für lokale Tests und darf nicht eingecheckt werden. Keine Secrets in Code oder Chat.
 - Mobile first: Die App wird fast nur auf dem iPhone (installiert als Web-App) genutzt. Nichts darf rechts

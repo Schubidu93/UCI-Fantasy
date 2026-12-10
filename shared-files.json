@@ -1,7 +1,7 @@
 {
   ".claude/hooks/session-start.sh": "496e6ec604efb422",
   ".claude/settings.json": "ef056e55192969b7",
-  ".claude/skills/aenderung/SKILL.md": "cf96d6eaa8b34890",
+  ".claude/skills/aenderung/SKILL.md": "b06240cc559b6ea8",
   ".github/workflows/ci.yml": "34280ec9ec86a9d9",
   ".github/workflows/health.yml": "4e9f72df70ce4eab",
   "datasync/db.py": "b2811a3e223b23d7",

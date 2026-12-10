@@ -33,6 +33,11 @@ Antworten an den Nutzer: Deutsch, kurz, ohne Fachjargon.
   bzw. `tests/datasync/test_*.py`. Gefundene Fehler zuerst mit einem scheiternden Test belegen.
 - In beiden Apps: `npm run lint` und `npm test` (Spiellogik, Skripte, Oberflächentest). Alles muss grün sein.
 - Reine Umbauten: Seitentexte vorher/nachher vergleichen (Oberfläche darf sich nicht ändern).
+- **Kaderwechsel-System** (Tausch, Waiver/Wechsel, freie Phase, Sofort-Ersatz, Admin-Korrektur, Veto, Aufstellung, Fristen): nach jeder
+  Änderung das Zusammenspiel prüfen – kann ein Sportler doppelt vergeben, ein Kader zu groß/zu klein, die Teamgrenze überschritten werden,
+  bleibt ein Angebot/Antrag hängen, passt die Aufstellung noch? Szenarien durchdenken (jede Aktion vor/nach jeder anderen, in Waiver-Runde
+  und freier Phase, vor/nach dem Stichtag), Lücken mit SQL-Tests belegen und beheben; Live-Daten per „Datenbank abfragen“ auf doppelte
+  Besitzer, zu große Kader und Teamgrenzen prüfen. Ergebnis dem Nutzer kurz melden.
 - Eigenen Diff kritisch lesen: Was würde die CI ablehnen? Was bricht in der anderen App?
 
 ## 5. Abschließen
