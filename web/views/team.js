@@ -1,11 +1,11 @@
-import { html, useEffect, useState } from '../vendor/preact-htm.js';
+import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { Lineup } from '../sport/lineup.js';
 
 import { NextDeadline } from './deadline.js';
 import { budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
 import { LineupGapHint, RiderCell, SPORT } from '../sport/index.js';
 
-export function Team({ c, sub }) {
+export function Team({ c, sub, sub2 }) {
   const [mid, setMid] = useState(c.managerMap[sub] ? sub : c.me?.id || c.managers[0]?.id);
   useEffect(() => { if (c.managerMap[sub]) setMid(sub); }, [sub]);   // Link aus Profil oder Athletenliste
   const pts = useLoad(() => rpc('league_points', { p_league: c.league.id }), [c.league.id]);
@@ -25,7 +25,7 @@ export function Team({ c, sub }) {
     ${isMe && c.league.scoring_mode === 'lineup' && html`<${Lineup} c=${c} />`}
     ${m && html`<${ManagerProfile} c=${c} managerId=${mid} key=${mid} />`}
     ${isMe && html`<${TeamName} c=${c} />`}
-    ${c.league.status === 'active' && c.me && html`<${Trades} c=${c} />`}
+    ${c.league.status === 'active' && c.me && html`<${Trades} c=${c} preset=${sub === 'trade' ? sub2 : null} />`}
   </div>`;
 }
 
@@ -92,7 +92,8 @@ function TeamName({ c }) {
 const TRADE_STATUS = { proposed: 'offen', accepted: 'angenommen – wird zum Stichtag ausgeführt', declined: 'abgelehnt',
   cancelled: 'zurückgezogen', vetoed: 'vom Admin rückgängig gemacht', done: 'ausgeführt', failed: 'gescheitert' };
 
-function Trades({ c }) {
+// preset: Person eines anderen Teams aus dem Profil (#/league/<id>/team/trade/<Person>) – öffnet ein Angebot an ihren Besitzer
+function Trades({ c, preset }) {
   const trades = useLoad(() => q(sb.from('trades').select('*').eq('league_id', c.league.id).order('created_at', { ascending: false }).limit(50)), [c.league.id]);
   const claims = useLoad(() => q(sb.from('waiver_claims').select('drop_athlete').eq('manager_id', c.me.id).eq('status', 'pending')), [c.me.id]);
   const [partner, setPartner] = useState('');
@@ -100,6 +101,13 @@ function Trades({ c }) {
   const [take, setTake] = useState([]);
   const [drop, setDrop] = useState([]);          // Entlass-Kandidaten, falls ich mehr bekomme (in Reihenfolge)
   const [accept, setAccept] = useState(null);    // Angebot, das ich gerade annehme (mit Entlassungen)
+  const presetOwner = preset && c.owner[preset] !== c.me.id ? c.owner[preset] : null;
+  const offerRef = useRef(null);
+  useEffect(() => {
+    if (!presetOwner) return;
+    setPartner(presetOwner); setGive([]); setTake([preset]); setDrop([]);
+    offerRef.current?.scrollIntoView({ block: 'start' });
+  }, [preset]);
   const a = useAction();
   const pts = useRiderPoints12m(c.league.gender);   // Bewertung nach den Punkten der letzten 12 Monate
   const name = (s) => c.riderMap[s]?.name || s;
@@ -182,7 +190,7 @@ function Trades({ c }) {
             <button class="ghost" onClick=${() => setAccept(null)}>Abbrechen</button></div></div>`}
       </li>`;
     })}</ul>`}
-    <details><summary>Neues Angebot</summary>
+    <details ref=${offerRef} open=${!!presetOwner}><summary>Neues Angebot</summary>
       <div class="stack">
         <label>Tauschpartner
           <select value=${partner} onChange=${(e) => { setPartner(e.target.value); setTake([]); }}>
@@ -201,7 +209,7 @@ function Trades({ c }) {
         ${give.length > take.length && take.length > 0 && html`<p class="muted small">Du gibst mehr ${SPORT.many} ab – ${c.managerMap[partner]?.team_name} wählt bei der Annahme, wen er dafür entlässt.</p>`}
         <button class="primary" disabled=${a.busy || !give.length || !take.length || drop.length !== myNeed}
           onClick=${() => act('propose_trade', { p_league: c.league.id, p_to: partner, p_give: give, p_take: take, p_drop: myNeed ? drop : [] })
-            .then(() => { setGive([]); setTake([]); setDrop([]); })}>
+            .then(() => { setGive([]); setTake([]); setDrop([]); if (preset) location.hash = `#/league/${c.league.id}/team`; })}>
           Angebot senden</button>`}
       </div>
     </details>

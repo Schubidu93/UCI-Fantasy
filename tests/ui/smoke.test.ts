@@ -221,6 +221,27 @@ describe("Abläufe per Klick (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Profil: freie Person holen bzw. beantragen, fremde Person zum Tausch vorschlagen", async () => {
+    const L = await mainLeague();
+    await sql(`delete from roster_entries where id = (select r.id from roster_entries r join managers m on m.id = r.manager_id
+                where r.league_id = $1 and m.user_id <> $2 and r.released_on is null order by r.id desc limit 1)`, [L, userId]);
+    const [free] = await sql<{ id: string }>("select id from athletes a where _athlete_free($1, a.id, 'infinity') order by pool_rank nulls last limit 1", [L]);
+    const [theirs] = await sql<{ id: string }>(`select r.athlete_id id from roster_entries r join managers m on m.id = r.manager_id
+      where r.league_id = $1 and r.released_on is null and m.user_id <> $2 limit 1`, [L, userId]);
+    const profile = async (id: string) => {
+      await open(`/league/${L}`);
+      await page.evaluate(`dispatchEvent(new CustomEvent("rider:open", { detail: ${JSON.stringify(id)} }))`);
+    };
+    await profile(free.id);
+    await page.getByRole("button", { name: /(Antrag|Holen)$/ }).click();
+    await expect.poll(() => page.getByRole("button", { name: /^(Antrag stellen|Jetzt tauschen)$/ }).count()).toBe(1);   // Formular gleich offen
+    await profile(theirs.id);
+    await page.getByRole("button", { name: /Tausch vorschlagen/ }).click();
+    const take = page.locator(".grid2 > div", { has: page.locator("h4", { hasText: "Ich bekomme" }) }).locator("input[type=checkbox]:checked");
+    await expect.poll(() => take.count()).toBe(1);   // Angebot an den Besitzer, Person schon ausgewählt
+    expect(errors).toEqual([]);
+  });
+
   it("Tausch anbieten", async () => {
     const L = await mainLeague();
     const before = await count("trades", L);
