@@ -84,3 +84,37 @@ begin
     insert into schema_changes (name) values ('result_pushes_seed');
   end if;
 end $$;
+
+-- Dezember 2026: Tausche, die noch nach der alten Regel „angenommen, Ausführung zum Stichtag“ warteten, bereinigen.
+-- Wunsch des Ligabesitzers: In „Pizza Hawaii“ gilt nur Giraffe ↔ Schubidu; Wattmonsterz ↔ Giraffe (Pogačar war in
+-- beiden Tauschen) wird aufgehoben. Alle übrigen werden wie heute üblich sofort ausgeführt – mit Push an beide Seiten.
+do $$
+declare t trades; v_why text; v_txt text;
+begin
+  if exists (select 1 from schema_changes where name = 'legacy_trades_2026_12') then return; end if;
+  for t in select * from trades where id = '6489064e-92a8-431b-8c39-e2564f8ef409' and status = 'accepted' loop
+    update trades set status = 'cancelled', note = 'vom Admin aufgehoben', done_at = now() where id = t.id;
+    perform _notify(m.id, '↩️ Tausch aufgehoben', 'Der Tausch zwischen ' || (select team_name from managers where id = t.from_manager)
+        || ' und ' || (select team_name from managers where id = t.to_manager) || ' wurde vom Admin aufgehoben. Die Kader bleiben, wie sie waren.',
+        '#/league/' || t.league_id || '/team')
+      from managers m where m.id in (t.from_manager, t.to_manager);
+  end loop;
+  for t in select * from trades where status = 'accepted' order by accepted_at, created_at loop
+    v_why := _execute_trade(t.id);
+    if v_why is null then
+      v_txt := ' · ab ' || to_char((select effective_on from trades where id = t.id), 'DD.MM.');
+      perform _notify(t.from_manager, '✅ Tausch ausgeführt', 'Neu im Kader: ' || (select string_agg(_rname(x), ', ') from unnest(t.take_athletes) x)
+        || ' · abgegeben: ' || (select string_agg(_rname(x), ', ') from unnest(t.give_athletes) x) || v_txt, '#/league/' || t.league_id || '/team');
+      perform _notify(t.to_manager, '✅ Tausch ausgeführt', 'Neu im Kader: ' || (select string_agg(_rname(x), ', ') from unnest(t.give_athletes) x)
+        || ' · abgegeben: ' || (select string_agg(_rname(x), ', ') from unnest(t.take_athletes) x) || v_txt, '#/league/' || t.league_id || '/team');
+    else
+      update trades set status = 'failed', note = v_why, done_at = now() where id = t.id;
+      perform _notify(m.id, '⚠️ Tausch geplatzt', 'Der Tausch zwischen ' || (select team_name from managers where id = t.from_manager)
+          || ' und ' || (select team_name from managers where id = t.to_manager) || ' wurde nicht ausgeführt: ' || v_why || '.',
+          '#/league/' || t.league_id || '/team')
+        from managers m where m.id in (t.from_manager, t.to_manager);
+    end if;
+  end loop;
+  insert into schema_changes (name) values ('legacy_trades_2026_12');
+  perform _push_soon();
+end $$;
