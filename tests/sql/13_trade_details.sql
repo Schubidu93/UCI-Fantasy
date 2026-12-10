@@ -12,7 +12,7 @@ select throws_ok($$select propose_trade(league(), manager(2), array[rider(1)], a
   'Zu entlassende ' || _word('many') || ' dürfen nicht Teil des Tauschs sein.', 'Entlassener Sportler darf nicht Teil des Tauschs sein');
 create temp table tr (n int, id uuid);
 insert into tr select 1, propose_trade(league(), manager(2), array[rider(1)], array[rider(3), rider(4)], array[rider(5)]);
-select ok((select from_drop = array[rider(5)] from trades where id = (select id from tr where n = 1)), 'Entlassung wird mit dem Angebot gespeichert');
+select ok((select from_drop_options = array[rider(5)] and from_drop = '{}' from trades where id = (select id from tr where n = 1)), 'Entlass-Kandidat wird mit dem Angebot gespeichert');
 select login(2);
 select throws_ok($$select cancel_trade((select id from tr where n = 1))$$, 'P0001', 'Nicht dein Angebot.', 'Empfänger kann das Angebot nicht zurückziehen');
 select lives_ok($$select respond_trade((select id from tr where n = 1), true)$$, 'Empfänger nimmt an');

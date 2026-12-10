@@ -11,7 +11,7 @@ begin
   select * into l from leagues where id = p_league;
   if l.status <> 'active' then raise exception '% sind erst nach dem Draft möglich.', _word('waiver'); end if;
   if p_drop is null then
-    if _open_roster_slots(v_me) <= 0 then raise exception 'Dein Kader ist voll – bitte einen % zum Abgeben wählen.', _word('oneAcc'); end if;
+    if _open_slots(v_me) <= 0 then raise exception 'Dein Kader ist voll – bitte einen % zum Abgeben wählen.', _word('oneAcc'); end if;
   elsif not exists (select 1 from roster_entries where manager_id = v_me and athlete_id = p_drop and released_on is null) then
     raise exception 'Der abzugebende % ist nicht in deinem Kader.', _word('one');
   end if;
@@ -33,6 +33,7 @@ begin
     perform _release(p_league, v_me, p_drop, current_date);
     insert into roster_entries (league_id, manager_id, athlete_id, price, source, acquired_on)
     values (p_league, v_me, p_add, 0, 'waiver', current_date);
+    perform _lineup_swap(p_league, v_me, p_drop, p_add, current_date);
     insert into waiver_claims (league_id, manager_id, add_athlete, drop_athlete, status, note, processed_at)
     values (p_league, v_me, p_add, p_drop, 'won', 'Sofort-Ersatz', now()) returning id into v_id;
     return v_id;
@@ -67,7 +68,7 @@ create or replace function _claim_valid(c waiver_claims, l leagues) returns text
 language plpgsql stable security definer set search_path = public as $$
 begin
   if c.drop_athlete is null then
-    if _open_roster_slots(c.manager_id) <= 0 then return 'Kader ist voll'; end if;
+    if _open_slots(c.manager_id) <= 0 then return 'Kader ist voll'; end if;
   elsif not exists (select 1 from roster_entries where manager_id = c.manager_id and athlete_id = c.drop_athlete and released_on is null) then
     return 'Abzugebender ' || _word('one') || ' nicht mehr im Kader';
   end if;
@@ -121,7 +122,7 @@ begin
   select * into md from matchdays where league_id = p_league and deadline > now() order by deadline limit 1;
   if not found or not md.waivers_done then raise exception 'Die freie Phase beginnt erst nach der %-Runde.', _word('waiver'); end if;
   if p_drop is null then
-    if _open_roster_slots(v_me) <= 0 then raise exception 'Dein Kader ist voll – bitte einen % zum Abgeben wählen.', _word('oneAcc'); end if;
+    if _open_slots(v_me) <= 0 then raise exception 'Dein Kader ist voll – bitte einen % zum Abgeben wählen.', _word('oneAcc'); end if;
   else
     select * into e from roster_entries where manager_id = v_me and athlete_id = p_drop and released_on is null;
     if not found then raise exception 'Der abzugebende % ist nicht in deinem Kader.', _word('one'); end if;
@@ -130,9 +131,7 @@ begin
   if exists (select 1 from roster_entries where league_id = p_league and athlete_id = p_add and released_on is null) then
     raise exception 'Dieser % ist schon vergeben.', _word('one');
   end if;
-  if not exists (select 1 from athletes r where r.id = p_add and _gender_ok(l.gender, r.gender) and not r.inactive and _eligible(l, r)) then
-    raise exception '% nicht verfügbar.', _word('one');
-  end if;
+  if not _athlete_free(p_league, p_add, 'infinity') then raise exception '% nicht verfügbar.', _word('one'); end if;
   if not _team_limit_ok(v_me, p_add, p_drop) then raise exception 'Grenze pro % erreicht.', _word('team'); end if;
   -- abgeben: erst in dieser Phase geholt → Eintrag entfernen, sonst endet er mit dem Spieltagstart
   if e.id is null then null;

@@ -2,12 +2,15 @@
 -- Tausch zwischen Managern
 -- =====================================================================
 
--- Freie Kaderplätze eines Managers
-create or replace function _open_roster_slots(p_manager uuid) returns int
-language sql stable security definer set search_path = public as $$
-  select l.roster_size - (select count(*) from roster_entries re where re.manager_id = m.id and re.released_on is null)::int
-    from managers m join leagues l on l.id = m.league_id where m.id = p_manager;
-$$;
+-- Freie Kaderplätze: _open_slots (03_hilfsfunktionen.sql); der frühere Doppelgänger entfällt
+drop function if exists _open_roster_slots(uuid);
+
+-- Wer mehr bekommt, als er abgibt, nennt die Sportler, die er dafür entlässt: der Anbieter schon beim Angebot als
+-- Kandidaten in Reihenfolge (from_drop_options), der Empfänger bei der Annahme (to_drop). Beim Zustandekommen entlässt der
+-- Anbieter nur so viele, wie sein Kader dann über die Größe käme (from_drop = tatsächlich entlassen); Kandidaten, die
+-- inzwischen nicht mehr im Kader sind, werden übersprungen. Reicht es nicht, platzt der Tausch – nichts bleibt hängen.
+alter table trades add column if not exists from_drop_options text[];
+update trades set from_drop_options = from_drop, from_drop = '{}' where status = 'proposed' and from_drop_options is null;
 
 -- Prüft Fahrer, die ein Manager im Tausch zusätzlich entlässt: im Kader, nicht Teil des Tauschs,
 -- nicht schon in einem offenen Waiver-Antrag zur Abgabe vorgesehen
@@ -33,11 +36,13 @@ end $$;
 -- (wie in der freien Phase). Der Admin kann 24 Stunden lang rückgängig machen.
 alter table trades add column if not exists effective_on date;   -- ab diesem Tag zählt der neue Kader
 
--- Ab wann ein sofort ausgeführter Tausch zählt: Start des nächsten Spieltags, dessen Stichtag noch kommt (sonst heute)
+-- Ab wann ein sofort ausgeführter Tausch zählt: Start des nächsten Spieltags, dessen Stichtag noch kommt; gibt es
+-- keinen (Saisonende, noch nicht angelegt), der Tag nach dem letzten Spieltag – nie mitten in einem laufenden Spieltag
 create or replace function _trade_effective(p_league uuid) returns date
 language sql stable security definer set search_path = public as $$
   select coalesce((select starts_on from matchdays where league_id = p_league and deadline > now()
-                    order by deadline limit 1), current_date);
+                    order by deadline limit 1),
+                  greatest(current_date, (select max(ends_on) + 1 from matchdays where league_id = p_league)));
 $$;
 
 -- Zugehörigkeit zum Tag p_on beenden; erst ab p_on geholt → Eintrag ganz entfernen. Aus künftigen Aufstellungen streichen.
@@ -66,20 +71,35 @@ begin
   end if;
 end $$;
 
--- Tausch ausführen (alle Sportler müssen noch in den Kadern stehen); andere offene Angebote mit denselben Sportlern platzen
-create or replace function _execute_trade(p_trade uuid) returns void
+-- Tausch ausführen. Liefert den Grund, falls er nicht (mehr) möglich ist (dann ändert sich nichts), sonst null.
+-- Andere offene Angebote mit denselben Sportlern platzen.
+drop function if exists _execute_trade(uuid);
+create or replace function _execute_trade(p_trade uuid) returns text
 language plpgsql security definer set search_path = public as $$
-declare t trades; v_on date; r text; o trades; moved text[];
+declare t trades; v_on date; r text; o trades; moved text[]; v_need int; v_drop text[];
 begin
   select * into t from trades where id = p_trade;
-  v_on := _trade_effective(t.league_id);
   if (select count(*) from roster_entries where manager_id = t.from_manager and released_on is null
-        and athlete_id = any (t.give_athletes || t.from_drop)) <> coalesce(array_length(t.give_athletes || t.from_drop, 1), 0)
+        and athlete_id = any (t.give_athletes)) <> cardinality(t.give_athletes)
      or (select count(*) from roster_entries where manager_id = t.to_manager and released_on is null
-        and athlete_id = any (t.take_athletes || t.to_drop)) <> coalesce(array_length(t.take_athletes || t.to_drop, 1), 0) then
-    raise exception 'Ein % aus diesem Tausch ist nicht mehr im Kader.', _word('one');
+        and athlete_id = any (t.take_athletes || t.to_drop)) <> cardinality(t.take_athletes || t.to_drop) then
+    return _word('one') || ' aus diesem Tausch nicht mehr im Kader';
   end if;
-  foreach r in array t.from_drop loop perform _trade_release(t.league_id, t.from_manager, r, v_on); end loop;
+  -- Anbieter: nur so viele Kandidaten entlassen, wie der Kader jetzt über die Größe käme
+  v_need := greatest(cardinality(t.take_athletes) - cardinality(t.give_athletes) - _open_slots(t.from_manager), 0);
+  select coalesce(array_agg(x order by i), '{}') into v_drop from (
+    select c.x, c.i from unnest(coalesce(t.from_drop_options, t.from_drop)) with ordinality c(x, i)
+     where not (c.x = any (t.give_athletes))
+       and exists (select 1 from roster_entries re where re.manager_id = t.from_manager and re.athlete_id = c.x and re.released_on is null)
+     order by c.i limit v_need) k;
+  if cardinality(v_drop) < v_need then
+    return 'zu wenige ' || _word('many') || ' zum Entlassen bei ' || (select team_name from managers where id = t.from_manager);
+  end if;
+  if not _team_limit_ok_set(t.from_manager, t.take_athletes, t.give_athletes || v_drop) then
+    return 'Grenze pro ' || _word('team') || ' bei ' || (select team_name from managers where id = t.from_manager);
+  end if;
+  v_on := _trade_effective(t.league_id);
+  foreach r in array v_drop loop perform _trade_release(t.league_id, t.from_manager, r, v_on); end loop;
   foreach r in array t.to_drop loop perform _trade_release(t.league_id, t.to_manager, r, v_on); end loop;
   foreach r in array t.give_athletes loop
     perform _trade_release(t.league_id, t.from_manager, r, v_on);
@@ -89,10 +109,12 @@ begin
     perform _trade_release(t.league_id, t.to_manager, r, v_on);
     perform _trade_acquire(t.league_id, t.from_manager, r, v_on);
   end loop;
-  update trades set status = 'done', accepted_at = now(), done_at = now(), effective_on = v_on where id = p_trade;
-  moved := t.give_athletes || t.take_athletes || t.from_drop || t.to_drop;
+  update trades set status = 'done', accepted_at = now(), done_at = now(), effective_on = v_on, from_drop = v_drop where id = p_trade;
+  -- andere offene Angebote, die einen der bewegten Sportler geben oder wollen, platzen (Entlass-Kandidaten werden erst
+  -- beim Zustandekommen geprüft)
+  moved := t.give_athletes || t.take_athletes || v_drop || t.to_drop;
   for o in select * from trades where league_id = t.league_id and status = 'proposed' and id <> p_trade
-             and (give_athletes || take_athletes || from_drop) && moved loop
+             and (give_athletes || take_athletes) && moved loop
     update trades set status = 'failed', note = _word('one') || ' schon anderweitig getauscht', done_at = now() where id = o.id;
     perform _notify(m.id, '⚠️ Tauschangebot geplatzt', 'Das Angebot zwischen '
         || (select team_name from managers where id = o.from_manager) || ' und '
@@ -100,6 +122,7 @@ begin
         || ' schon in einem anderen Tausch.', '#/league/' || t.league_id || '/team')
       from managers m where m.id in (o.from_manager, o.to_manager);
   end loop;
+  return null;
 end $$;
 
 drop function if exists propose_trade(uuid, uuid, text[], text[]);
@@ -117,10 +140,14 @@ begin
      or (select count(*) from roster_entries where manager_id = p_to and released_on is null and athlete_id = any (p_take)) <> n_take then
     raise exception 'Die % müssen in den jeweiligen Kadern stehen.', _word('many');
   end if;
-  -- bekomme ich mehr Fahrer als ich abgebe, entlasse ich die Differenz
-  perform _check_trade_drops(v_me, coalesce(p_drop, '{}'), p_give, greatest(n_take - n_give - _open_roster_slots(v_me), 0));
-  insert into trades (league_id, from_manager, to_manager, give_athletes, take_athletes, from_drop)
-  values (p_league, v_me, p_to, p_give, p_take, coalesce(p_drop, '{}')) returning id into v;
+  -- bekomme ich mehr Fahrer als ich abgebe, nenne ich so viele zum Entlassen – entlassen wird nur, wenn der Kader
+  -- beim Zustandekommen sonst zu groß wäre
+  perform _check_trade_drops(v_me, coalesce(p_drop, '{}'), p_give, greatest(n_take - n_give, 0));
+  if not _team_limit_ok_set(v_me, p_take, p_give || coalesce(p_drop, '{}')) then
+    raise exception 'Grenze pro % erreicht.', _word('team');
+  end if;
+  insert into trades (league_id, from_manager, to_manager, give_athletes, take_athletes, from_drop, from_drop_options)
+  values (p_league, v_me, p_to, p_give, p_take, '{}', coalesce(p_drop, '{}')) returning id into v;
   perform _notify(p_to, '🔁 Neues Tauschangebot',
     (select team_name from managers where id = v_me) || ' bietet ' ||
     (select string_agg(_rname(x), ', ') from unnest(p_give) x) || ' für ' || (select string_agg(_rname(x), ', ') from unnest(p_take) x),
@@ -132,7 +159,7 @@ end $$;
 drop function if exists respond_trade(uuid, boolean);
 create or replace function respond_trade(p_trade uuid, p_accept boolean, p_drop text[] default '{}') returns void
 language plpgsql security definer set search_path = public as $$
-declare t trades;
+declare t trades; v_why text;
 begin
   select * into t from trades where id = p_trade for update;
   if not found or t.status <> 'proposed' then raise exception 'Kein offenes Angebot.'; end if;
@@ -140,7 +167,10 @@ begin
   if p_accept then
     -- bekomme ich mehr Fahrer als ich abgebe, entlasse ich die Differenz
     perform _check_trade_drops(t.to_manager, coalesce(p_drop, '{}'), t.take_athletes,
-      greatest(array_length(t.give_athletes, 1) - array_length(t.take_athletes, 1) - _open_roster_slots(t.to_manager), 0));
+      greatest(cardinality(t.give_athletes) - cardinality(t.take_athletes) - _open_slots(t.to_manager), 0));
+    if not _team_limit_ok_set(t.to_manager, t.give_athletes, t.take_athletes || coalesce(p_drop, '{}')) then
+      raise exception 'Grenze pro % erreicht.', _word('team');
+    end if;
   end if;
   if not p_accept then
     update trades set status = 'declined' where id = p_trade;
@@ -150,7 +180,17 @@ begin
     return;
   end if;
   update trades set to_drop = coalesce(p_drop, '{}') where id = p_trade;
-  perform _execute_trade(p_trade);
+  v_why := _execute_trade(p_trade);
+  if v_why is not null then
+    update trades set status = 'failed', note = v_why, done_at = now() where id = p_trade;
+    perform _notify(m.id, '⚠️ Tausch geplatzt', 'Der Tausch zwischen '
+        || (select team_name from managers where id = t.from_manager) || ' und '
+        || (select team_name from managers where id = t.to_manager) || ' wurde nicht ausgeführt: ' || v_why || '.',
+        '#/league/' || t.league_id || '/team')
+      from managers m where m.id in (t.from_manager, t.to_manager);
+    perform _push_soon();
+    return;
+  end if;
   perform _notify(t.from_manager, '✅ Tausch angenommen',
     (select team_name from managers where id = t.to_manager) || ' hat zugestimmt – sofort ausgeführt. Neu im Kader: '
       || (select string_agg(_rname(x), ', ') from unnest(t.take_athletes) x) || ' (zählt ab '
@@ -173,7 +213,8 @@ begin
   end if;
 end $$;
 
--- Veto des Admins (24 Stunden nach Zustimmung): ausgeführten Tausch rückgängig machen, solange alle Sportler noch dort sind
+-- Veto des Admins (24 Stunden nach Zustimmung, längstens bis zum Stichtag des Spieltags, ab dem der Tausch zählt – danach
+-- sind die Kader fest): ausgeführten Tausch rückgängig machen, solange alle Sportler noch dort sind
 create or replace function veto_trade(p_trade uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare t trades; r text;
@@ -182,6 +223,9 @@ begin
   perform _require_admin(t.league_id);
   if t.status not in ('accepted', 'done') or now() > t.accepted_at + interval '24 hours' then
     raise exception 'Veto nur innerhalb von 24 Stunden nach Zustimmung.';
+  end if;
+  if exists (select 1 from matchdays where league_id = t.league_id and starts_on = t.effective_on and deadline <= now()) then
+    raise exception 'Veto nur bis zum Stichtag des Spieltags, ab dem der Tausch zählt.';
   end if;
   if t.status = 'done' then
     if (select count(*) from roster_entries where manager_id = t.to_manager and released_on is null and athlete_id = any (t.give_athletes))

@@ -98,7 +98,7 @@ function Trades({ c }) {
   const [partner, setPartner] = useState('');
   const [give, setGive] = useState([]);
   const [take, setTake] = useState([]);
-  const [drop, setDrop] = useState([]);          // zusätzlich entlassen (wenn ich mehr bekomme)
+  const [drop, setDrop] = useState([]);          // Entlass-Kandidaten, falls ich mehr bekomme (in Reihenfolge)
   const [accept, setAccept] = useState(null);    // Angebot, das ich gerade annehme (mit Entlassungen)
   const a = useAction();
   const pts = useRiderPoints12m(c.league.gender);   // Bewertung nach den Punkten der letzten 12 Monate
@@ -113,18 +113,22 @@ function Trades({ c }) {
   const pendingDrops = new Set((claims.data || []).map((x) => x.drop_athlete).filter(Boolean));
   const flip = (list, set, slug) => set(list.includes(slug) ? list.filter((x) => x !== slug) : [...list, slug]);
   const act = (fn, args) => a.run(async () => { await rpc(fn, args); trades.reload(); c.reload(); });
-  // Fahrer, die ich zusätzlich entlassen muss, wenn ich mehr bekomme als ich abgebe
+  // Bei der Annahme: so viele entlassen, wie der Kader jetzt über die Größe käme. Beim Angebot: für jeden zusätzlichen
+  // Zugang einen Kandidaten nennen – entlassen wird nur, falls der Kader beim Zustandekommen voll ist.
   const needDrop = (getN, giveN) => Math.max(0, getN - giveN - openSlots);
-  const myNeed = needDrop(take.length, give.length);
+  const myNeed = Math.max(0, take.length - give.length);
   // Bewertung aus meiner Sicht: Punkte der letzten 12 Monate, die ich abgebe bzw. bekomme, und der Saldo
   const Balance = ({ give: g, take: k }) => {
     const diff = sumPts(k) - sumPts(g);
     return html`<p class="small trade-sum">Punkte der letzten 12 Monate: du gibst <strong>${fmtPts(sumPts(g))}</strong>,
       du bekommst <strong>${fmtPts(sumPts(k))}</strong> · <strong class=${diff > 0 ? 'good' : diff < 0 ? 'bad' : ''}>${diff > 0 ? '+' : ''}${fmtPts(diff)} für dich</strong></p>`;
   };
-  const DropPicker = ({ exclude, need, sel, set }) => html`<div class="drop-pick">
-    <h4>Zusätzlich entlassen (${sel.length}/${need})</h4>
-    <p class="muted small">Du bekommst mehr ${SPORT.many} als du abgibst – damit der Kader nicht zu groß wird. ${SPORT.many} aus offenen ${SPORT.waiver}-Anträgen sind ausgenommen.</p>
+  // offer: beim Angebot (Kandidaten, nur falls nötig), sonst bei der Annahme
+  const DropPicker = ({ exclude, need, sel, set, offer }) => html`<div class="drop-pick">
+    ${offer ? html`<h4>Falls nötig entlassen (${sel.length}/${need})</h4>
+      <p class="muted small">Du bekommst mehr ${SPORT.many} als du abgibst. Ist dein Kader beim Zustandekommen voll, werden diese in der gewählten Reihenfolge entlassen – sonst niemand. ${SPORT.many} aus offenen ${SPORT.waiver}-Anträgen sind ausgenommen.</p>`
+    : html`<h4>Zusätzlich entlassen (${sel.length}/${need})</h4>
+      <p class="muted small">Du bekommst mehr ${SPORT.many} als du abgibst – damit der Kader nicht zu groß wird. ${SPORT.many} aus offenen ${SPORT.waiver}-Anträgen sind ausgenommen.</p>`}
     ${mine.filter((r) => !exclude.includes(r.athlete_id)).map((r) => html`<label class="check" key=${r.id}>
       <input type="checkbox" disabled=${pendingDrops.has(r.athlete_id)} checked=${sel.includes(r.athlete_id)} onChange=${() => flip(sel, set, r.athlete_id)} />
       ${name(r.athlete_id)}${pendingDrops.has(r.athlete_id) ? html` <span class="muted small">(${SPORT.waiver}-Antrag)</span>` : html` <span class="muted small">${fmtPts(pts[r.athlete_id] || 0)}</span>`}</label>`)}
@@ -134,19 +138,24 @@ function Trades({ c }) {
     <h3>Tausch</h3>
     <p class="muted small">Auch ungleich möglich (z. B. 1 gegen 2): Wer mehr ${SPORT.many} bekommt, entlässt dafür eigene. Beide müssen zustimmen;
       ausgeführt wird sofort mit der Zusage, die ${SPORT.many} zählen ab dem nächsten Spieltag für das neue Team.
-      Der Admin kann den Tausch 24 Stunden lang rückgängig machen.</p>
+      Der Admin kann den Tausch 24 Stunden lang rückgängig machen, längstens bis zum Stichtag.</p>
     ${trades.data && trades.data.length > 0 && html`<ul class="list">${trades.data.map((t) => {
       const incoming = t.to_manager === c.me.id;
-      const vetoOpen = ['accepted', 'done'].includes(t.status) && Date.now() < new Date(t.accepted_at).getTime() + 864e5;
+      // Veto: 24 Stunden, längstens bis zum Stichtag des Spieltags, ab dem der Tausch zählt
+      const effMd = c.matchdays.find((m) => m.starts_on === t.effective_on);
+      const vetoOpen = ['accepted', 'done'].includes(t.status) && Date.now() < new Date(t.accepted_at).getTime() + 864e5
+        && (!effMd || Date.now() < new Date(effMd.deadline).getTime());
       const need = needDrop(t.give_athletes.length, t.take_athletes.length);
       const mineT = t.from_manager === c.me.id || incoming;
       return html`<li key=${t.id} class="stack-sm">
         <div><strong>${c.managerMap[t.from_manager]?.team_name}</strong> gibt ${people(t.give_athletes)} <span class="muted small">(${fmtPts(sumPts(t.give_athletes))})</span>
           ↔ <strong>${c.managerMap[t.to_manager]?.team_name}</strong> gibt ${people(t.take_athletes)} <span class="muted small">(${fmtPts(sumPts(t.take_athletes))})</span>
           ${(t.from_drop?.length || t.to_drop?.length) ? html`<div class="muted small">entlassen: ${people([...(t.from_drop || []), ...(t.to_drop || [])])}</div>` : ''}
+          ${t.status === 'proposed' && t.from_drop_options?.length ? html`<div class="muted small">entlässt falls nötig: ${people(t.from_drop_options)}</div>` : ''}
           ${mineT && ['proposed', 'accepted'].includes(t.status) && html`<${Balance}
             give=${incoming ? t.take_athletes : t.give_athletes} take=${incoming ? t.give_athletes : t.take_athletes} />`}</div>
         <div class="row"><span class="tag">${TRADE_STATUS[t.status]}</span>
+          ${t.status === 'failed' && t.note ? html`<span class="muted small">${t.note}</span>` : ''}
           ${incoming && t.status === 'proposed' && html`
             <button class="small primary" onClick=${() => (need ? setAccept({ id: t.id, need, drop: [], exclude: t.take_athletes })
               : act('respond_trade', { p_trade: t.id, p_accept: true }))}>Annehmen</button>
@@ -177,7 +186,7 @@ function Trades({ c }) {
             <input type="checkbox" checked=${take.includes(r.athlete_id)} onChange=${() => flip(take, setTake, r.athlete_id)} /> ${withPts(r.athlete_id)}</label>`)}</div>
         </div>
         ${(give.length > 0 || take.length > 0) && html`<${Balance} give=${give} take=${take} />`}
-        ${myNeed > 0 && html`<${DropPicker} exclude=${give} need=${myNeed} sel=${drop} set=${setDrop} />`}
+        ${myNeed > 0 && html`<${DropPicker} offer exclude=${give} need=${myNeed} sel=${drop} set=${setDrop} />`}
         ${give.length > take.length && take.length > 0 && html`<p class="muted small">Du gibst mehr ${SPORT.many} ab – ${c.managerMap[partner]?.team_name} wählt bei der Annahme, wen er dafür entlässt.</p>`}
         <button class="primary" disabled=${a.busy || !give.length || !take.length || drop.length !== myNeed}
           onClick=${() => act('propose_trade', { p_league: c.league.id, p_to: partner, p_give: give, p_take: take, p_drop: myNeed ? drop : [] })

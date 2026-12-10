@@ -28,7 +28,7 @@ select ok(exists (select 1 from roster_entries where manager_id = manager(1) and
 -- voller Kader verlangt eine Abgabe
 insert into roster_entries (league_id, manager_id, athlete_id, price, source, acquired_on)
 select league(), manager(1), rider(n), 0, 'admin', current_date - 30 from unnest(array[8, 9, 10]) n;
-select is(_open_roster_slots(manager(1)), 0, 'Kader ist voll');
+select is(_open_slots(manager(1)), 0, 'Kader ist voll');
 select throws_ok($$select submit_waiver(league(), rider(11), null)$$, 'P0001', 'Dein Kader ist voll – bitte einen ' || _word('oneAcc') || ' zum Abgeben wählen.', 'Voller Kader braucht eine Abgabe');
 select * from finish();
 rollback;

@@ -2,11 +2,12 @@
 -- Aufstellung
 -- =====================================================================
 
--- Gültige Aufstellung: letzte gesetzte Aufstellung bis zu diesem Spieltag,
--- sonst die teuersten Fahrer des Kaders.
+-- Gültige Aufstellung: letzte gesetzte Aufstellung bis zu diesem Spieltag, sonst die teuersten Fahrer des Kaders.
+-- Wer aus der gesetzten Aufstellung nicht mehr im Kader steht (Tausch, Waiver, Karriereende), wird durch den
+-- teuersten übrigen Fahrer ersetzt – so entstehen keine Lücken. Maßgeblich ist der Kader am Spieltagstart.
 create or replace function effective_lineup(p_matchday uuid, p_manager uuid) returns setof text
 language plpgsql stable security definer set search_path = public as $$
-declare md matchdays; l leagues; v_src uuid;
+declare md matchdays; l leagues; v_src uuid; v_set text[] := '{}'; v_kept text[] := '{}';
 begin
   select * into md from matchdays where id = p_matchday;
   select * into l from leagues where id = md.league_id;
@@ -15,14 +16,19 @@ begin
      and exists (select 1 from lineups x where x.matchday_id = lm.id and x.manager_id = p_manager)
    order by lm.starts_on desc limit 1;
   if v_src is not null then
-    return query select x.athlete_id from lineups x where x.matchday_id = v_src and x.manager_id = p_manager;
-    return;
+    select coalesce(array_agg(x.athlete_id), '{}') into v_set from lineups x where x.matchday_id = v_src and x.manager_id = p_manager;
+    select coalesce(array_agg(re.athlete_id), '{}') into v_kept from roster_entries re
+     where re.manager_id = p_manager and re.athlete_id = any (v_set)
+       and re.acquired_on <= md.starts_on and (re.released_on is null or re.released_on > md.starts_on);
   end if;
+  return query select unnest(v_kept);
   return query select re.athlete_id from roster_entries re
     where re.manager_id = p_manager and re.acquired_on <= md.starts_on
       and (re.released_on is null or re.released_on > md.starts_on)
+      and not (re.athlete_id = any (v_kept))
     order by re.price desc, re.id
-    limit coalesce(md.lineup_size, l.lineup_size, l.roster_size);
+    limit case when v_src is null then coalesce(md.lineup_size, l.lineup_size, l.roster_size)
+               else cardinality(v_set) - cardinality(v_kept) end;
 end $$;
 
 create or replace function set_lineup(p_matchday uuid, p_riders text[]) returns void
@@ -46,15 +52,25 @@ begin
   insert into lineups (matchday_id, manager_id, athlete_id) select p_matchday, v_me, unnest(p_riders);
 end $$;
 
--- Abgegebener Fahrer stand in Aufstellungen ab p_from: der neue rückt nach (sofern er nicht schon aufgestellt ist)
+-- Kaderwechsel ab p_from: der Neue übernimmt den Platz des Abgegebenen in den Aufstellungen ab p_from. Gilt für den
+-- nächsten Spieltag nur eine früher gesetzte Aufstellung weiter, wird sie dafür übernommen. Ohne Nachfolger (Tausch)
+-- bleibt der Abgegebene stehen; effective_lineup ersetzt ihn automatisch.
 create or replace function _lineup_swap(p_league uuid, p_manager uuid, p_drop text, p_add text, p_from date) returns void
 language sql security definer set search_path = public as $$
+  insert into lineups (matchday_id, manager_id, athlete_id)
+  select n.id, p_manager, x.athlete_id
+    from (select id, starts_on from matchdays where league_id = p_league and starts_on >= p_from order by starts_on limit 1) n
+    cross join lateral (select lm.id from matchdays lm
+                         where lm.league_id = p_league and lm.starts_on < n.starts_on
+                           and exists (select 1 from lineups y where y.matchday_id = lm.id and y.manager_id = p_manager)
+                         order by lm.starts_on desc limit 1) src
+    join lineups x on x.matchday_id = src.id and x.manager_id = p_manager
+   where p_add is not null
+     and not exists (select 1 from lineups z where z.matchday_id = n.id and z.manager_id = p_manager)
+     and exists (select 1 from lineups w where w.matchday_id = src.id and w.manager_id = p_manager and w.athlete_id = p_drop);
   update lineups x set athlete_id = p_add
     from matchdays m
    where m.id = x.matchday_id and m.league_id = p_league and m.starts_on >= p_from
      and x.manager_id = p_manager and x.athlete_id = p_drop and p_add is not null
      and not exists (select 1 from lineups y where y.matchday_id = x.matchday_id and y.manager_id = x.manager_id and y.athlete_id = p_add);
-  delete from lineups x using matchdays m
-   where m.id = x.matchday_id and m.league_id = p_league and m.starts_on >= p_from
-     and x.manager_id = p_manager and x.athlete_id = p_drop;
 $$;

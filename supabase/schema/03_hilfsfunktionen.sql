@@ -126,24 +126,32 @@ language sql stable security definer set search_path = public as $$
   from managers m where m.id = p_manager;
 $$;
 
--- Würde der Manager mit diesem Fahrer die Grenze pro Profiteam überschreiten?
-create or replace function _team_limit_ok(p_manager uuid, p_rider text, p_without text default null) returns boolean
+-- Bleibt der Manager mit diesen Zugängen (und ohne diese Abgänge) innerhalb der Grenze pro Profiteam?
+create or replace function _team_limit_ok_set(p_manager uuid, p_add text[], p_remove text[] default '{}') returns boolean
 language sql stable security definer set search_path = public as $$
-  select l.max_per_team is null
-      or rd.team is null
-      or (select count(*) from roster_entries re join athletes x on x.id = re.athlete_id
-          where re.manager_id = m.id and re.released_on is null and x.team = rd.team
-            and re.athlete_id is distinct from p_without) < l.max_per_team
-  from managers m join leagues l on l.id = m.league_id, athletes rd
-  where m.id = p_manager and rd.id = p_rider;
+  select l.max_per_team is null or not exists (
+    select 1 from athletes a
+     where a.id = any (p_add) and a.team is not null
+       and (select count(*) from athletes x
+             where x.team = a.team
+               and (x.id = any (p_add)
+                    or (x.id in (select re.athlete_id from roster_entries re where re.manager_id = m.id and re.released_on is null)
+                        and not x.id = any (coalesce(p_remove, '{}'))))) > l.max_per_team)
+  from managers m join leagues l on l.id = m.league_id where m.id = p_manager;
 $$;
 
--- Ist ein Fahrer in der Liga frei? Abgegebene Fahrer sind gesperrt, wenn sie
--- seit p_locked_since abgegeben wurden (= bis zum nächsten Stichtag).
+-- Würde der Manager mit diesem Fahrer (für p_without) die Grenze pro Profiteam überschreiten?
+create or replace function _team_limit_ok(p_manager uuid, p_rider text, p_without text default null) returns boolean
+language sql stable security definer set search_path = public as $$
+  select _team_limit_ok_set(p_manager, array[p_rider], array_remove(array[p_without], null));
+$$;
+
+-- Ist ein Fahrer in der Liga frei (passt zur Liga, ohne Karriereende/Sperre, in keinem Kader)? Abgegebene Fahrer
+-- sind gesperrt, wenn sie seit p_locked_since abgegeben wurden (= bis zum nächsten Stichtag).
 create or replace function _athlete_free(p_league uuid, p_rider text, p_locked_since timestamptz) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from athletes r join leagues l on l.id = p_league
-                 where r.id = p_rider and _gender_ok(l.gender, r.gender) and _eligible(l, r))
+                 where r.id = p_rider and _gender_ok(l.gender, r.gender) and _eligible(l, r) and not r.inactive)
      and not exists (select 1 from roster_entries
                      where league_id = p_league and athlete_id = p_rider
                        and (released_on is null or released_at >= p_locked_since));
