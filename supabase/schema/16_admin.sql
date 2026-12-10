@@ -35,6 +35,7 @@ begin
     insert into roster_entries (league_id, manager_id, athlete_id, price, source, acquired_on)
     values (p_league, p_manager, p_add, coalesce(p_price, 0), 'admin', current_date);
   end if;
+  perform _lineup_swap(p_league, p_manager, p_drop, p_add, current_date);
   perform _log(p_league, 'roster_fix', jsonb_build_object('manager', p_manager, 'add', p_add, 'drop', p_drop, 'reason', p_reason));
 end $$;
 

@@ -238,6 +238,30 @@ describe("Abläufe per Klick (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Ungleicher Tausch: wer mehr bekommt, wählt beim Angebot, wen er falls nötig entlässt", async () => {
+    const L = await mainLeague();
+    await open(`/league/${L}/team`);
+    await page.locator("summary", { hasText: "Neues Angebot" }).click();
+    await page.locator("label", { hasText: "Tauschpartner" }).locator("select").selectOption({ index: 1 });
+    const col = (h: string) => page.locator(".grid2 > div", { has: page.locator("h4", { hasText: h }) }).locator("input[type=checkbox]");
+    await col("Ich gebe").first().check();
+    await col("Ich bekomme").nth(0).check();
+    await col("Ich bekomme").nth(1).check();
+    const send = page.locator("button", { hasText: "Angebot senden" });
+    expect(await send.isDisabled()).toBe(true);   // erst nach Wahl des Kandidaten
+    const pick = page.locator(".drop-pick", { hasText: "Falls nötig entlassen" }).locator("input[type=checkbox]:not([disabled])");
+    const cand = await pick.first().evaluate((el) => el.closest("label")?.textContent?.trim() ?? "");
+    await pick.first().check();
+    await send.click();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
+    const [t] = await sql<{ n: number }>("select cardinality(from_drop_options) n from trades where league_id = $1 order by created_at desc limit 1", [L]);
+    expect(t.n).toBe(1);
+    expect(cand.length).toBeGreaterThan(0);
+    expect(await page.locator("text=entlässt falls nötig").count()).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
+
   it("Snake-Draft: Pick erst nach „Ja“, „Nein“ bricht ab", async () => {
     // eigene Liga im laufenden Snake-Draft (die Admin-Nutzerin darf auch für andere picken)
     const [me] = await sql<{ id: string }>("select id from auth.users where id = $1", [userId]);

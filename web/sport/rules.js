@@ -71,7 +71,7 @@ export function Rules({ c }) {
         <li>Es zählen genau die <strong>UCI-Punkte</strong> eines Ergebnisses – vom kleinen .2-Rennen bis zum Tour-Sieg (1.300).</li>
         <li>Etappe, Gesamtwertung, Trikots und Führungstage zählen jeweils einzeln.</li>
         ${lineup
-          ? html`<li>Nur die <strong>${l.lineup_size} aufgestellten</strong> Fahrer punkten. Änderbar bis zum Stichtag; ohne Änderung gilt die vorige Aufstellung (beim ersten Spieltag: deine teuersten Fahrer).</li>`
+          ? html`<li>Nur die <strong>${l.lineup_size} aufgestellten</strong> Fahrer punkten. Änderbar bis zum Stichtag; ohne Änderung gilt die vorige Aufstellung (beim ersten Spieltag: deine teuersten Fahrer). Ein neu geholter Fahrer übernimmt den Platz des abgegebenen; wer sonst nicht mehr im Kader ist, wird durch deinen teuersten übrigen Fahrer ersetzt.</li>`
           : html`<li>Alle Fahrer deines Kaders punkten.</li>`}
         <li>Punkte zählen nur, solange der Fahrer in deinem Kader${lineup ? ' und aufgestellt' : ''} ist. Korrekturen der UCI (z. B. Aberkennung) werden übernommen, bis der Spieltag eingefroren ist.</li>
       </ul>
@@ -97,15 +97,15 @@ export function Rules({ c }) {
         <li>Freien Fahrer wählen und einen eigenen abgeben (Kader bleibt voll); mehrere Anträge in Wunschreihenfolge.</li>
         <li>${l.waiver_mode === 'faab'
           ? 'FAAB: verdeckt mit dem Restbudget bieten; Höchstgebot gewinnt, bei Gleichstand der schlechter Platzierte.'
-          : 'Priorität: Tabellenletzter zuerst, höchstens ein Fahrer pro Runde; vor dem ersten Spieltag umgekehrte Draft-Reihenfolge.'}</li>
+          : 'Priorität: Tabellenletzter zuerst; reihum je ein Fahrer, dann wieder von vorn, solange Anträge gültig sind; vor dem ersten Spieltag umgekehrte Draft-Reihenfolge.'}</li>
         <li>${two ? 'In der Waiver-Runde Abgegebene sind ab der freien Phase wieder frei, in der freien Phase Abgegebene sofort.' : 'Abgegebene sind bis zum nächsten Stichtag gesperrt.'}</li>
-        <li>Fahrer mit Karriereende oder Sperre (vom Admin markiert) sind sofort ersetzbar.</li>
+        <li>Fahrer mit Karriereende oder Sperre (vom Admin markiert) sind sofort ersetzbar; der Ersatz punktet ab sofort${lineup ? ' (aufgestellt ab dem nächsten Spieltag)' : ''}.</li>
       </ul>
       <h4 class="rule-sub">Tausch</h4>
       <ul>
         <li>Beide stimmen zu – dann wird sofort getauscht; die neuen Besitzer bekommen die Punkte ab dem nächsten Spieltag. Andere offene Angebote mit denselben Fahrern sind damit hinfällig.</li>
-        <li>Der Admin kann einen Tausch 24 Stunden lang rückgängig machen (Veto).</li>
-        <li>Ungleich möglich (1 gegen 2): Wer mehr bekommt, gibt dafür eigene Fahrer ab; wer weniger bekommt, füllt per Waiver auf.</li>
+        <li>Der Admin kann einen Tausch 24 Stunden lang rückgängig machen (Veto), längstens bis zum Stichtag.</li>
+        <li>Ungleich möglich (1 gegen 2): Wer mehr bekommt, nennt schon beim Angebot bzw. bei der Annahme, wen er dafür entlassen würde – entlassen wird nur, wenn der Kader sonst zu groß wäre; geht das nicht mehr, platzt der Tausch. Wer weniger bekommt, füllt per Waiver auf.</li>${l.max_per_team ? html`<li>Die Grenze von ${l.max_per_team} Fahrern pro Profiteam gilt auch beim Tausch.</li>` : ''}
       </ul>
       <h4 class="rule-sub">Tabelle und Nachrichten</h4>
       <ul>

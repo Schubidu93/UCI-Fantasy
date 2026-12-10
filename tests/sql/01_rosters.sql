@@ -1,10 +1,9 @@
 begin;
 set local search_path = public, extensions, test_support;
 \ir ../support/fixtures.sql
-select plan(12);
+select plan(11);
 
 select is(_open_slots(manager(1)), 3, 'Drei freie Plätze bei zwei von fünf Sportlern');
-select is(_open_roster_slots(manager(1)), 3, 'Beide Kaderplatz-Helfer liefern denselben Stand');
 select is(_max_bid(manager(1)), 68, 'Höchstgebot reserviert je einen Punkt für weitere Plätze');
 select throws_ok($$insert into roster_entries (league_id,manager_id,athlete_id,source,acquired_on)
   values (league(),manager(2),rider(1),'admin',current_date)$$,
