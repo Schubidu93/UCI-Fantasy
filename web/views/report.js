@@ -1,6 +1,6 @@
 // Draft-Board und Draft-Report (Note A+ bis F, Prognose, Steal und Reach) – nach dem Draft
 import { html, useState } from '../vendor/preact-htm.js';
-import { all, draftCosts, fmtPts, Loading, rpc, rpcAll, sb, useLoad } from '../lib.js';
+import { all, draftCosts, fmtPts, Loading, openRider, rpc, rpcAll, sb, useLoad } from '../lib.js';
 import { pid, RiderCell, SPORT } from '../sport/index.js';
 import { ShareButton } from './share.js';
 
@@ -167,7 +167,7 @@ export function DraftReport({ c }) {
     ${view === 'teams' && html`<div class="cards">${teams.map((t) => html`<div class="card" key=${t.m.id}>
       <div class="row between"><h3>${t.m.team_name}</h3><span class=${`grade small ${gradeClass(t.grade)}`}>${t.grade}</span></div>
       <ul class="list compact">${t.picks.map((p) => html`<li key=${p.id}>
-        <span><span class="muted">${p.keeper ? 'K' : `#${p.pickNo}`}</span> ${name(p.athlete_id)?.name || p.athlete_id}</span>
+        <span><span class="muted">${p.keeper ? 'K' : `#${p.pickNo}`}</span> <button type="button" class="linkish" onClick=${() => openRider(p.athlete_id)}>${name(p.athlete_id)?.name || p.athlete_id}</button></span>
         <span class="muted">${auction ? `${p.price} · ` : ''}${fmtPts(p.value)}</span></li>`)}</ul>
     </div>`)}</div>`}
   </div>`;
