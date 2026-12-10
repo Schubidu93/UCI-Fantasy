@@ -164,6 +164,22 @@ describe("Oberfläche (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Draft-Report: Namen in „Kader“ öffnen das Profil", async () => {
+    await open("/");
+    const league = (await links('a[href^="#/league/"]'))[0];
+    // Beispieldaten haben nur Kader: daraus Draft-Picks ableiten (falls noch keine da sind)
+    await sql(`insert into draft_lots (league_id, lot_no, athlete_id, manager_id)
+      select league_id, row_number() over (order by id), athlete_id, manager_id from roster_entries
+      where league_id = $1 and source = 'draft' on conflict do nothing`, [league.split("/").pop()]);
+    await open(`${league}/draft`);
+    await page.click('.seg button:has-text("Kader")');
+    await page.locator(".cards .list .linkish").first().click();
+    await page.waitForTimeout(800);
+    expect(await page.locator(".modal, [role=dialog]").count()).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+    await page.goto("about:blank");   // offenes Profil würde Klicks im nächsten Test abfangen
+  });
+
   it("Flaggen auch für seltene Ländercodes", async () => {
     await open("/");
     // als Text: der Testlauf würde ein import() in einer Funktion umschreiben
