@@ -91,7 +91,7 @@ function Duels({ c, duels }) {
     if (!games.length) return null;
     const live = m.starts_on <= today && m.ends_on >= today, upcoming = m.starts_on > today;
     return html`<div key=${m.id}>
-      <div class="row between"><strong>${m.name}</strong><span class="muted small">${upcoming ? `ab ${fmtDate(m.starts_on)}` : live ? 'läuft' : fmtDate(m.ends_on)}</span></div>
+      <div class="row between split"><strong>${m.name}</strong><span class="muted small">${upcoming ? `ab ${fmtDate(m.starts_on)}` : live ? 'läuft' : fmtDate(m.ends_on)}</span></div>
       <ul class="list compact">${games.map((g) => {
         const mine = [g.manager_id, g.opponent_id].includes(c.me?.id);
         const win = (a, b) => !upcoming && !live && Number(a) > Number(b);

@@ -148,7 +148,7 @@ export function RiderModal() {
           ${byPoints
             ? html`<div class="res-table">${best.map((x) => row(x, true))}</div>`
             : groups.map((g) => html`<div class="detail-rider" key=${g.slug}>
-              <div class="row between"><strong>${g.race?.country ? flag(g.race.country) + ' ' : ''}${g.race?.name || g.slug}${g.race?.category ? html` <span class="tag">${g.race.category}</span>` : ''}</strong>
+              <div class="row between split"><strong>${g.race?.country ? flag(g.race.country) + ' ' : ''}${g.race?.name || g.slug}${g.race?.category ? html` <span class="tag">${g.race.category}</span>` : ''}</strong>
                 <span>${g.sum ? fmtPts(g.sum) : ''}</span></div>
               <div class="res-table">${g.rows.map((x) => row(x, false))}</div>
             </div>`)}
