@@ -14,11 +14,10 @@ begin
                and l.status = 'active' and (p_league is null or m.league_id = p_league)
              order by m.deadline
              for update of m skip locked loop
-    -- Stichtag: Tausche ausführen, Wertungsmodus festhalten, Kader und Aufstellung sind ab jetzt fest
+    -- Stichtag: Wertungsmodus festhalten, Kader und Aufstellung sind ab jetzt fest
     if not md.locked and md.deadline <= now() then
       update matchdays m set scoring_mode = l.scoring_mode, lineup_size = l.lineup_size
         from leagues l where l.id = m.league_id and m.id = md.id;
-      perform _process_trades(md.id);
     end if;
     -- Waiver-Runde (im zweiteiligen Modus vor dem Stichtag, danach beginnt die freie Phase)
     if not md.waivers_done and coalesce(md.waiver_deadline, md.deadline) <= now() then

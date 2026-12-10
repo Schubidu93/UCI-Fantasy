@@ -218,6 +218,11 @@ describe("Abläufe per Klick (iPhone)", () => {
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(500);
     expect((await count("waiver_claims", L)) + (await count("roster_entries", L))).toBeGreaterThan(before);   // Antrag bzw. sofort geholt
+    // offene Anträge stehen in der Übersicht
+    const [{ n }] = await sql<{ n: string }>(`select count(*) n from waiver_claims w join managers m on m.id = w.manager_id
+      where w.league_id = $1 and m.user_id = $2 and w.status = 'pending'`, [L, userId]);
+    await open(`/league/${L}`);
+    await expect.poll(() => page.locator(".note-card", { hasText: "Offene" }).count()).toBe(Number(n) > 0 ? 1 : 0);
     expect(errors).toEqual([]);
   });
 

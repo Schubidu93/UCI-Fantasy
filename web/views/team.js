@@ -131,7 +131,7 @@ function TeamName({ c }) {
     </form><${Msg} msg=${a.msg} /></details>`;
 }
 
-const TRADE_STATUS = { proposed: 'offen', accepted: 'angenommen – wird zum Stichtag ausgeführt', declined: 'abgelehnt',
+const TRADE_STATUS = { proposed: 'offen', declined: 'abgelehnt',
   cancelled: 'zurückgezogen', vetoed: 'vom Admin rückgängig gemacht', done: 'ausgeführt', failed: 'gescheitert' };
 
 // preset: Person eines anderen Teams aus dem Profil (#/league/<id>/team/trade/<Person>) – öffnet ein Angebot an ihren Besitzer
@@ -200,7 +200,7 @@ function Trades({ c, preset }) {
       const incoming = t.to_manager === c.me.id;
       // Veto: 24 Stunden, längstens bis zum Stichtag des Spieltags, ab dem der Tausch zählt
       const effMd = c.matchdays.find((m) => m.starts_on === t.effective_on);
-      const vetoOpen = ['accepted', 'done'].includes(t.status) && Date.now() < new Date(t.accepted_at).getTime() + 864e5
+      const vetoOpen = t.status === 'done' && Date.now() < new Date(t.accepted_at).getTime() + 864e5
         && (!effMd || Date.now() < new Date(effMd.deadline).getTime());
       const need = needDrop(t.give_athletes.length, t.take_athletes.length);
       const mineT = t.from_manager === c.me.id || incoming;
@@ -209,7 +209,7 @@ function Trades({ c, preset }) {
           ↔ <strong>${c.managerMap[t.to_manager]?.team_name}</strong> gibt ${people(t.take_athletes)} <span class="muted small">(${fmtPts(sumPts(t.take_athletes))})</span>
           ${(t.from_drop?.length || t.to_drop?.length) ? html`<div class="muted small">entlassen: ${people([...(t.from_drop || []), ...(t.to_drop || [])])}</div>` : ''}
           ${t.status === 'proposed' && t.from_drop_options?.length ? html`<div class="muted small">entlässt falls nötig: ${people(t.from_drop_options)}</div>` : ''}
-          ${mineT && ['proposed', 'accepted'].includes(t.status) && html`<${Balance}
+          ${mineT && t.status === 'proposed' && html`<${Balance}
             give=${incoming ? t.take_athletes : t.give_athletes} take=${incoming ? t.give_athletes : t.take_athletes} />`}</div>
         <div class="row"><span class="tag">${TRADE_STATUS[t.status]}</span>
           ${t.status === 'failed' && t.note ? html`<span class="muted small">${t.note}</span>` : ''}
@@ -219,7 +219,7 @@ function Trades({ c, preset }) {
             <button class="small" onClick=${() => act('respond_trade', { p_trade: t.id, p_accept: false })}>Ablehnen</button>`}
           ${t.status === 'done' && t.effective_on && html`<span class="muted small">zählt ab ${fmtDate(t.effective_on)}</span>`}
           ${t.status === 'proposed' && html`<span class="muted small">verfällt am ${fmtDate(new Date(new Date(t.created_at).getTime() + 14 * 864e5).toISOString())}</span>`}
-          ${t.from_manager === c.me.id && ['proposed', 'accepted'].includes(t.status) && html`
+          ${t.from_manager === c.me.id && t.status === 'proposed' && html`
             <button class="small ghost" onClick=${() => act('cancel_trade', { p_trade: t.id })}>Zurückziehen</button>`}
           ${c.isAdmin && vetoOpen && html`<button class="small danger" onClick=${() => act('veto_trade', { p_trade: t.id })}>Rückgängig (Veto)</button>`}
         </div>

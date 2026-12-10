@@ -1,6 +1,6 @@
 // Liga-Übersicht (Startseite einer Liga): Fristen, mein Duell, Tabelle kurz, Liga-Ticker, mein Kader, letzte Punkte, offene Tausche
 import { html } from '../vendor/preact-htm.js';
-import { NextDeadline } from './deadline.js';
+import { fmtDeadline, NextDeadline, transferPhase } from './deadline.js';
 import { flag, fmtDate, fmtPts, Loading, openRider, q, rpc, rpcAll, sb, today, useLoad } from '../lib.js';
 import { labelText, RosterNote, SPORT } from '../sport/index.js';
 
@@ -14,7 +14,7 @@ export function Overview({ c }) {
   const data = useLoad(async () => {
     const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
     const slugs = mine.map((r) => r.athlete_id);
-    const [table, pts, recent, trades, duels, ticker, champs] = await Promise.all([
+    const [table, pts, recent, trades, duels, ticker, champs, claims] = await Promise.all([
       started ? rpc('league_table', { p_league: L }) : [],
       rpcAll('athlete_points', { p_gender: c.league.gender, p_year: year }),
       slugs.length ? q(sb.from('results').select(`athlete_id,competition_id,label,result_date,points`)
@@ -23,12 +23,15 @@ export function Overview({ c }) {
       duelMode && c.me ? rpc('league_duels', { p_league: L }) : [],
       started ? rpc('league_ticker', { p_league: L }) : [],
       started ? rpc('league_champions') : [],
+      c.me ? q(sb.from('waiver_claims').select('id,add_athlete,drop_athlete').eq('league_id', L).eq('manager_id', c.me.id).eq('status', 'pending')
+        .order('priority')) : [],
     ]);
-    return { table, pts: Object.fromEntries(pts.map((p) => [p.athlete_id, Number(p.points)])), recent, trades, duels, ticker,
+    return { table, pts: Object.fromEntries(pts.map((p) => [p.athlete_id, Number(p.points)])), recent, trades, duels, ticker, claims,
       champ: champs.find((x) => x.league_id === L) || {} };
   }, [L, c.me?.id, mine.length]);
   if (!data.data) return html`<${Loading} error=${data.error} />`;
-  const { table, pts, recent, trades, duels, ticker, champ } = data.data;
+  const { table, pts, recent, trades, duels, ticker, champ, claims } = data.data;
+  const wd = transferPhase(c).wd;   // Auswertung der offenen Anträge
   const before = ['setup', 'drafting'].includes(c.league.status);
   const myRow = table.find((r) => r.manager_id === c.me?.id);
   const name = (s) => c.riderMap[s]?.name || s;
@@ -41,6 +44,10 @@ export function Overview({ c }) {
     <${NextDeadline} c=${c} compact />
     ${trades.length > 0 && html`<a class="card link note-card" href=${href('team')}><strong>🔁 ${trades.length} offenes Tauschangebot${trades.length > 1 ? 'e' : ''}</strong>
       <span class="muted small">Annehmen oder ablehnen unter Team → Kader</span></a>`}
+
+    ${claims.length > 0 && html`<a class="card link note-card" href=${href('waiver')}><strong>📋 Offene ${SPORT.waiver}-Anträge: ${claims.length}</strong>
+      ${claims.map((x) => html`<span class="small" key=${x.id}>${name(x.add_athlete)}${x.drop_athlete ? html` <span class="muted">für ${name(x.drop_athlete)}</span>` : ''}</span>`)}
+      <span class="muted small">${wd ? `Ausgewertet ${fmtDeadline(wd)}` : 'Ausgewertet zum nächsten Stichtag'} – ändern oder zurückziehen unter ${SPORT.waiver}</span></a>`}
 
     ${duelMode && c.me && html`<${MyDuel} c=${c} duels=${duels} />`}
 
