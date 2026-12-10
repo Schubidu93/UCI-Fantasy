@@ -108,7 +108,8 @@ for (const [team, idx] of Object.entries(rosters)) {
 await db.query("update leagues set status = 'active' where id = $1", [league]);
 await db.query("update draft_state set status = 'done' where league_id = $1", [league]);
 await as(users.alice);
-for (const [name, s, e] of [["Frühjahr", -90, -40], ["Sommer", -39, -2]] as [string, number, number][]) {
+// „Sommer“ läuft noch (Stichtag vorbei): Team → Kader zeigt „Laufender Spieltag“
+for (const [name, s, e] of [["Frühjahr", -90, -40], ["Sommer", -39, 5]] as [string, number, number][]) {
   await db.query(`insert into matchdays (league_id, name, starts_on, ends_on, deadline, status, waivers_done, locked)
                   values ($1, $2, $3, $4, $3::date - 1, 'running', true, true)`, [league, name, day(s), day(e)]);
 }

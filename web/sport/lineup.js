@@ -42,6 +42,11 @@ export function Lineup({ c }) {
   </section>`;
 }
 
+// Feste Aufstellung eines laufenden Spieltags (Team → Kader → Laufender Spieltag): ohne Positionen
+export const loadFixedLineup = (md, managerId) => rpc('effective_lineup', { p_matchday: md.id, p_manager: managerId })
+  .then((rows) => rows.map((r) => ({ slot: null, athlete_id: typeof r === 'string' ? r : r.effective_lineup })));
+export const FixedSlot = () => '';
+
 /** Kader im Draft: Plätze als Kacheln, Fahrer in Pick-Reihenfolge (bei Auktion mit Preis) */
 export function DraftRoster({ c, managerId }) {
   const mine = c.active.filter((r) => r.manager_id === managerId);

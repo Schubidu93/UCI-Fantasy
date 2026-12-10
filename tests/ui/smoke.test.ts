@@ -259,6 +259,23 @@ describe("Abläufe per Klick (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Kader: laufender Spieltag fest mit Aufstellung, nächster Spieltag zum Vorbereiten", async () => {
+    const L = await mainLeague();
+    await sql("update leagues set scoring_mode = 'lineup' where id = $1", [L]);
+    try {
+      await open(`/league/${L}/team`);
+      await page.locator(".seg button", { hasText: "Laufender Spieltag" }).click();
+      await expect.poll(() => page.locator("h2", { hasText: "Sommer" }).count()).toBe(1);
+      await expect.poll(() => page.locator("th", { hasText: "Aufstellung" }).count()).toBe(1);
+      expect(await page.locator("button", { hasText: "Speichern (" }).count()).toBe(0);   // nur ansehen
+      await page.locator(".seg button", { hasText: "Nächster Spieltag" }).click();
+      await expect.poll(() => page.locator("h3", { hasText: "Aufstellung für Herbst" }).count()).toBe(1);
+    } finally {
+      await sql("update leagues set scoring_mode = 'full' where id = $1", [L]);
+    }
+    expect(errors).toEqual([]);
+  });
+
   it("Ungleicher Tausch: wer mehr bekommt, wählt beim Angebot, wen er falls nötig entlässt", async () => {
     const L = await mainLeague();
     await open(`/league/${L}/team`);
