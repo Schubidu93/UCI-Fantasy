@@ -337,6 +337,10 @@ begin
   exception when others then raise warning 'process_due: %', sqlerrm;
   end;
   begin
+    perform _check_offers(null);                   -- hinfällige Angebote/Anträge beenden, Tauschangebote nach 14 Tagen verfallen
+  exception when others then raise warning '_check_offers: %', sqlerrm;
+  end;
+  begin
     perform remind_deadlines();                    -- Erinnerung 24 Stunden vor Waiver-Runde und Stichtag
   exception when others then raise warning 'remind_deadlines: %', sqlerrm;
   end;

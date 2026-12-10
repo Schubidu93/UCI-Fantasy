@@ -3,7 +3,7 @@ import { Lineup } from '../sport/lineup.js';
 
 import { NextDeadline } from './deadline.js';
 import { budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
-import { RiderCell, SPORT } from '../sport/index.js';
+import { LineupGapHint, RiderCell, SPORT } from '../sport/index.js';
 
 export function Team({ c, sub }) {
   const [mid, setMid] = useState(c.managerMap[sub] ? sub : c.me?.id || c.managers[0]?.id);
@@ -108,6 +108,7 @@ function Trades({ c }) {
   const withPts = (s) => html`${name(s)} <span class="muted small">${fmtPts(pts[s] || 0)}</span>`;
   const sumPts = (list) => list.reduce((x, s) => x + (pts[s] || 0), 0);
   const mine = c.active.filter((r) => r.manager_id === c.me.id);
+  const myIds = mine.map((r) => r.athlete_id);
   const theirs = c.active.filter((r) => r.manager_id === partner);
   const openSlots = c.league.roster_size - mine.length;
   const pendingDrops = new Set((claims.data || []).map((x) => x.drop_athlete).filter(Boolean));
@@ -117,6 +118,12 @@ function Trades({ c }) {
   // Zugang einen Kandidaten nennen – entlassen wird nur, falls der Kader beim Zustandekommen voll ist.
   const needDrop = (getN, giveN) => Math.max(0, getN - giveN - openSlots);
   const myNeed = Math.max(0, take.length - give.length);
+  // mein Kader nach dem Tausch (für den Hinweis auf unbesetzbare Positionen); entlassen wird nur, was über die Größe geht
+  const after = (out, inn, drops) => {
+    const ids = [...myIds.filter((x) => !out.includes(x)), ...inn];
+    const cut = drops.slice(0, Math.max(0, ids.length - c.league.roster_size));
+    return ids.filter((x) => !cut.includes(x));
+  };
   // Bewertung aus meiner Sicht: Punkte der letzten 12 Monate, die ich abgebe bzw. bekomme, und der Saldo
   const Balance = ({ give: g, take: k }) => {
     const diff = sumPts(k) - sumPts(g);
@@ -161,10 +168,13 @@ function Trades({ c }) {
               : act('respond_trade', { p_trade: t.id, p_accept: true }))}>Annehmen</button>
             <button class="small" onClick=${() => act('respond_trade', { p_trade: t.id, p_accept: false })}>Ablehnen</button>`}
           ${t.status === 'done' && t.effective_on && html`<span class="muted small">zählt ab ${fmtDate(t.effective_on)}</span>`}
+          ${t.status === 'proposed' && html`<span class="muted small">verfällt am ${fmtDate(new Date(new Date(t.created_at).getTime() + 14 * 864e5).toISOString())}</span>`}
           ${t.from_manager === c.me.id && ['proposed', 'accepted'].includes(t.status) && html`
             <button class="small ghost" onClick=${() => act('cancel_trade', { p_trade: t.id })}>Zurückziehen</button>`}
           ${c.isAdmin && vetoOpen && html`<button class="small danger" onClick=${() => act('veto_trade', { p_trade: t.id })}>Rückgängig (Veto)</button>`}
         </div>
+        ${incoming && t.status === 'proposed' && html`<${LineupGapHint} c=${c} before=${myIds}
+          after=${after(t.take_athletes, t.give_athletes, accept?.id === t.id ? accept.drop : [])} />`}
         ${accept?.id === t.id && html`<div class="stack">
           <${DropPicker} exclude=${accept.exclude} need=${accept.need} sel=${accept.drop} set=${(d) => setAccept({ ...accept, drop: d })} />
           <div class="row"><button class="primary" disabled=${a.busy || accept.drop.length !== accept.need}
@@ -186,6 +196,7 @@ function Trades({ c }) {
             <input type="checkbox" checked=${take.includes(r.athlete_id)} onChange=${() => flip(take, setTake, r.athlete_id)} /> ${withPts(r.athlete_id)}</label>`)}</div>
         </div>
         ${(give.length > 0 || take.length > 0) && html`<${Balance} give=${give} take=${take} />`}
+        ${take.length > 0 && html`<${LineupGapHint} c=${c} before=${myIds} after=${after(give, take, drop)} />`}
         ${myNeed > 0 && html`<${DropPicker} offer exclude=${give} need=${myNeed} sel=${drop} set=${setDrop} />`}
         ${give.length > take.length && take.length > 0 && html`<p class="muted small">Du gibst mehr ${SPORT.many} ab – ${c.managerMap[partner]?.team_name} wählt bei der Annahme, wen er dafür entlässt.</p>`}
         <button class="primary" disabled=${a.busy || !give.length || !take.length || drop.length !== myNeed}

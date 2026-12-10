@@ -259,6 +259,7 @@ describe("Abläufe per Klick (iPhone)", () => {
     expect(t.n).toBe(1);
     expect(cand.length).toBeGreaterThan(0);
     expect(await page.locator("text=entlässt falls nötig").count()).toBeGreaterThan(0);
+    expect(await page.locator("text=verfällt am").count()).toBeGreaterThan(0);   // offene Angebote verfallen nach 14 Tagen
     expect(errors).toEqual([]);
   });
 

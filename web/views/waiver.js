@@ -1,7 +1,7 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { NextDeadline, transferPhase, fmtDeadline } from './deadline.js';
 import { fmtPts, Msg, normName, q, rpc, sb, useAction, useLoad, useRiderPoints, useSaved } from '../lib.js';
-import { pid, rank, RiderCell, selectable, SPORT, usePeopleFilter } from '../sport/index.js';
+import { LineupGapHint, pid, rank, RiderCell, selectable, SPORT, usePeopleFilter } from '../sport/index.js';
 
 const STATUS = { pending: 'offen', won: 'Zuschlag', lost: 'kein Zuschlag', cancelled: 'zurückgezogen' };
 
@@ -110,6 +110,8 @@ function ClaimForm({ c, add, onDone, onCancel }) {
   const dropOptions = html`${open > 0 && html`<option value="">– niemand (freier Kaderplatz) –</option>`}
         ${mine.map((r) => html`<option value=${r.athlete_id}>${c.riderMap[r.athlete_id]?.name} · ${fmtPts(pts[r.athlete_id] || 0)} Pkt.${c.riderMap[r.athlete_id]?.inactive ? ' (inaktiv)' : ''}</option>`)}`;
   const [bid, setBid] = useState(0);
+  const myIds = mine.map((r) => r.athlete_id);
+  const gapHint = html`<${LineupGapHint} c=${c} before=${myIds} after=${[...myIds.filter((x) => x !== drop), pid(add)]} />`;
   const a = useAction();
   const dropRider = c.riderMap[drop];
   const faab = c.league.waiver_mode === 'faab';
@@ -125,6 +127,7 @@ function ClaimForm({ c, add, onDone, onCancel }) {
     <${Compare} c=${c} add=${add} drop=${drop} pts=${pts} />
     <label>Dafür abgeben
       <select value=${drop} onChange=${(e) => setDrop(e.target.value)}>${dropOptions}</select></label>
+    ${gapHint}
     <div class="row">
       <button class="primary" disabled=${a.busy || (!drop && open <= 0)} onClick=${freeMove}>Jetzt tauschen</button>
       <button class="ghost" onClick=${onCancel}>Abbrechen</button>
@@ -141,6 +144,7 @@ function ClaimForm({ c, add, onDone, onCancel }) {
     <${Compare} c=${c} add=${add} drop=${drop} pts=${pts} />
     <label>Dafür abgeben
       <select value=${drop} onChange=${(e) => setDrop(e.target.value)}>${dropOptions}</select></label>
+    ${gapHint}
     ${faab && html`<label>Gebot (0–${c.me.budget_left})<input type="number" min="0" max=${c.me.budget_left} value=${bid} onInput=${(e) => setBid(e.target.value)} /></label>`}
     <div class="row">
       <button class="primary" disabled=${a.busy || (!drop && open <= 0)} onClick=${() => submit(false)}>Antrag stellen</button>

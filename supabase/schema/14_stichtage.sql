@@ -37,7 +37,10 @@ begin
   end loop;
   update matchdays set status = 'running'
    where status = 'planned' and starts_on <= current_date and (p_league is null or league_id = p_league);
-  if n > 0 then perform _push_soon(); end if;   -- Waiver-Ergebnisse und ausgeführte Tausche sofort melden
+  if n > 0 then
+    perform _check_offers(p_league);              -- durch Runde/Tausche hinfällige Angebote und Anträge beenden
+    perform _push_soon();                         -- Waiver-Ergebnisse und ausgeführte Tausche sofort melden
+  end if;
   return n;
 end $$;
 
