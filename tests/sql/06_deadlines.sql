@@ -28,5 +28,20 @@ select ok((select locked and waivers_done from matchdays where id = matchday()),
 select is((select scoring_mode from matchdays where id = matchday()), 'lineup', 'Wertungsmodus wird am Stichtag festgehalten');
 select is(process_due(league()), 0, 'Erneute Fristverarbeitung bleibt folgenlos');
 
+-- Renntag-Abruf (UCI): nur solange für ein heute laufendes WorldTour-Rennen das heutige Ergebnis fehlt
+insert into competitions (id, name, gender, start_date, end_date, category) values
+  ('tour/x', 'Tour', 'men', current_date - 5, current_date + 10, '2.UWT'),
+  ('klein/x', 'Klein', 'men', current_date, current_date, '1.2');
+select ok(_live_races_pending(current_date), 'WorldTour-Rennen läuft, heute noch nichts geladen → Abruf');
+insert into race_events (id, competition_id, stage_name, event_name, event_date) values
+  (9001, 'tour/x', 'Stage 6', 'Stage Classification', current_date),
+  (9002, 'tour/x', 'Stage 7', 'Stage Classification', current_date + 1);
+select ok(_live_races_pending(current_date), 'Etappe heute ohne Ergebnis → weiter abrufen');
+insert into event_results (event_id, sort_order, rank, athlete_name) values (9001, 1, 1, 'Sieger');
+select ok(not _live_races_pending(current_date), 'Ergebnis von heute da → kein Abruf mehr');
+delete from race_events where id = 9001;
+select ok(not _live_races_pending(current_date), 'Ruhetag (spätere Etappe bekannt, heute keine) → kein Abruf');
+select ok(not _live_races_pending(current_date + 30), 'Kein WorldTour-Rennen an dem Tag → kein Abruf');
+
 select * from finish();
 rollback;

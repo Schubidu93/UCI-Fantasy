@@ -16,6 +16,8 @@ Umgebung:
   SEASON_YEAR=2025    andere Saison laden (Standard: aktuelle)
   CLASSES=CN,CC,CM    nur diese Rennklassen (z. B. Meisterschaften gezielt neu laden)
   DRY_RUN=1           nichts speichern, nur anzeigen
+  LIVE=1              Renntag-Abruf: nur heute laufende WorldTour-Rennen und WM, nur der heutige Renntag
+                      (vom Zeitplaner an Renntagen alle 30 Minuten gestartet, bis das Ergebnis da ist)
 """
 import os
 import re
@@ -31,6 +33,9 @@ GENDERS = os.environ.get("GENDERS", "men,women").split(",")
 LIMIT = int(os.environ.get("LIMIT", "0") or 0)
 REFRESH = os.environ.get("REFRESH") == "1"
 CLASSES = {c for c in os.environ.get("CLASSES", "").split(",") if c}
+LIVE = os.environ.get("LIVE") == "1"
+# Renntag-Abruf: diese Klassen schon kurz nach dem Ziel (gleiche Liste wie _live_classes() in 02_sportart.sql)
+LIVE_CLASSES = {"1.UWT", "2.UWT", "1.WWT", "2.WWT", "CM"}
 CATEGORY_NAME = {"men": "Men Elite", "women": "Women Elite"}
 FERTIG_NACH_TAGEN = 21     # nach so vielen Tagen gilt ein Ergebnis als endgültig (ein letzter Abgleich danach)
 # Täglich nur Rennen der letzten Tage nachladen; mittwochs alle der letzten 3 Wochen (Korrekturen der UCI)
@@ -161,6 +166,39 @@ def stage_order(race):
 FIRST_YEAR = 2025          # ältere Ergebnisse werden nicht gespeichert (Speicherplatz)
 
 
+def select_todo(comps, loaded, today, live=None):
+    """Welche gestarteten Rennen jetzt laden? (Liste, IDs zum kompletten Laden).
+    Täglich: neue, laufende und gerade beendete Rennen, nach 3 Wochen ein letzter Abgleich.
+    Renntag-Abruf: nur heute laufende Rennen der Klassen LIVE_CLASSES."""
+    live = LIVE if live is None else live
+    todo, final_pass = [], set()
+    for c in comps:
+        start, end = ms_date(c.get("StartDate")), ms_date(c.get("EndDate"))
+        prev = loaded.get(c["CompetitionId"])
+        never = not (prev and prev.get("loaded_at"))
+        if live:
+            if c.get("ClassCode") in LIVE_CLASSES and (start or today) <= today <= (end or today):
+                todo.append(c)
+            continue
+        age = (today - end).days if end else 0           # < 0: Rennen läuft noch
+        recent = age <= FENSTER                          # läuft oder gerade erst beendet
+        final = age > FERTIG_NACH_TAGEN and not never \
+            and prev["loaded_at"] <= (end + timedelta(days=FERTIG_NACH_TAGEN)).isoformat()
+        if REFRESH or never or recent or final:
+            todo.append(c)
+            if REFRESH or never or final:
+                final_pass.add(c["CompetitionId"])       # komplett laden, nicht nur die letzten Etappen
+    return todo, final_pass
+
+
+def skip_stage(day, name, have, full, cutoff, today, live=None):
+    """Etappe/Renntag überspringen? Täglich: ältere, schon gespeicherte. Renntag-Abruf: alles außer heute."""
+    live = LIVE if live is None else live
+    if live:
+        return day != today
+    return not full and bool(day) and day < cutoff and name in have
+
+
 def main():
     if os.environ.get("SEASON_YEAR") and int(os.environ["SEASON_YEAR"]) < FIRST_YEAR:
         raise SystemExit(f"Ergebnisse vor {FIRST_YEAR} werden bewusst nicht geladen.")
@@ -172,13 +210,16 @@ def main():
 
     if not DRY_RUN:
         import db
-    # Künftige Rennen aus dem UCI-Wettkampfverzeichnis (Monate früher als in DataRide)
-    try:
-        future = uci_calendar.fetch(today)
-        print(f"UCI-Wettkampfverzeichnis: {len(future)} künftige Straßenrennen")
-    except Exception as e:
-        future = None
-        print(f"UCI-Wettkampfverzeichnis nicht erreichbar ({e}) – vorläufige Termine bleiben unverändert")
+    # Künftige Rennen aus dem UCI-Wettkampfverzeichnis (Monate früher als in DataRide) – nicht im Renntag-Abruf
+    future = None
+    if LIVE:
+        print("Renntag-Abruf: nur heute laufende WorldTour-Rennen und WM, nur der heutige Renntag")
+    else:
+        try:
+            future = uci_calendar.fetch(today)
+            print(f"UCI-Wettkampfverzeichnis: {len(future)} künftige Straßenrennen")
+        except Exception as e:
+            print(f"UCI-Wettkampfverzeichnis nicht erreichbar ({e}) – vorläufige Termine bleiben unverändert")
     for gender in GENDERS:
         # Fahrernamen → unsere Fahrer-IDs (für Klick auf Fahrer in der App)
         name_to_slug = {}
@@ -202,8 +243,8 @@ def main():
         for c in comps:
             c["_season"] = season["Year"]
         # Kalender: kommende Rennen dieser und der nächsten Saison (ohne Ergebnisse) speichern
-        upcoming = [c for c in comps if (ms_date(c.get("EndDate")) or today) > today]
-        nxt = dr.season(season["Year"] + 1)
+        upcoming = [] if LIVE else [c for c in comps if (ms_date(c.get("EndDate")) or today) > today]
+        nxt = season if LIVE else dr.season(season["Year"] + 1)
         if nxt["Id"] != season["Id"]:
             nxt_comps = dr.competitions(gender, nxt["Id"])
             for c in nxt_comps:
@@ -223,32 +264,20 @@ def main():
         print(f"\n{gender}: {len(cal)} kommende Rennen im Kalender")
         if cal and not DRY_RUN:
             db.upsert("competitions", cal, "id")
-        if not DRY_RUN and not LIMIT and not CLASSES:
+        if not DRY_RUN and not LIMIT and not CLASSES and not LIVE:
             if future is not None:
                 uci_calendar.sync(gender, cal, today, future)
             else:
                 replace_provisional(gender, cal, today)
-        if not DRY_RUN:
+        if not DRY_RUN and not LIVE:
             set_seasons(gender, comps)
-        if not DRY_RUN and not LIMIT and not CLASSES:
+        if not DRY_RUN and not LIMIT and not CLASSES and not LIVE:
             remove_unlisted(gender, {c["CompetitionId"] for c in comps}, season["Year"])
         # bereits gestartete Rennen – laufende Rundfahrten mit den Etappen, die schon gefahren sind
         comps = [c for c in comps if (ms_date(c.get("StartDate")) or today) <= today
                  and (ms_date(c.get("EndDate")) or today).year >= FIRST_YEAR]
         print(f"{gender}: {len(comps)} gestartete Rennen")
-        todo, final_pass = [], set()
-        for c in comps:
-            end = ms_date(c.get("EndDate"))
-            prev = loaded.get(c["CompetitionId"])
-            age = (today - end).days if end else 0           # < 0: Rennen läuft noch
-            never = not (prev and prev.get("loaded_at"))
-            recent = age <= FENSTER                          # läuft oder gerade erst beendet
-            final = age > FERTIG_NACH_TAGEN and not never \
-                and prev["loaded_at"] <= (end + timedelta(days=FERTIG_NACH_TAGEN)).isoformat()
-            if REFRESH or never or recent or final:
-                todo.append(c)
-                if REFRESH or never or final:
-                    final_pass.add(c["CompetitionId"])       # komplett laden, nicht nur die letzten Etappen
+        todo, final_pass = select_todo(comps, loaded, today)
         if CLASSES:
             todo = [c for c in todo if c.get("ClassCode") in CLASSES]
         if LIMIT:
@@ -276,7 +305,7 @@ def main():
                     if cat and cat != CATEGORY_NAME[gender]:
                         continue
                     day = ms_date(race.get("StartDate"))
-                    if not full and day and day < cutoff and race.get("RaceName") in have:
+                    if skip_stage(day, race.get("RaceName"), have, full, cutoff, today):
                         skipped += 1
                         continue
                     for ev in dr.events(race["Id"]):
@@ -294,6 +323,9 @@ def main():
 
             label = f"  [{n}/{len(todo)}] {c['CompetitionName'][:40]:<40} {c.get('ClassCode') or '':<6} {len(events):>3} Wertungen {len(results):>5} Zeilen" + (f" ({skipped} ältere Etappen übersprungen)" if skipped else "")
             print(label)
+            if LIVE:   # wann erscheint das Ergebnis? (Protokoll, um die Abruf-Zeiten anzupassen)
+                done = {e["id"] for e in events if e["event_date"] == today.isoformat()} & {r["event_id"] for r in results}
+                print(f"      Renntag {today}: {len(done)} Wertungen mit Ergebnis um {datetime.now(timezone.utc):%H:%M} UTC")
             if DRY_RUN:
                 for row in results[:3]:
                     print(f"      {row['rank_text']:>4} {row['athlete_name']:<26} {row['team'] or '':<28} {row['result'] or '':>10} {row['points']}")

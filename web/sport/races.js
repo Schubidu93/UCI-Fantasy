@@ -155,10 +155,10 @@ function RaceDetail({ c, slug, initialEvent }) {
             <td class="small hide-sm">${labelText(p.label)}</td><td class="num"><strong>${fmtPts(p.points)}</strong></td></tr>`)}</tbody></table>
         </section>`
       : html`<p class="muted card">${race?.start_date > new Date().toISOString().slice(0, 10)
-        ? 'Das Rennen hat noch nicht stattgefunden. Ergebnisse erscheinen nach dem Rennen beim täglichen Abruf um 20 Uhr.'
+        ? 'Das Rennen hat noch nicht stattgefunden. Ergebnisse erscheinen nach dem Rennen beim täglichen Abruf um 20 Uhr (WorldTour und WM schon kurz nach dem Ziel).'
         : race?.loaded_at
           ? 'Die UCI hat für dieses Rennen keine Ergebnisliste veröffentlicht.'
-          : 'Noch keine Ergebnisse geladen – sie kommen beim nächsten Abruf (täglich 20 Uhr), sobald die UCI sie veröffentlicht hat.'}</p>`}
+          : 'Noch keine Ergebnisse geladen – sie kommen beim nächsten Abruf (täglich 20 Uhr, WorldTour und WM am Renntag alle 30 Minuten), sobald die UCI sie veröffentlicht hat.'}</p>`}
   </div>`;
 }
 

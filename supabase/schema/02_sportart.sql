@@ -38,11 +38,38 @@ create or replace function _projection_points(r results) returns numeric
 language sql immutable as $$ select r.points $$;
 
 -- Datenabruf zur vollen Stunde (deutsche Zeit), aufgerufen vom Zeitplaner
-create or replace function _sport_tick(h int) returns void
+drop function if exists _sport_tick(int);
+create or replace function _sport_tick(h int, m int) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if h = 6 then perform dispatch_workflow('import-riders.yml'); end if;      -- Fahrer: Rang, Team, Geburtsdatum
-  if h = 20 then perform dispatch_workflow('race-results.yml'); end if;      -- Rennergebnisse, Kalender, Punkte
+  if m < 15 then                                                             -- zur vollen Stunde
+    if h = 6 then perform dispatch_workflow('import-riders.yml'); end if;    -- Fahrer: Rang, Team, Geburtsdatum
+    if h = 20 then perform dispatch_workflow('race-results.yml'); end if;    -- Rennergebnisse, Kalender, Punkte
+  end if;
+  -- Renntag-Abruf: 15–22 Uhr alle 30 Minuten, solange das heutige Ergebnis eines WorldTour-Rennens/der WM fehlt
+  -- (nicht um 20 Uhr – da läuft der volle Abruf)
+  if h between 15 and 21 and h <> 20 and (m < 15 or m between 30 and 44)
+     and _live_races_pending((now() at time zone 'Europe/Berlin')::date) then
+    perform dispatch_workflow('race-results.yml', '{"renntag": "true"}');
+  end if;
+end $$;
+
+-- Rennklassen mit Renntag-Abruf (gleiche Liste wie LIVE_CLASSES in datasync/race_results.py)
+create or replace function _live_classes() returns text[]
+language sql immutable as $$ select array['1.UWT', '2.UWT', '1.WWT', '2.WWT', 'CM'] $$;
+
+-- Fehlt für ein heute laufendes Rennen dieser Klassen noch das heutige Ergebnis? Ruhetage (spätere Etappen schon
+-- bekannt, heute keine) zählen nicht.
+create or replace function _live_races_pending(p_day date) returns boolean
+language plpgsql stable security definer set search_path = public as $$   -- plpgsql: Spalte provisional kommt erst in 10_…
+begin
+  return exists (select 1 from competitions c
+    where c.category = any (_live_classes()) and not coalesce(c.provisional, false)
+      and c.start_date <= p_day and coalesce(c.end_date, c.start_date) >= p_day
+      and not exists (select 1 from race_events e join event_results r on r.event_id = e.id
+                       where e.competition_id = c.id and e.event_date = p_day)
+      and not (exists (select 1 from race_events e where e.competition_id = c.id and e.event_date > p_day)
+               and not exists (select 1 from race_events e where e.competition_id = c.id and e.event_date = p_day)));
 end $$;
 
 -- Snake-Draft, automatischer Pick: offene Positionen, die der Pick füllen muss – Radsport hat keine Positionen (null = jeder passt)

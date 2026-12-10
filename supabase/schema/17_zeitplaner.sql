@@ -344,8 +344,11 @@ begin
     perform remind_deadlines();                    -- Erinnerung 24 Stunden vor Waiver-Runde und Stichtag
   exception when others then raise warning 'remind_deadlines: %', sqlerrm;
   end;
+  begin
+    perform _sport_tick(h, m);                     -- Datenabruf der Sportart (02_sportart.sql), alle 15 Minuten
+  exception when others then raise warning '_sport_tick: %', sqlerrm;
+  end;
   if m < 15 then
-    perform _sport_tick(h);                        -- Datenabruf der Sportart (02_sportart.sql)
     if h = 9 and extract(isodow from t) = 1 then perform weekly_summary(); end if;   -- Wochen-Zusammenfassung (Mo)
   end if;
   if exists (select 1 from notifications where sent_at is null) then
