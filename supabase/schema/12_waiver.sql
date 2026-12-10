@@ -217,3 +217,19 @@ begin
     exit when not v_success;
   end loop;
 end $$;
+
+-- Profil einer Person: wem sie in der Liga gehört und welches Geschäft ich anstoßen kann – frei holbar (_athlete_free, alle
+-- Regeln wie beim Antrag) samt Phase ('waiver'/'free', null = kein Spieltag) bzw. Tausch mit dem Besitzer. Nur für Mitglieder.
+create or replace function athlete_market(p_league uuid, p_athlete text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v_me uuid := my_manager(p_league); v_owner uuid;
+begin
+  if v_me is null then return null; end if;
+  select manager_id into v_owner from roster_entries
+   where league_id = p_league and athlete_id = p_athlete and released_on is null limit 1;
+  return jsonb_build_object(
+    'me', v_me, 'owner', v_owner, 'owner_team', (select team_name from managers where id = v_owner),
+    'active', (select status = 'active' from leagues where id = p_league),
+    'free', v_owner is null and _athlete_free(p_league, p_athlete, 'infinity'),
+    'phase', transfer_phase(p_league) ->> 'phase');
+end $$;

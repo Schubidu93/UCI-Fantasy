@@ -95,6 +95,7 @@ export function Rules({ c }) {
       <h4 class="rule-sub">Waiver</h4>
       <ul>
         <li>Freien Fahrer wählen und einen eigenen abgeben (Kader bleibt voll); mehrere Anträge in Wunschreihenfolge.</li>
+        <li>Geht auch direkt im Fahrerprofil: freie Fahrer beantragen bzw. in der freien Phase holen, Fahrer anderer Teams zum Tausch vorschlagen.</li>
         <li>${l.waiver_mode === 'faab'
           ? 'FAAB: verdeckt mit dem Restbudget bieten; Höchstgebot gewinnt, bei Gleichstand der schlechter Platzierte.'
           : 'Priorität: Tabellenletzter zuerst; reihum je ein Fahrer, dann wieder von vorn, solange Anträge gültig sind; vor dem ersten Spieltag umgekehrte Draft-Reihenfolge.'}</li>

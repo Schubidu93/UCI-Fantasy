@@ -1,21 +1,25 @@
-import { html, useState, useMemo } from '../vendor/preact-htm.js';
+import { html, useEffect, useState, useMemo } from '../vendor/preact-htm.js';
 import { NextDeadline, transferPhase, fmtDeadline } from './deadline.js';
 import { fmtPts, Msg, normName, q, rpc, sb, useAction, useLoad, useRiderPoints, useSaved } from '../lib.js';
 import { LineupGapHint, pid, rank, RiderCell, selectable, SPORT, usePeopleFilter } from '../sport/index.js';
 
 const STATUS = { pending: 'offen', won: 'Zuschlag', lost: 'kein Zuschlag', cancelled: 'zurückgezogen' };
 
-export function Waiver({ c }) {
+export function Waiver({ c, sub }) {
   const L = c.league.id;
   const order = useLoad(() => rpc('waiver_order', { p_league: L }), [L]);
   const claims = useLoad(() => q(sb.from('waiver_claims').select('*').eq('league_id', L).order('created_at', { ascending: false }).limit(200)), [L]);
-  const [pick, setPick] = useState(null);
+  // aus dem Profil: #/league/<id>/waiver/<Person> öffnet gleich den Antrag (bzw. „Holen“ in der freien Phase)
+  const fromProfile = sub && !c.owner[sub] && c.riderMap[sub] && selectable(c.riderMap[sub], c.league) ? c.riderMap[sub] : null;
+  const [pick, setPick] = useState(fromProfile);
+  useEffect(() => { if (fromProfile) setPick(fromProfile); }, [sub]);
   const a = useAction();
 
   if (c.league.status !== 'active') return html`<p class="muted card">${SPORT.waiver} sind nach dem Draft möglich.</p>`;
   if (!c.me) return html`<p class="muted card">Nur für Manager dieser Liga.</p>`;
 
   const reload = () => { claims.reload(); c.reload(); };
+  const close = () => { setPick(null); if (sub) location.hash = `#/league/${L}/waiver`; };
   const mine = (claims.data || []).filter((x) => x.manager_id === c.me.id);
   const pending = mine.filter((x) => x.status === 'pending').sort((x, y) => x.priority - y.priority);
   const done = (claims.data || []).filter((x) => x.status !== 'pending');
@@ -59,7 +63,7 @@ export function Waiver({ c }) {
         </span></li>`)}</ol>
     </section>`}
 
-    ${pick ? html`<${ClaimForm} c=${c} add=${pick} onDone=${() => { setPick(null); reload(); }} onCancel=${() => setPick(null)} />`
+    ${pick ? html`<${ClaimForm} c=${c} add=${pick} onDone=${() => { close(); reload(); }} onCancel=${close} />`
       : html`<${FreeAgents} c=${c} onPick=${setPick} free=${transferPhase(c).phase === 'free'} />`}
     <${Msg} msg=${a.msg} />
 
