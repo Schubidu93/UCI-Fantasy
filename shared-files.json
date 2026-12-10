@@ -44,14 +44,14 @@
   "tests/sql/_tap.sql": "bf82c6e041cf0545",
   "tests/supabase-stub.sql": "fd01d58c3044bcb4",
   "tests/ui/mock-api.ts": "db245d1d3863fd64",
-  "tests/ui/smoke.test.ts": "769e42941c6b4905",
+  "tests/ui/smoke.test.ts": "f440c78cac83b9b7",
   "tests/upgrade.test.ts": "137f73fb975b1fa7",
   "tests/workflows.test.ts": "ddb6de0966fc3c57",
   "tsconfig.json": "7eae5139019e7d40",
   "vitest.config.ts": "7d74c746dfe6eeac",
   "web/app.js": "06f3ceac937857de",
   "web/i18n.js": "9d4df37ca00ede1d",
-  "web/lib.js": "0ffbbb54355608c9",
+  "web/lib.js": "51e4d8e0afb4ce43",
   "web/style.css": "fcafd2bee52720f4",
   "web/vendor/preact-htm.js": "72284e8e9079c878",
   "web/vendor/supabase.js": "a867edbcfb029370",
@@ -81,5 +81,5 @@
   "web/views/table.js": "d02680edcf2a681d",
   "web/views/team.js": "5607e2129204e6d6",
   "web/views/teampoints.js": "40f3809c68accf75",
-  "web/views/waiver.js": "ba1dc47a456d5499"
+  "web/views/waiver.js": "afaaa18d5106aa3d"
 }

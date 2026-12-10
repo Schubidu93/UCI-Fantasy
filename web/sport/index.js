@@ -1,8 +1,8 @@
 // Sportart Radsport: alles, worin sich UCI Fantasy von Athletics Fantasy unterscheidet (Begriffe,
 // Spaltennamen, Texte). Der übrige App-Code ist in beiden Apps gleich und liest diese Werte hier.
-import { html, useState } from '../vendor/preact-htm.js';
+import { html } from '../vendor/preact-htm.js';
 export * from './config.js';
-import { normName, openRider, SearchSelect, teamName, withFlag } from '../lib.js';
+import { normName, openRider, SearchSelect, teamName, useSaved, withFlag } from '../lib.js';
 
 
 /** Zeile unter dem Namen in Listen (Teampunkte): Sportart-Info und Zusatztext */
@@ -11,8 +11,8 @@ export const PersonLine = ({ r, sub }) => html`${[r?.team && teamName(r.team), s
 
 /** Filter für Personenlisten (freie Fahrer): Profiteam und Nation. Liefert [Eingaben, Prüfung]. */
 export function usePeopleFilter(c, list) {
-  const [team, setTeam] = useState('');
-  const [nation, setNation] = useState('');
+  const [team, setTeam] = useSaved(`free:${c.league.id}:team`, '');
+  const [nation, setNation] = useSaved(`free:${c.league.id}:nation`, '');
   const teams = [...new Set(list.map((r) => r.team).filter(Boolean))].sort();
   const nations = [...new Set(list.map((r) => r.nation).filter(Boolean))].sort();
   const ui = html`<${SearchSelect} value=${team} onChange=${setTeam} options=${teams} label=${teamName} placeholder="Team (z. B. UAE)" />
