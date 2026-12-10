@@ -101,14 +101,14 @@ function MyDuel({ c, duels }) {
 
 // Liga-Ticker: Tausche, geholte freie Personen, Spieltagssieger, beste Einzelergebnisse (letzte 30 Tage)
 function Ticker({ c, rows }) {
-  const team = (id) => c.managerMap[id]?.team_name || '?';
+  const team = (id) => html`<strong>${c.managerMap[id]?.team_name || '?'}</strong>`;   // Teamnamen fett, Sportler normal
   const names = (l) => (l || []).map((s) => c.riderMap[s]?.name || s).join(', ');
   const mdName = (id) => c.matchdays.find((m) => m.id === id)?.name || '';
   const line = (r) => ({
-    trade: () => `🔁 ${team(r.manager_id)} und ${team(r.other_id)} tauschen: ${names(r.athletes)} ↔ ${names(r.others)}`,
-    pickup: () => `➕ ${team(r.manager_id)} holt ${names(r.athletes)}`,
-    matchday: () => `🥇 ${mdName(r.matchday_id)}: ${team(r.manager_id)} gewinnt den Spieltag mit ${fmtPts(r.points)} Punkten`,
-    top: () => `🔥 ${names(r.athletes)} holt ${fmtPts(r.points)} Punkte für ${team(r.manager_id)}`,
+    trade: () => html`🔁 ${team(r.manager_id)} und ${team(r.other_id)} tauschen: ${names(r.athletes)} ↔ ${names(r.others)}`,
+    pickup: () => html`➕ ${team(r.manager_id)} holt ${names(r.athletes)}`,
+    matchday: () => html`🥇 ${mdName(r.matchday_id)}: ${team(r.manager_id)} gewinnt den Spieltag mit ${fmtPts(r.points)} Punkten`,
+    top: () => html`🔥 ${names(r.athletes)} holt ${fmtPts(r.points)} Punkte für ${team(r.manager_id)}`,
   }[r.kind]?.() || '');
   const list = [...rows].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
   return html`<section class="card">
