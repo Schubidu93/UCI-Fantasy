@@ -51,6 +51,10 @@ code { background: var(--surface-2); padding: 0 .3em; border-radius: 4px; }
 .stack-sm { display: flex; flex-direction: column; gap: 4px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .between { justify-content: space-between; }
+/* Kopfzeile: Name links (bricht um), Wert rechts – nie darunter */
+.split { flex-wrap: nowrap; align-items: baseline; }
+.split > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.split > :last-child { flex: none; white-space: nowrap; }
 .right { text-align: right; }
 .center { text-align: center; }
 .muted { color: var(--muted); }
