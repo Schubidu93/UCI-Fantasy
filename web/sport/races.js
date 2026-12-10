@@ -59,7 +59,6 @@ function RaceList({ c, races }) {
   const year = yearSel === 'auto' ? (mode === 'results' ? today.slice(0, 4) : '') : yearSel;
   const matchdays = c.matchdays || [];
   const md = matchdays.find((m) => m.id === mdId);
-  const countries = useMemo(() => [...new Set(races.map((r) => r.country).filter(Boolean))].sort(), [races]);
   const t = normName(term);
   const byMode = mode === 'calendar'
     ? races.filter((r) => (r.end_date || r.start_date) >= today).sort((a, b) => (a.start_date > b.start_date ? 1 : -1))
@@ -68,11 +67,14 @@ function RaceList({ c, races }) {
       const la = latestDay(a, today), lb = latestDay(b, today);
       return la !== lb ? (la < lb ? 1 : -1) : (a.start_date < b.start_date ? 1 : -1);
     });
-  const list = byMode.filter((r) => matchClass(r, group) && (!country || r.country === country)
+  // alle Filter außer dem Land – daraus auch die Länder-Auswahl (nur Länder, die hier vorkommen)
+  const base = byMode.filter((r) => matchClass(r, group)
     && (!year || (month ? overlapsMonth(r, `${year}-${month}`)
       : (r.start_date || '').slice(0, 4) === year || (r.end_date || '').slice(0, 4) === year))
     && (!md || (r.start_date <= md.ends_on && (r.end_date || r.start_date) >= md.starts_on))
     && (!t || t.split(' ').every((w) => normName(r.name).includes(w))));
+  const countries = [...new Set([...base.map((r) => r.country), country].filter(Boolean))].sort();
+  const list = base.filter((r) => !country || r.country === country);
 
   return html`<section class="card">
     <div class="row between"><h2>Rennen</h2>
