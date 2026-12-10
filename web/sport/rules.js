@@ -98,12 +98,14 @@ export function Rules({ c }) {
         <li>${l.waiver_mode === 'faab'
           ? 'FAAB: verdeckt mit dem Restbudget bieten; Höchstgebot gewinnt, bei Gleichstand der schlechter Platzierte.'
           : 'Priorität: Tabellenletzter zuerst; reihum je ein Fahrer, dann wieder von vorn, solange Anträge gültig sind; vor dem ersten Spieltag umgekehrte Draft-Reihenfolge.'}</li>
+        <li>Wird ein Antrag durch eine andere Änderung unmöglich (Wunsch-Fahrer vergeben, abzugebender Fahrer weg), endet er sofort – mit Push-Nachricht.</li>
         <li>${two ? 'In der Waiver-Runde Abgegebene sind ab der freien Phase wieder frei, in der freien Phase Abgegebene sofort.' : 'Abgegebene sind bis zum nächsten Stichtag gesperrt.'}</li>
         <li>Fahrer mit Karriereende oder Sperre (vom Admin markiert) sind sofort ersetzbar; der Ersatz punktet ab sofort${lineup ? ' (aufgestellt ab dem nächsten Spieltag)' : ''}.</li>
       </ul>
       <h4 class="rule-sub">Tausch</h4>
       <ul>
         <li>Beide stimmen zu – dann wird sofort getauscht; die neuen Besitzer bekommen die Punkte ab dem nächsten Spieltag. Andere offene Angebote mit denselben Fahrern sind damit hinfällig.</li>
+        <li>Ist ein Angebot nicht mehr möglich (z. B. ein Fahrer daraus ist anderweitig weg), endet es sofort – beide bekommen eine Push-Nachricht. Unbeantwortete Angebote verfallen nach 14 Tagen.</li>
         <li>Der Admin kann einen Tausch 24 Stunden lang rückgängig machen (Veto), längstens bis zum Stichtag.</li>
         <li>Ungleich möglich (1 gegen 2): Wer mehr bekommt, nennt schon beim Angebot bzw. bei der Annahme, wen er dafür entlassen würde – entlassen wird nur, wenn der Kader sonst zu groß wäre; geht das nicht mehr, platzt der Tausch. Wer weniger bekommt, füllt per Waiver auf.</li>${l.max_per_team ? html`<li>Die Grenze von ${l.max_per_team} Fahrern pro Profiteam gilt auch beim Tausch.</li>` : ''}
       </ul>

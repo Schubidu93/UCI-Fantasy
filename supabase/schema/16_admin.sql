@@ -37,6 +37,7 @@ begin
   end if;
   perform _lineup_swap(p_league, p_manager, p_drop, p_add, current_date);
   perform _log(p_league, 'roster_fix', jsonb_build_object('manager', p_manager, 'add', p_add, 'drop', p_drop, 'reason', p_reason));
+  perform _check_offers(p_league);
 end $$;
 
 create or replace function admin_mark_inactive(p_league uuid, p_rider text, p_inactive boolean) returns void

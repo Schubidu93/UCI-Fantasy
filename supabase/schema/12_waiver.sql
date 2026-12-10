@@ -36,6 +36,7 @@ begin
     perform _lineup_swap(p_league, v_me, p_drop, p_add, current_date);
     insert into waiver_claims (league_id, manager_id, add_athlete, drop_athlete, status, note, processed_at)
     values (p_league, v_me, p_add, p_drop, 'won', 'Sofort-Ersatz', now()) returning id into v_id;
+    perform _check_offers(p_league);
     return v_id;
   end if;
 
@@ -64,7 +65,10 @@ begin
    where c.id = x.id and c.manager_id = v_me and c.status = 'pending';
 end $$;
 
-create or replace function _claim_valid(c waiver_claims, l leagues) returns text
+-- Grund, warum ein Antrag nicht (mehr) möglich ist, sonst null. p_locked_since: in der Runde now() (seit der letzten Runde
+-- abgegebene Sportler sind dann frei); bei der Prüfung offener Anträge 'infinity' (nur Kader zählen)
+drop function if exists _claim_valid(waiver_claims, leagues);
+create or replace function _claim_valid(c waiver_claims, l leagues, p_locked_since timestamptz default now()) returns text
 language plpgsql stable security definer set search_path = public as $$
 begin
   if c.drop_athlete is null then
@@ -72,7 +76,9 @@ begin
   elsif not exists (select 1 from roster_entries where manager_id = c.manager_id and athlete_id = c.drop_athlete and released_on is null) then
     return 'Abzugebender ' || _word('one') || ' nicht mehr im Kader';
   end if;
-  if not _athlete_free(l.id, c.add_athlete, now()) then return _word('one') || ' schon vergeben'; end if;
+  if not _athlete_free(l.id, c.add_athlete, p_locked_since) then
+    return _word('one') || case when (select inactive from athletes where id = c.add_athlete) then ' nicht mehr aktiv' else ' schon vergeben' end;
+  end if;
   if not _team_limit_ok(c.manager_id, c.add_athlete, c.drop_athlete) then return 'Grenze pro ' || _word('team'); end if;
   if l.waiver_mode = 'faab' and c.bid > (select budget_left from managers where id = c.manager_id) then
     return 'Restbudget reicht nicht';
@@ -151,6 +157,7 @@ begin
   perform _lineup_swap(p_league, v_me, p_drop, p_add, md.starts_on);
   insert into waiver_claims (league_id, manager_id, add_athlete, drop_athlete, status, note, processed_at, matchday_id)
   values (p_league, v_me, p_add, p_drop, 'won', 'Freie Phase', now(), md.id);
+  perform _check_offers(p_league);
 end $$;
 
 -- Nach Wechsel des Transfermodus: Standard-Fristen künftiger Spieltage neu setzen
