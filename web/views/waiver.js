@@ -1,6 +1,6 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { NextDeadline, transferPhase, fmtDeadline } from './deadline.js';
-import { fmtPts, Msg, normName, q, rpc, sb, useAction, useLoad, useRiderPoints } from '../lib.js';
+import { fmtPts, Msg, normName, q, rpc, sb, useAction, useLoad, useRiderPoints, useSaved } from '../lib.js';
 import { pid, rank, RiderCell, selectable, SPORT, usePeopleFilter } from '../sport/index.js';
 
 const STATUS = { pending: 'offen', won: 'Zuschlag', lost: 'kein Zuschlag', cancelled: 'zurückgezogen' };
@@ -73,7 +73,7 @@ export function Waiver({ c }) {
 }
 
 function FreeAgents({ c, onPick, free: freePhase }) {
-  const [term, setTerm] = useState('');
+  const [term, setTerm] = useSaved(`free:${c.league.id}:term`, '');
   const lockedSince = c.league.last_waiver_run;
   const locked = useMemo(() => new Set(freePhase ? [] : c.roster.filter((r) => r.released_at && lockedSince && r.released_at >= lockedSince).map((r) => r.athlete_id)), [c.roster, freePhase]);
   const pts = useRiderPoints(c.league.gender);

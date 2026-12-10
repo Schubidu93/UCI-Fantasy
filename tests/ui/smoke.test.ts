@@ -151,6 +151,26 @@ describe("Oberfläche (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Filter der Personenliste bleiben beim Zurückspringen erhalten", async () => {
+    await open("/");
+    const league = (await links('a[href^="#/league/"]'))[0];
+    const nav = await (async () => { await open(league); return links(".mainnav a"); })();
+    await open(nav[2]);   // dritter Bereich: Athleten bzw. Fahrer
+    await page.fill('.filters input[type="search"]', "zz");
+    await open(nav[0]);
+    await open(nav[2]);
+    expect(await page.inputValue('.filters input[type="search"]')).toBe("zz");
+    await page.fill('.filters input[type="search"]', "");
+    expect(errors).toEqual([]);
+  });
+
+  it("Flaggen auch für seltene Ländercodes", async () => {
+    await open("/");
+    // als Text: der Testlauf würde ein import() in einer Funktion umschreiben
+    const flags = await page.evaluate(`import("/lib.js").then((m) => ["CUR", "SIN", "AUT", "SLO", "SVN", "SGP"].map((c) => m.withFlag(c)))`);
+    expect(flags).toEqual(["🇨🇼 CUR", "🇸🇬 SIN", "🇦🇹 AUT", "🇸🇮 SLO", "🇸🇮 SLO", "🇸🇬 SIN"]);
+  });
+
   it("Profil einer Person öffnet sich", async () => {
     await open("/");
     const league = (await links('a[href^="#/league/"]'))[0];

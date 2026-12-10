@@ -1,12 +1,12 @@
 // Fahrer-Übersicht: alle Fahrer der Wertung mit UCI-Punkten der Saison und Besitzer in der Liga
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { teamHref } from '../views/owner.js';
-import { Loading, normName, rpc, rpcAll, SearchSelect, teamName, useLoad, withFlag } from '../lib.js';
+import { Loading, normName, rpc, rpcAll, SearchSelect, teamName, useLoad, useSaved, withFlag } from '../lib.js';
 import { RiderCell } from './index.js';
 
 export function Riders({ c }) {
   const years = useLoad(() => rpc('result_years'), []);
-  const [sort, setSort] = useState(String(new Date().getFullYear()));   // Jahr oder 'rank'
+  const [sort, setSort] = useSaved(`riders:${c.league.id}:sort`, String(new Date().getFullYear()));   // Jahr oder 'rank'
   // Punkte des gewählten Jahres; bei Sortierung nach UCI-Rang die des laufenden Jahres
   // gewähltes Jahr noch ohne Ergebnisse (z. B. Jahresanfang) → neuestes Jahr mit Ergebnissen
   const ys = (years.data || []).map(String);
@@ -19,10 +19,10 @@ export function Riders({ c }) {
   const hot = useLoad(() => rpcAll('athlete_points_recent', { p_gender: c.league.gender, p_days: 30 }), [c.league.gender]);
   const hotSet = useMemo(() => new Set((hot.data || []).filter((p) => !c.owner[p.athlete_id] && c.riderMap[p.athlete_id])
     .sort((a, b) => b.points - a.points).slice(0, 10).map((p) => p.athlete_id)), [hot.data]);
-  const [term, setTerm] = useState('');
-  const [team, setTeam] = useState('');
-  const [nation, setNation] = useState('');
-  const [owner, setOwner] = useState('');          // '' alle, 'free' frei, 'mine' meine, sonst Manager-ID
+  const [term, setTerm] = useSaved(`riders:${c.league.id}:term`, '');
+  const [team, setTeam] = useSaved(`riders:${c.league.id}:team`, '');
+  const [nation, setNation] = useSaved(`riders:${c.league.id}:nation`, '');
+  const [owner, setOwner] = useSaved(`riders:${c.league.id}:owner`, '');          // '' alle, 'free' frei, 'mine' meine, sonst Manager-ID
   const [limit, setLimit] = useState(100);
 
   const pmap = useMemo(() => Object.fromEntries((pts.data || []).map((p) => [p.athlete_id, p])), [pts.data]);
