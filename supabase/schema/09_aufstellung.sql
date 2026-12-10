@@ -5,11 +5,15 @@
 -- Gültige Aufstellung: letzte gesetzte Aufstellung bis zu diesem Spieltag, sonst die teuersten Fahrer des Kaders.
 -- Wer aus der gesetzten Aufstellung nicht mehr im Kader steht (Tausch, Waiver, Karriereende), wird durch den
 -- teuersten übrigen Fahrer ersetzt – so entstehen keine Lücken. Maßgeblich ist der Kader am Spieltagstart.
+-- Fremde Aufstellungen gibt es erst nach dem Stichtag.
 create or replace function effective_lineup(p_matchday uuid, p_manager uuid) returns setof text
 language plpgsql stable security definer set search_path = public as $$
 declare md matchdays; l leagues; v_src uuid; v_set text[] := '{}'; v_kept text[] := '{}';
 begin
   select * into md from matchdays where id = p_matchday;
+  -- Fremde Aufstellung erst nach dem Stichtag (bzw. ab Spieltagsbeginn) – vorher bleibt sie geheim
+  if auth.uid() is not null and now() < md.deadline and md.starts_on > current_date
+     and p_manager is distinct from my_manager(md.league_id) then return; end if;
   select * into l from leagues where id = md.league_id;
   select lm.id into v_src from matchdays lm
    where lm.league_id = md.league_id and lm.starts_on <= md.starts_on

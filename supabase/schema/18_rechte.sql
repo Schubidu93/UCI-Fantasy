@@ -47,8 +47,10 @@ drop policy if exists members_read on leagues;
 create policy members_read on leagues for select to authenticated using (is_member(id));
 
 drop policy if exists members_read on lineups;
+-- Aufstellungen: eigene immer, fremde erst nach dem Stichtag des Spieltags (vorher geheim)
 create policy members_read on lineups for select to authenticated
-  using (exists (select 1 from matchdays m where m.id = matchday_id and is_member(m.league_id)));
+  using (exists (select 1 from matchdays m where m.id = matchday_id and is_member(m.league_id)
+                   and (m.deadline <= now() or manager_id = my_manager(m.league_id))));
 
 -- Blind-Auktion: verdeckte Gebote sieht nur der Bieter selbst (offengelegt werden sie in draft_bids)
 alter table deadline_reminders enable row level security;   -- keine Policies: nur Zeitplaner

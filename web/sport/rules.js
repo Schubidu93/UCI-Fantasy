@@ -71,7 +71,7 @@ export function Rules({ c }) {
         <li>Es zählen genau die <strong>UCI-Punkte</strong> eines Ergebnisses – vom kleinen .2-Rennen bis zum Tour-Sieg (1.300).</li>
         <li>Etappe, Gesamtwertung, Trikots und Führungstage zählen jeweils einzeln.</li>
         ${lineup
-          ? html`<li>Nur die <strong>${l.lineup_size} aufgestellten</strong> Fahrer punkten. Änderbar bis zum Stichtag; ohne Änderung gilt die vorige Aufstellung (beim ersten Spieltag: deine teuersten Fahrer). Ein neu geholter Fahrer übernimmt den Platz des abgegebenen; wer sonst nicht mehr im Kader ist, wird durch deinen teuersten übrigen Fahrer ersetzt.</li>`
+          ? html`<li>Nur die <strong>${l.lineup_size} aufgestellten</strong> Fahrer punkten. Änderbar bis zum Stichtag; ohne Änderung gilt die vorige Aufstellung (beim ersten Spieltag: deine teuersten Fahrer). Ein neu geholter Fahrer übernimmt den Platz des abgegebenen; wer sonst nicht mehr im Kader ist, wird durch deinen teuersten übrigen Fahrer ersetzt. Die Aufstellungen der anderen siehst du erst ab dem Stichtag.</li>`
           : html`<li>Alle Fahrer deines Kaders punkten.</li>`}
         <li>Punkte zählen nur, solange der Fahrer in deinem Kader${lineup ? ' und aufgestellt' : ''} ist. Korrekturen der UCI (z. B. Aberkennung) werden übernommen, bis der Spieltag eingefroren ist.</li>
       </ul>

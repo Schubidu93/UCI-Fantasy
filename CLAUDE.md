@@ -19,7 +19,8 @@
 - **Kaderwechsel stimmig halten** (ausdrücklicher Wunsch des Nutzers): Bei jeder Änderung an Tausch, Waiver/Wechsel, freier Phase,
   Sofort-Ersatz, Veto oder Aufstellung prüfen, dass alles zusammenpasst – keine Logikfehler, keine doppelt vergebenen Sportler,
   keine unmöglichen Kader oder hängenden Angebote (Ablauf: Skill `aenderung`, Abschnitt „Absichern“).
-- Spielregeln werden in der Datenbank erzwungen (security-definer-Funktionen), nicht in der App.
+- Spielregeln werden in der Datenbank erzwungen (security-definer-Funktionen), nicht in der App. Fremde Aufstellungen erst ab dem Stichtag
+  (Zeilenschutz `lineups`, Prüfung in `effective_lineup`), fremde offene Anträge nie (`waiver_claims`).
 - `web/config.js` ist nur für lokale Tests und darf nicht eingecheckt werden. Keine Secrets in Code oder Chat.
 - Mobile first: Die App wird fast nur auf dem iPhone (installiert als Web-App) genutzt. Nichts darf rechts
   abgeschnitten sein; lieber umbrechen oder kürzen. Fristen mit 0:00 Uhr als Vortag ohne Uhrzeit anzeigen (`fmtUntil` in `web/lib.js`).

@@ -255,7 +255,7 @@ declare t trades;
 begin
   select * into t from trades where id = p_trade for update;
   if t.from_manager <> my_manager(t.league_id) then raise exception 'Nicht dein Angebot.'; end if;
-  update trades set status = 'cancelled' where id = p_trade and status in ('proposed', 'accepted');
+  update trades set status = 'cancelled' where id = p_trade and status = 'proposed';
   if found then
     perform _notify(t.to_manager, '↩️ Tauschangebot zurückgezogen',
       (select team_name from managers where id = t.from_manager) || ' hat das Angebot zurückgezogen.', '#/league/' || t.league_id || '/team');
@@ -271,7 +271,7 @@ declare t trades; r text;
 begin
   select * into t from trades where id = p_trade for update;
   perform _require_admin(t.league_id);
-  if t.status not in ('accepted', 'done') or now() > t.accepted_at + interval '24 hours' then
+  if t.status <> 'done' or now() > t.accepted_at + interval '24 hours' then
     raise exception 'Veto nur innerhalb von 24 Stunden nach Zustimmung.';
   end if;
   if exists (select 1 from matchdays where league_id = t.league_id and starts_on = t.effective_on and deadline <= now()) then
@@ -314,41 +314,5 @@ begin
   perform _push_soon();
 end $$;
 
--- Früher angenommene, noch nicht ausgeführte Tausche (vor der Umstellung auf sofortige Ausführung) zum Stichtag ausführen
-create or replace function _process_trades(p_md uuid) returns void
-language plpgsql security definer set search_path = public as $$
-declare md matchdays; t trades; r text;
-begin
-  select * into md from matchdays where id = p_md;
-  for t in select * from trades where league_id = md.league_id and status = 'accepted'
-                                  and accepted_at + interval '24 hours' <= md.deadline order by accepted_at loop
-    if (select count(*) from roster_entries where manager_id = t.from_manager and released_on is null
-          and athlete_id = any (t.give_athletes || t.from_drop)) <> coalesce(array_length(t.give_athletes || t.from_drop, 1), 0)
-       or (select count(*) from roster_entries where manager_id = t.to_manager and released_on is null
-          and athlete_id = any (t.take_athletes || t.to_drop)) <> coalesce(array_length(t.take_athletes || t.to_drop, 1), 0) then
-      update trades set status = 'failed', note = _word('one') || ' nicht mehr im Kader', done_at = now() where id = t.id;
-      perform _notify(m.id, '⚠️ Tausch geplatzt', 'Der Tausch zwischen '
-          || (select team_name from managers where id = t.from_manager) || ' und '
-          || (select team_name from managers where id = t.to_manager) || ' wurde nicht ausgeführt: ' || _word('one') || ' nicht mehr im Kader.',
-          '#/league/' || md.league_id || '/team')
-        from managers m where m.id in (t.from_manager, t.to_manager);
-      continue;
-    end if;
-    -- zusätzlich entlassene Fahrer werden frei
-    foreach r in array t.from_drop loop perform _release(md.league_id, t.from_manager, r, md.starts_on); end loop;
-    foreach r in array t.to_drop loop perform _release(md.league_id, t.to_manager, r, md.starts_on); end loop;
-    foreach r in array t.give_athletes loop
-      perform _release(md.league_id, t.from_manager, r, md.starts_on);
-      insert into roster_entries (league_id, manager_id, athlete_id, source, acquired_on) values (md.league_id, t.to_manager, r, 'trade', md.starts_on);
-    end loop;
-    foreach r in array t.take_athletes loop
-      perform _release(md.league_id, t.to_manager, r, md.starts_on);
-      insert into roster_entries (league_id, manager_id, athlete_id, source, acquired_on) values (md.league_id, t.from_manager, r, 'trade', md.starts_on);
-    end loop;
-    update trades set status = 'done', done_at = now() where id = t.id;
-    perform _notify(t.from_manager, '✅ Tausch ausgeführt', 'Neu im Kader: ' || (select string_agg(_rname(x), ', ') from unnest(t.take_athletes) x) || ' · abgegeben: ' || (select string_agg(_rname(x), ', ') from unnest(t.give_athletes) x),
-      '#/league/' || md.league_id || '/team');
-    perform _notify(t.to_manager, '✅ Tausch ausgeführt', 'Neu im Kader: ' || (select string_agg(_rname(x), ', ') from unnest(t.give_athletes) x) || ' · abgegeben: ' || (select string_agg(_rname(x), ', ') from unnest(t.take_athletes) x),
-      '#/league/' || md.league_id || '/team');
-  end loop;
-end $$;
+-- Früher wurden angenommene Tausche erst zum Stichtag ausgeführt; seit Dezember 2026 sofort (Status 'accepted' gibt es nicht mehr)
+drop function if exists _process_trades(uuid);
