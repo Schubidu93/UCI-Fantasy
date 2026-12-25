@@ -60,5 +60,15 @@ delete from notifications;
 select is(weekly_summary(), 2, 'Wochen-Zusammenfassung an beide Manager');
 select ok(exists (select 1 from notifications where user_id = user_id(1) and title = '📊 Deine Woche: +' || _fmt_pts(30) || ' Punkte'), 'Wochenpunkte stimmen (25 + 5)');
 select ok(exists (select 1 from notifications where user_id = user_id(2) and body like '%Platz 2 von 2%'), 'Tabellenplatz steht in der Nachricht');
+-- Glocke: Nachrichten auch ohne Push (gelten dann gleich als verschickt); öffnen markiert die eigenen als gelesen
+delete from notifications;
+delete from push_subscriptions where user_id = user_id(2);
+select is(weekly_summary(), 2, 'Auch ohne Push eine Mitteilung (für die Glocke)');
+select is((select sent_at is null from notifications where user_id = user_id(1)), true, 'Mit Push: wird verschickt');
+select is((select sent_at is not null from notifications where user_id = user_id(2)), true, 'Ohne Push: gilt gleich als verschickt');
+select login(1);
+select mark_notifications_read();
+select is((select count(*)::int from notifications where read_at is not null), 1, 'Nur die eigenen als gelesen markiert');
+select is((select read_at is not null from notifications where user_id = user_id(1)), true, '… die des angemeldeten Nutzers');
 select * from finish();
 rollback;

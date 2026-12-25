@@ -432,3 +432,14 @@ details.help li.chosen { background: var(--accent-soft); border-radius: 6px; pad
 .draft-roster li.slot-open > span:last-child { color: var(--warn); }
 .md-admin li:has(> .md-edit) { flex-wrap: wrap; }
 .md-admin li > .md-edit { flex-basis: 100%; margin-top: .5rem; }
+
+/* Glocke (Mitteilungen) */
+.bell { position: relative; padding: 6px; line-height: 0; color: var(--text); flex: none; border: 0; background: transparent; }
+.bell-count { position: absolute; top: 0; right: 0; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px;
+  background: var(--err); color: #fff; font-size: .7rem; font-weight: 700; line-height: 17px; text-align: center; box-sizing: border-box; }
+.list.inbox li { display: block; padding: 10px 8px; border-radius: 8px; }
+.list.inbox li .row { flex-wrap: nowrap; align-items: baseline; gap: 8px; }
+.list.inbox li strong { min-width: 0; overflow-wrap: anywhere; }
+.list.inbox li.unread { background: var(--accent-soft); }
+.head-side { display: flex; align-items: flex-start; gap: 6px; }
+.nowrap { white-space: nowrap; }

@@ -502,6 +502,9 @@ create table if not exists notifications (
 );
 alter table notifications add column if not exists expires_at timestamptz;   -- danach nicht mehr senden (z. B. „Du bist dran“)
 create index if not exists notifications_unsent on notifications (created_at) where sent_at is null;
+-- Mitteilungen in der App (Glocke): gelesen am; nach 60 Tagen gelöscht (scheduler_tick)
+alter table notifications add column if not exists read_at timestamptz;
+create index if not exists notifications_user on notifications (user_id, created_at desc);
 
 -- Schon gemeldete Punkte („Neue Punkte“-Push): je Manager, Fahrer, Rennen und Etappe/Wertung genau einmal
 create table if not exists point_pushes (

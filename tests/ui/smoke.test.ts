@@ -206,6 +206,24 @@ describe("Abläufe per Klick (iPhone)", () => {
   const count = async (table: string, league: string) =>
     Number((await sql<{ n: string }>(`select count(*) n from ${table} where league_id = $1`, [league]))[0].n);
 
+  it("Glocke: Mitteilungen ansehen, als gelesen markieren und Ziel öffnen", async () => {
+    const L = await mainLeague();
+    await sql("delete from notifications where user_id = $1", [userId]);
+    await sql("insert into notifications (user_id, title, body, url) values ($1, '⏰ Testliga', 'Stichtag morgen', $2)", [userId, `#/league/${L}/rules`]);
+    await open(`/league/${L}`);
+    await expect.poll(() => page.locator(".league-head .bell-count").innerText()).toBe("1");
+    await page.click(".league-head .bell");
+    const item = page.locator(".list.inbox li", { hasText: "Stichtag morgen" });
+    await expect.poll(() => item.count()).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/glocke.png` });
+    await item.click();
+    await expect.poll(() => new URL(page.url()).hash).toBe(`#/league/${L}/rules`);
+    expect(await page.locator(".league-head .bell-count").count()).toBe(0);
+    await expect.poll(async () => (await sql("select 1 from notifications where user_id = $1 and read_at is not null", [userId])).length).toBe(1);
+    expect(errors).toEqual([]);
+  });
+
   it("Antrag auf einen freien Platz stellen (bzw. in der freien Phase sofort holen)", async () => {
     const L = await mainLeague();
     // einen freien Platz schaffen (in den Beispieldaten kann jede Person vergeben sein): ein fremder Kaderplatz wird frei

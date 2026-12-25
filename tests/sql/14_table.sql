@@ -37,7 +37,7 @@ select run_maintenance();
 select ok(exists (select 1 from notifications where user_id = user_id(1) and title = '🏁 S2 abgeschlossen'
   and body = 'Unentschieden ' || _fmt_pts(20) || ':' || _fmt_pts(20) || ' gegen Manager B · ' || _fmt_pts(20) || ' Punkte · Gesamt Platz 1'),
   'Push „Spieltag abgeschlossen“ mit Duell-Ergebnis');
-select is(weekly_summary(), 1, 'Wochen-Zusammenfassung');
+select is(weekly_summary(), 2, 'Wochen-Zusammenfassung (für beide; ohne Push nur in der App)');
 select ok(exists (select 1 from notifications where title like '📊%' and body like '% · nächster Gegner: Manager B'), 'Nächster Gegner (S3) steht drin');
 -- drei Manager: je Spieltag einer spielfrei, nach drei Spieltagen hat jeder gegen jeden gespielt
 insert into managers (id, league_id, user_id, team_name, budget_left) values ('00000000-0000-0000-0000-0000000000c9', league(), user_id(3), 'Manager C2', 100);

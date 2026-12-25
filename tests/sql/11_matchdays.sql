@@ -25,7 +25,7 @@ select run_maintenance();
 select is((select status from matchdays where id = matchday()), 'closed', 'Beendeter Spieltag wird abgeschlossen');
 select ok((select closed_at from matchdays where id = matchday()) is not null, 'Abschlusszeit ist gesetzt');
 select ok(exists (select 1 from notifications where user_id = user_id(1) and title like '🏁 Vergangen abgeschlossen'), 'Push „Spieltag abgeschlossen“ an Manager mit Benachrichtigungen');
-select ok(not exists (select 1 from notifications where user_id = user_id(2)), 'Ohne Benachrichtigungen keine Nachricht');
+select ok(exists (select 1 from notifications where user_id = user_id(2) and sent_at is not null), 'Ohne Benachrichtigungen nur in der App (gilt als verschickt)');
 select is((select status from matchdays where id = matchday(2)), 'running', 'Laufender Spieltag bleibt offen');
 select throws_ok($$select delete_matchday(matchday(2))$$, 'P0001', 'Laufende und abgeschlossene Spieltage sind gesperrt.', 'Laufender Spieltag ist nicht löschbar');
 select * from finish();

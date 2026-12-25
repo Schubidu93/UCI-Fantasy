@@ -187,7 +187,6 @@ begin
       join _league_table(lg.id) t on t.manager_id = m.id
       left join per_mgr p on p.manager_id = m.id
      where m.league_id = lg.id and m.user_id is not null
-       and exists (select 1 from push_subscriptions x where x.user_id = m.user_id)
        -- nur während der Saison mit laufendem oder gerade beendetem Spieltag
        and exists (select 1 from matchdays md where md.league_id = lg.id
                      and md.starts_on <= current_date and md.ends_on >= current_date - 7);
@@ -350,6 +349,7 @@ begin
   end;
   if m < 15 then
     if h = 9 and extract(isodow from t) = 1 then perform weekly_summary(); end if;   -- Wochen-Zusammenfassung (Mo)
+    if h = 4 then delete from notifications where created_at < now() - interval '60 days'; end if;   -- Glocke: alte Mitteilungen
   end if;
   if exists (select 1 from notifications where sent_at is null) then
     perform dispatch_workflow('push.yml');
