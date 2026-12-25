@@ -210,6 +210,11 @@ describe("Abläufe per Klick (iPhone)", () => {
     const L = await mainLeague();
     await sql("delete from notifications where user_id = $1", [userId]);
     await sql("insert into notifications (user_id, title, body, url) values ($1, '⏰ Testliga', 'Stichtag morgen', $2)", [userId, `#/league/${L}/rules`]);
+    await open("/");
+    const card = page.locator(`a.card[href="#/league/${L}"]`);
+    await expect.poll(() => card.locator(".bell-count").innerText()).toBe("1");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/glocke-ligen.png` });
     await open(`/league/${L}`);
     await expect.poll(() => page.locator(".league-head .bell-count").innerText()).toBe("1");
     await page.click(".league-head .bell");

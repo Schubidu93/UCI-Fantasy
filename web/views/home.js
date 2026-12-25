@@ -1,6 +1,7 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { LEAGUE_DEFAULTS, SEASON_END, GENDER_OPTIONS, genderLabel, DRAFT_MODE_ORDER, adjustSettings, settingsPayload, SquadFields } from '../sport/settings.js';
 import { PushToggle } from './push.js';
+import { BellBadge, unreadByLeague } from './inbox.js';
 import { fmtDate, fmtDateTime, Loading, Msg, q, rpc, sb, useAction, useLoad } from '../lib.js';
 import { SPORT } from '../sport/index.js';
 import { defaultMatchdays } from '../sport/matchdays.js';
@@ -26,6 +27,7 @@ export function Home({ session }) {
   const ids = (leagues.data || []).map((m) => m.leagues?.id).filter(Boolean);
   const mds = useLoad(() => (ids.length ? q(sb.from('matchdays').select('league_id,name,starts_on,ends_on').in('league_id', ids).order('starts_on'))
     : Promise.resolve([])), [ids.join()]);
+  const unread = useLoad(unreadByLeague, [ids.join()]);
   const champs = useLoad(async () => Object.fromEntries((await rpc('league_champions')).map((x) => [x.league_id, x])), [ids.join()]);
   const [creating, setCreating] = useState(false);
   const [code, setCode] = useState('');
@@ -40,8 +42,10 @@ export function Home({ session }) {
       ? html`<p class="muted">Du bist noch in keiner Liga. Lege eine an oder tritt mit einem Einladungscode bei.</p>`
       : html`<ul class="cards">${leagues.data.filter((m) => m.leagues).map((m) => html`<li key=${m.leagues.id}>
           <a class="card link" href=${`#/league/${m.leagues.id}`}>
-            <span class="row between"><strong>${m.leagues.name}</strong>
-              ${m.leagues.admin_user === session.user.id && html`<span class="tag admin-tag" title="Du verwaltest diese Liga">⚙️ Admin</span>`}</span>
+            <span class="row between card-head"><strong>${m.leagues.name}</strong>
+              <span class="row card-head-side">
+                ${m.leagues.admin_user === session.user.id && html`<span class="tag admin-tag" title="Du verwaltest diese Liga">⚙️ Admin</span>`}
+                <${BellBadge} n=${unread.data?.[m.leagues.id] || 0} /></span></span>
             <span class="muted">${m.team_name} · ${genderLabel(m.leagues.gender)}</span>
             ${champs.data?.[m.leagues.id]?.champion && html`<span class="small">🏆 Meister: <strong>${champs.data[m.leagues.id].champion_team}</strong></span>`}
             ${(([text, cls]) => html`<span class=${`tag ${cls}`}>${text}</span>`)(leagueStatus(m.leagues, (mds.data || []).filter((x) => x.league_id === m.leagues.id)))}

@@ -10,6 +10,20 @@ const BellIcon = () => html`<svg width="22" height="22" viewBox="0 0 24 24" fill
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
   <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>`;
 
+/** Ungelesene Mitteilungen je Liga (für die Ligenliste): { [Liga]: Anzahl } */
+export async function unreadByLeague() {
+  const rows = await q(sb.from('notifications').select('league_id').is('read_at', null).not('league_id', 'is', null).limit(1000));
+  const out = {};
+  for (const r of rows) out[r.league_id] = (out[r.league_id] || 0) + 1;
+  return out;
+}
+
+const Count = ({ n }) => (n > 0 ? html`<span class="bell-count">${n > 9 ? '9+' : n}</span>` : '');
+
+/** Glocke als Anzeige (ohne eigene Aktion, z. B. auf der Karte einer Liga) */
+export const BellBadge = ({ n }) => html`<span class="bell bell-badge" aria-label=${n ? `Mitteilungen (${n} neu)` : 'Mitteilungen'}
+  role="img"><${BellIcon} /><${Count} n=${n} /></span>`;
+
 export function Bell({ league }) {
   const [items, setItems] = useState(null);
   const [open, setOpen] = useState(false);
@@ -32,7 +46,7 @@ export function Bell({ league }) {
   const go = (n) => { close(); if (n.url) location.hash = n.url; };
 
   return html`<button class="ghost bell" onClick=${show} aria-label=${unread ? `Mitteilungen (${unread} neu)` : 'Mitteilungen'}>
-      <${BellIcon} />${unread > 0 && html`<span class="bell-count">${unread > 9 ? '9+' : unread}</span>`}
+      <${BellIcon} /><${Count} n=${unread} />
     </button>
     ${open && html`<div class="modal-back" onClick=${close}>
       <div class="modal card" role="dialog" aria-modal="true" aria-label="Mitteilungen" onClick=${(e) => e.stopPropagation()}>
