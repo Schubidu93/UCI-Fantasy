@@ -443,3 +443,7 @@ details.help li.chosen { background: var(--accent-soft); border-radius: 6px; pad
 .list.inbox li strong { min-width: 0; overflow-wrap: anywhere; }
 .list.inbox li.unread { background: var(--accent-soft); }
 .nowrap { white-space: nowrap; }
+.card-head { flex-wrap: nowrap; align-items: flex-start; }
+.card-head > strong { min-width: 0; overflow-wrap: anywhere; }
+.card-head-side { gap: 6px; flex: none; align-items: center; flex-wrap: nowrap; }
+.bell-badge { display: inline-block; padding: 2px; color: var(--muted); }
