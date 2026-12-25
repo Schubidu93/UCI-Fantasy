@@ -201,7 +201,7 @@ button.linkish:hover, button.linkish:focus-visible { color: var(--accent); text-
 @media (max-width: 720px) { .modal-back { padding: 12px 8px calc(12px + env(safe-area-inset-bottom)); } }
 .card.link .tag { align-self: flex-start; }
 
-.league-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.league-title { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 260px; }
 .league-title h1 { margin: 0; }
 .head-logo { width: 52px; height: 52px; border-radius: 12px; display: block; flex: none; }
 .mini-logo { width: 18px; height: 18px; vertical-align: -4px; border-radius: 4px; margin-right: 4px; }
@@ -434,6 +434,7 @@ details.help li.chosen { background: var(--accent-soft); border-radius: 6px; pad
 .md-admin li > .md-edit { flex-basis: 100%; margin-top: .5rem; }
 
 /* Glocke (Mitteilungen) */
+.league-title .bell { margin-left: auto; }
 .bell { position: relative; padding: 6px; line-height: 0; color: var(--text); flex: none; border: 0; background: transparent; }
 .bell-count { position: absolute; top: 0; right: 0; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px;
   background: var(--err); color: #fff; font-size: .7rem; font-weight: 700; line-height: 17px; text-align: center; box-sizing: border-box; }
@@ -441,5 +442,4 @@ details.help li.chosen { background: var(--accent-soft); border-radius: 6px; pad
 .list.inbox li .row { flex-wrap: nowrap; align-items: baseline; gap: 8px; }
 .list.inbox li strong { min-width: 0; overflow-wrap: anywhere; }
 .list.inbox li.unread { background: var(--accent-soft); }
-.head-side { display: flex; align-items: flex-start; gap: 6px; }
 .nowrap { white-space: nowrap; }

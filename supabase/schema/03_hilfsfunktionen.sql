@@ -49,14 +49,23 @@ end $$;
 -- Benachrichtigung an den Nutzer hinter einem Manager (Platzhalter ohne Konto werden übersprungen)
 create or replace function _notify(p_manager uuid, p_title text, p_body text, p_url text) returns void
 language sql security definer set search_path = public as $$
-  insert into notifications (user_id, title, body, url)
-  select user_id, p_title, p_body, p_url from managers where id = p_manager and user_id is not null;
+  insert into notifications (user_id, title, body, url, league_id)
+  select user_id, p_title, p_body, p_url, league_id from managers where id = p_manager and user_id is not null;
 $$;
 
--- Jede Nachricht steht auch in der App (Glocke); ohne eingeschaltete Push-Nachrichten gilt sie gleich als verschickt
+-- Jede Nachricht steht auch in der App (Glocke, je Liga: aus dem Ziel „#/league/<id>/…“);
+-- ohne eingeschaltete Push-Nachrichten gilt sie gleich als verschickt
+create or replace function _notification_league(p_url text) returns uuid
+language sql immutable as $$ select (substring(p_url from '^#/league/([0-9a-f-]{36})'))::uuid $$;
+update notifications n set league_id = _notification_league(n.url)
+ where n.league_id is null and exists (select 1 from leagues l where l.id = _notification_league(n.url));
+
 create or replace function _notification_presend() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
+  if new.league_id is null then
+    new.league_id := (select id from leagues where id = _notification_league(new.url));
+  end if;
   if new.sent_at is null and not exists (select 1 from push_subscriptions s where s.user_id = new.user_id) then
     new.sent_at := now();
   end if;
@@ -65,10 +74,11 @@ end $$;
 drop trigger if exists notification_presend on notifications;
 create trigger notification_presend before insert on notifications for each row execute function _notification_presend();
 
--- Glocke: alle eigenen Mitteilungen als gelesen markieren
-create or replace function mark_notifications_read() returns void
+-- Glocke: eigene Mitteilungen einer Liga als gelesen markieren
+drop function if exists mark_notifications_read();
+create or replace function mark_notifications_read(p_league uuid) returns void
 language sql security definer set search_path = public as $$
-  update notifications set read_at = now() where user_id = auth.uid() and read_at is null;
+  update notifications set read_at = now() where user_id = auth.uid() and league_id = p_league and read_at is null;
 $$;
 
 -- Nachrichten sofort verschicken (statt beim nächsten Zeitplaner-Lauf in bis zu 15 Minuten)

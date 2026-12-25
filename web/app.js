@@ -129,15 +129,13 @@ function LeagueShell({ id, tab, sub, sub2, sub3, session }) {
             <a href="#/" class="muted small-link">Meine Ligen</a>
             <h1>${c.league.name}</h1>
           </div>
+          <${Bell} league=${id} />
         </div>
-        <div class="head-side">
-          <div class="muted small right">
-            ${c.me ? html`<div><strong>${c.me.team_name}</strong></div>` : ''}
-            <div title=${`Letzter Abruf der Ergebnisse von ${SPORT.source}`}>
-              Ergebnisse vom ${fmtDateTime(c.sync?.last_run)}${c.sync && c.sync.ok === false ? ' ⚠︎' : ''}
-            </div>
+        <div class="muted small right">
+          ${c.me ? html`<div><strong>${c.me.team_name}</strong></div>` : ''}
+          <div title=${`Letzter Abruf der Ergebnisse von ${SPORT.source}`}>
+            Ergebnisse vom ${fmtDateTime(c.sync?.last_run)}${c.sync && c.sync.ok === false ? ' ⚠︎' : ''}
           </div>
-          <${Bell} />
         </div>
       </div>
       <nav class="mainnav" aria-label="Bereiche">

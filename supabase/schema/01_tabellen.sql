@@ -505,6 +505,9 @@ create index if not exists notifications_unsent on notifications (created_at) wh
 -- Mitteilungen in der App (Glocke): gelesen am; nach 60 Tagen gelöscht (scheduler_tick)
 alter table notifications add column if not exists read_at timestamptz;
 create index if not exists notifications_user on notifications (user_id, created_at desc);
+-- Liga der Mitteilung (die Glocke zeigt nur die der geöffneten Liga); gesetzt aus dem Ziel „#/league/<id>/…“
+alter table notifications add column if not exists league_id uuid references leagues (id) on delete cascade;
+create index if not exists notifications_league on notifications (user_id, league_id, created_at desc);
 
 -- Schon gemeldete Punkte („Neue Punkte“-Push): je Manager, Fahrer, Rennen und Etappe/Wertung genau einmal
 create table if not exists point_pushes (
