@@ -1,32 +1,32 @@
-// Glocke mit den Mitteilungen des Nutzers (dieselben wie die Push-Nachrichten, auch ohne eingeschaltete Push-Nachrichten),
-// die letzten 60 Tage. Öffnen markiert alles als gelesen; Antippen einer Mitteilung öffnet ihr Ziel in der App.
+// Glocke mit den Mitteilungen des Nutzers in der geöffneten Liga (dieselben wie die Push-Nachrichten, auch ohne eingeschaltete
+// Push-Nachrichten), die letzten 60 Tage. Öffnen markiert sie als gelesen; Antippen einer Mitteilung öffnet ihr Ziel in der App.
 import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { fmtDateTime, q, rpc, sb } from '../lib.js';
 
-const load = () => q(sb.from('notifications').select('id, title, body, url, created_at, read_at')
-  .order('created_at', { ascending: false }).limit(50));
+const load = (league) => q(sb.from('notifications').select('id, title, body, url, created_at, read_at')
+  .eq('league_id', league).order('created_at', { ascending: false }).limit(50));
 
 const BellIcon = () => html`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
   <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>`;
 
-export function Bell() {
+export function Bell({ league }) {
   const [items, setItems] = useState(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
-  const refresh = () => load().then(setItems, (e) => setError(e.message));
+  const refresh = () => load(league).then(setItems, (e) => setError(e.message));
   useEffect(() => {
     refresh();
     // nach einer Push-Nachricht kommt man meist über den Sperrbildschirm zurück: dann neu laden
     const onShow = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', onShow);
     return () => document.removeEventListener('visibilitychange', onShow);
-  }, []);
+  }, [league]);
   const unread = (items || []).filter((n) => !n.read_at).length;
   const show = async () => {
     setOpen(true);
     await refresh();
-    if (unread) rpc('mark_notifications_read').catch(() => {});
+    if (unread) rpc('mark_notifications_read', { p_league: league }).catch(() => {});
   };
   const close = () => { setOpen(false); setItems((xs) => (xs || []).map((n) => ({ ...n, read_at: n.read_at || new Date().toISOString() }))); };
   const go = (n) => { close(); if (n.url) location.hash = n.url; };
@@ -37,7 +37,7 @@ export function Bell() {
     ${open && html`<div class="modal-back" onClick=${close}>
       <div class="modal card" role="dialog" aria-modal="true" aria-label="Mitteilungen" onClick=${(e) => e.stopPropagation()}>
         <div class="modal-head">
-          <div class="modal-title"><h2>Mitteilungen</h2><div class="muted small">Die letzten 60 Tage</div></div>
+          <div class="modal-title"><h2>Mitteilungen</h2><div class="muted small">Diese Liga · die letzten 60 Tage</div></div>
           <button class="ghost small" onClick=${close} aria-label="Schließen">✕</button>
         </div>
         ${error ? html`<p class="note err">${error}</p>` : !items ? html`<p class="muted">Lädt …</p>`
