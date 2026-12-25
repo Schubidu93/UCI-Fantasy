@@ -50,8 +50,25 @@ end $$;
 create or replace function _notify(p_manager uuid, p_title text, p_body text, p_url text) returns void
 language sql security definer set search_path = public as $$
   insert into notifications (user_id, title, body, url)
-  select user_id, p_title, p_body, p_url from managers where id = p_manager and user_id is not null
-    and exists (select 1 from push_subscriptions s where s.user_id = managers.user_id);
+  select user_id, p_title, p_body, p_url from managers where id = p_manager and user_id is not null;
+$$;
+
+-- Jede Nachricht steht auch in der App (Glocke); ohne eingeschaltete Push-Nachrichten gilt sie gleich als verschickt
+create or replace function _notification_presend() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.sent_at is null and not exists (select 1 from push_subscriptions s where s.user_id = new.user_id) then
+    new.sent_at := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists notification_presend on notifications;
+create trigger notification_presend before insert on notifications for each row execute function _notification_presend();
+
+-- Glocke: alle eigenen Mitteilungen als gelesen markieren
+create or replace function mark_notifications_read() returns void
+language sql security definer set search_path = public as $$
+  update notifications set read_at = now() where user_id = auth.uid() and read_at is null;
 $$;
 
 -- Nachrichten sofort verschicken (statt beim nächsten Zeitplaner-Lauf in bis zu 15 Minuten)

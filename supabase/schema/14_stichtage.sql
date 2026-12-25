@@ -130,8 +130,7 @@ begin
                 when v_nl then 'Deadline voor ' || r.name || ' binnen 24 uur – controleer je selectie' || case when v_lineup then ' en opstelling' else '' end || '.'
                 else 'Stichtag für ' || r.name || ' in weniger als 24 Stunden – Kader' || case when v_lineup then ' und Aufstellung' else '' end || ' prüfen.' end,
            '#/league/' || r.league_id || '/team'
-      from managers mg where mg.league_id = r.league_id and mg.user_id is not null
-       and exists (select 1 from push_subscriptions s where s.user_id = mg.user_id);
+      from managers mg where mg.league_id = r.league_id and mg.user_id is not null;
     n := n + 1;
   end loop;
   return n;

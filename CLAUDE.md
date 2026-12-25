@@ -119,6 +119,13 @@ richtet `.claude/hooks/session-start.sh` Pakete und das Test-PostgreSQL ein.
   (`point_pushes`). Beim Einführen wurden alle bisherigen Punkte als gemeldet eingetragen (`schema_changes`).
 - Fahrer → „🔥 Heiße freie Fahrer“: `athlete_points_recent(p_gender, p_days)`; 🔥 = die 10 freien mit den meisten Punkten der letzten 30 Tage.
 
+## Mitteilungen (Glocke)
+
+- Jede Nachricht (`notifications`) steht auch in der App: Glocke im Kopf von Liga und Ligenliste (`web/views/inbox.js`, gemeinsam),
+  die letzten 50, gelöscht nach 60 Tagen (`scheduler_tick`); Öffnen setzt `read_at` (`mark_notifications_read`). Nachrichten gehen an alle
+  Manager mit Konto; ohne Push-Gerät gelten sie beim Anlegen schon als verschickt (Trigger `_notification_presend` in `03_hilfsfunktionen.sql`).
+  Ausnahme „Du bist dran“ (`_notify_turn`): nur mit Push.
+
 ## Feedback
 
 - App: Mehr → Feedback (`web/views/feedback.js`), Bilder werden im Browser verkleinert (JPEG, max. 1600 px).

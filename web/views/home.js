@@ -1,6 +1,7 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { LEAGUE_DEFAULTS, SEASON_END, GENDER_OPTIONS, genderLabel, DRAFT_MODE_ORDER, adjustSettings, settingsPayload, SquadFields } from '../sport/settings.js';
 import { PushToggle } from './push.js';
+import { Bell } from './inbox.js';
 import { fmtDate, fmtDateTime, Loading, Msg, q, rpc, sb, useAction, useLoad } from '../lib.js';
 import { SPORT } from '../sport/index.js';
 import { defaultMatchdays } from '../sport/matchdays.js';
@@ -33,7 +34,7 @@ export function Home({ session }) {
   return html`<main class="wrap stack home">
     <div class="row between">
       <div class="brand"><img src="logo.svg" alt="" class="logo-img" /> ${SPORT.app}</div>
-      <button class="ghost" onClick=${() => sb.auth.signOut()}>Abmelden</button>
+      <div class="row"><${Bell} /><button class="ghost" onClick=${() => sb.auth.signOut()}>Abmelden</button></div>
     </div>
     <h2>Meine Ligen</h2>
     ${!leagues.data ? html`<${Loading} error=${leagues.error} />` : leagues.data.length === 0

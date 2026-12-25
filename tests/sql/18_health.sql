@@ -11,6 +11,7 @@ select ok(not exists (select 1 from hc where p like 'Datenabruf%' or p like 'Per
 -- veraltete Daten, hängende Push-Nachricht, gescheiterte Feedback-Mail
 update sync_status set last_run = now() - interval '30 days' where id = 1;
 update athletes set updated_at = now() - interval '3 days';
+insert into push_subscriptions (endpoint, user_id, p256dh, auth) values ('e1', user_id(1), 'k', 'a');
 insert into notifications (user_id, title, created_at) values (user_id(1), 'alt', now() - interval '5 hours');
 insert into feedback (message, attempts) values ('Test', 3);
 truncate hc; insert into hc select * from _health_check();

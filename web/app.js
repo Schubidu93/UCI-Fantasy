@@ -14,6 +14,7 @@ import { Rules } from './sport/rules.js';
 import { More } from './views/more.js';
 import { Feedback } from './views/feedback.js';
 import { Overview } from './views/overview.js';
+import { Bell } from './views/inbox.js';
 import { registerServiceWorker } from './views/push.js';
 import { loadPeople, SPORT_SECTIONS, SPORT_VIEWS, PEOPLE_ICON } from './sport/views.js';
 import { all, fmtDateTime, Loading, q, rpc, sb, setLang, useLoad } from './lib.js';
@@ -129,11 +130,14 @@ function LeagueShell({ id, tab, sub, sub2, sub3, session }) {
             <h1>${c.league.name}</h1>
           </div>
         </div>
-        <div class="muted small right">
-          ${c.me ? html`<div><strong>${c.me.team_name}</strong></div>` : ''}
-          <div title=${`Letzter Abruf der Ergebnisse von ${SPORT.source}`}>
-            Ergebnisse vom ${fmtDateTime(c.sync?.last_run)}${c.sync && c.sync.ok === false ? ' ⚠︎' : ''}
+        <div class="head-side">
+          <div class="muted small right">
+            ${c.me ? html`<div><strong>${c.me.team_name}</strong></div>` : ''}
+            <div title=${`Letzter Abruf der Ergebnisse von ${SPORT.source}`}>
+              Ergebnisse vom ${fmtDateTime(c.sync?.last_run)}${c.sync && c.sync.ok === false ? ' ⚠︎' : ''}
+            </div>
           </div>
+          <${Bell} />
         </div>
       </div>
       <nav class="mainnav" aria-label="Bereiche">
