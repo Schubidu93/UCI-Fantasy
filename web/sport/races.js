@@ -2,7 +2,7 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { all, flag, fmtDate, fmtPts, Loading, nationCode, normName, openRider, q, sb, useLoad, useResultOwners, withFlag } from '../lib.js';
 import { labelText } from './index.js';
-import { resultText } from './times.js';
+import { byPlace, resultText } from './times.js';
 
 // Standard: WorldTour (Männer/Frauen), WM, EM
 const WT = ['1.UWT', '2.UWT', '1.WWT', '2.WWT'];
@@ -203,7 +203,7 @@ export function describeEvent(stage, event) {
 const eventOrder = (n) => (EVENT_LABELS.find(([re]) => re.test(n || ''))?.[2] ?? 9);
 
 function ResultTable({ c, event, race }) {
-  const rows = useLoad(() => q(sb.from('event_results').select('*').eq('event_id', event.id).order('sort_order')), [event.id]);
+  const rows = useLoad(() => q(sb.from('event_results').select('*').eq('event_id', event.id).order('sort_order')).then(byPlace), [event.id]);
   const counted = useResultOwners(c, [event.competition_id]);   // Team, für das ein Ergebnis gezählt hat
   if (!rows.data) return html`<${Loading} error=${rows.error} />`;
   const winner = (rows.data.find((r) => r.rank === 1) || rows.data[0])?.result;   // Siegerzeit, sonst Rückstand
