@@ -113,6 +113,23 @@ begin
     '#/league/' || l.id || '/admin');
 end $$;
 
+-- Mitspieler verlässt die Liga selbst: Mitteilung an den Liga-Admin
+create or replace function _notify_admin_leave(p_league uuid, p_team text) returns void
+language plpgsql security definer set search_path = public as $$
+declare l leagues; v_admin uuid; v_nl boolean;
+begin
+  select * into l from leagues where id = p_league;
+  select id into v_admin from managers where league_id = l.id and user_id = l.admin_user;
+  if v_admin is null then return; end if;
+  v_nl := _league_lang(l.id) = 'nl';
+  perform _notify(v_admin, case when v_nl then '🚪 Deelnemer vertrokken' else '🚪 Mitspieler weg' end,
+    case when v_nl then p_team || ' heeft ' || l.name || ' verlaten.' else p_team || ' hat ' || l.name || ' verlassen.' end
+    || case when l.status = 'setup' then ''
+            when v_nl then ' De selectie blijft; een opvolger kan de plek via de uitnodigingslink overnemen.'
+            else ' Der Kader bleibt; ein Nachfolger kann den Platz per Einladungslink übernehmen.' end,
+    '#/league/' || l.id || '/admin');
+end $$;
+
 -- „Du bist dran“ im Draft: sofort senden (Ablauf direkt anstoßen), verfällt mit der Pick-Uhr
 create or replace function _notify_turn(p_league uuid, p_manager uuid, p_prev uuid, p_text text, p_expires timestamptz)
 returns void language plpgsql security definer set search_path = public as $$

@@ -2,7 +2,7 @@ import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { FixedSlot, Lineup, loadFixedLineup } from '../sport/lineup.js';
 
 import { NextDeadline } from './deadline.js';
-import { budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
+import { ask, budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
 import { LineupGapHint, RiderCell, SPORT } from '../sport/index.js';
 
 export function Team({ c, sub, sub2 }) {
@@ -36,6 +36,7 @@ export function Team({ c, sub, sub2 }) {
     ${!showNow && isMe && c.league.scoring_mode === 'lineup' && html`<${Lineup} c=${c} />`}
     ${m && html`<${ManagerProfile} c=${c} managerId=${mid} key=${mid} />`}
     ${isMe && html`<${TeamName} c=${c} />`}
+    ${isMe && !c.isAdmin && html`<${LeaveLeague} c=${c} />`}
     ${c.league.status === 'active' && c.me && html`<${Trades} c=${c} preset=${sub === 'trade' ? sub2 : null} />`}
   </div>`;
 }
@@ -129,6 +130,20 @@ function TeamName({ c }) {
     <form class="row" onSubmit=${(e) => { e.preventDefault(); a.run(async () => { await rpc('set_team_name', { p_league: c.league.id, p_team_name: name }); c.reload(); }, 'Gespeichert.'); }}>
       <input value=${name} onInput=${(e) => setName(e.target.value)} /><button disabled=${a.busy}>Speichern</button>
     </form><${Msg} msg=${a.msg} /></details>`;
+}
+
+// Mitspieler verlässt die Liga selbst (der Admin erfährt es per Mitteilung); der Admin muss vorher die Rechte übertragen
+function LeaveLeague({ c }) {
+  const a = useAction();
+  const setup = c.league.status === 'setup';
+  const leave = () => ask('Liga wirklich verlassen?') && a.run(async () => {
+    await rpc('remove_manager', { p_league: c.league.id, p_manager: c.me.id });
+    location.hash = '#/';
+  });
+  return html`<details class="card"><summary>Liga verlassen</summary>
+    <p class="muted small">${setup ? 'Dein Team wird aus der Liga entfernt.'
+      : 'Dein Kader bleibt in der Liga und kann von einem Nachfolger übernommen werden.'} <span>Der Admin bekommt eine Mitteilung.</span></p>
+    <button class="danger" disabled=${a.busy} onClick=${leave}>Liga verlassen</button><${Msg} msg=${a.msg} /></details>`;
 }
 
 const TRADE_STATUS = { proposed: 'offen', declined: 'abgelehnt',

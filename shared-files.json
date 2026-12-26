@@ -9,7 +9,7 @@
   "datasync/send_push.py": "fe54cd40ecb64382",
   "eslint.config.mjs": "d726c447b219024e",
   "scripts/shared.mjs": "7798cb1ff59885cc",
-  "supabase/schema/03_hilfsfunktionen.sql": "86f1c8d15d4035ad",
+  "supabase/schema/03_hilfsfunktionen.sql": "f50c595b5a0090a5",
   "supabase/schema/05_neue_saison.sql": "3fea6882dbb8fde3",
   "supabase/schema/06_draft.sql": "ae8c7c6d698d7627",
   "supabase/schema/07_offline_draft.sql": "a01f61775e3cf529",
@@ -30,7 +30,7 @@
   "tests/sql/04_trades.sql": "01daaa288a6b34eb",
   "tests/sql/05_scoring.sql": "dca858be363ff216",
   "tests/sql/07_permissions.sql": "9a3ee461e0427f57",
-  "tests/sql/08_leagues.sql": "573c9659e5f38587",
+  "tests/sql/08_leagues.sql": "3682a13a9a9041a9",
   "tests/sql/09_draft_snake.sql": "2859b35625a8b328",
   "tests/sql/10_draft_offline.sql": "c65953758ea334fc",
   "tests/sql/11_matchdays.sql": "4b1e0378b541558a",
@@ -84,7 +84,7 @@
   "web/views/results.js": "a62fd998b8e971dc",
   "web/views/share.js": "232b027d5c18f06c",
   "web/views/table.js": "ba05aa3cf0444966",
-  "web/views/team.js": "0c1f1d2617d7ef47",
+  "web/views/team.js": "34fa2e83bd171522",
   "web/views/teampoints.js": "40f3809c68accf75",
   "web/views/waiver.js": "dcaa3ce88cea4619"
 }
