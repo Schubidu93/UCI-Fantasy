@@ -48,5 +48,9 @@ select lives_ok($$select join_league((select invite_code from leagues where id =
   (select id from managers where league_id = league() and team_name = 'Freier Platz'))$$, 'Freien Platz übernehmen');
 select is((select body from notifications n join leagues l on l.id = n.league_id and n.user_id = l.admin_user where l.id = league() and n.title = '👋 Neuer Mitspieler'),
   'Nachfolger hat einen freien Platz in ' || (select name from leagues where id = league()) || ' übernommen.', 'Admin erfährt von der Übernahme');
+select lives_ok($$select remove_manager(league(), (select id from managers where league_id = league() and user_id = user_id(3)))$$, 'Mitspieler verlässt die Liga');
+select is((select body from notifications n join leagues l on l.id = n.league_id and n.user_id = l.admin_user where l.id = league() and n.title = '🚪 Mitspieler weg'),
+  'Nachfolger hat ' || (select name from leagues where id = league()) || ' verlassen. Der Kader bleibt; ein Nachfolger kann den Platz per Einladungslink übernehmen.',
+  'Admin erfährt, dass jemand die Liga verlassen hat');
 select * from finish();
 rollback;

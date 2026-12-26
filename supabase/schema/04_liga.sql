@@ -99,6 +99,7 @@ begin
   else
     update managers set user_id = null where id = p_manager;
   end if;
+  if m.user_id = auth.uid() then perform _notify_admin_leave(p_league, m.team_name); end if;   -- selbst verlassen
   perform _log(p_league, 'remove_manager', jsonb_build_object('manager', p_manager, 'team', m.team_name));
 end $$;
 
