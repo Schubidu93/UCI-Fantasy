@@ -40,3 +40,10 @@ export function resultText(value, winner, rank) {
   if (t.plus || !w || w.plus || t.sec < w.sec / 2) return `+${fmtTime(t.sec, t.frac)}`;
   return `+${fmtTime(Math.max(0, t.sec - w.sec), t.frac || w.frac)}`;
 }
+
+// Ergebnisliste nach Platz: die UCI liefert manche Listen in Startreihenfolge. Gewertete Fahrer nach Rang,
+// danach alle ohne Platz (DNF, DNS, DSQ …) in der Reihenfolge der UCI
+export function byPlace(rows) {
+  const place = (r) => (r.rank && (!r.rank_text || /^\d+$/.test(r.rank_text.trim())) ? r.rank : Infinity);
+  return [...rows].sort((a, b) => place(a) - place(b) || a.sort_order - b.sort_order);
+}
