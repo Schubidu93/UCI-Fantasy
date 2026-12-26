@@ -13,7 +13,10 @@ select is((select count(*)::int from managers where league_id = (select id from 
 select is(league_by_code((select code from nl))->>'name', 'Neue Liga', 'Einladungscode findet die Liga');
 select login(5);
 select lives_ok($$select join_league((select code from nl), 'Team Fünf')$$, 'Zweiter Nutzer tritt per Code bei');
+select is((select title || ' ' || body from notifications where user_id = user_id(4) and league_id = (select id from nl)),
+  '👋 Neuer Mitspieler Team Fünf ist Neue Liga beigetreten (2 von 2 Plätzen).', 'Admin erfährt vom neuen Mitspieler');
 select is(join_league((select code from nl), 'Nochmal'), (select id from nl), 'Erneuter Beitritt führt zur selben Liga');
+select is((select count(*)::int from notifications where user_id = user_id(4)), 1, 'Erneuter Beitritt meldet nichts');
 select is((select count(*)::int from managers where league_id = (select id from nl)), 2, 'Erneuter Beitritt legt keinen zweiten Manager an');
 select ok(not is_admin((select id from nl)), 'Beigetretener Nutzer ist kein Admin');
 select throws_ok($$select update_league_settings((select id from nl), '{"roster_size": 10}')$$, 'P0001', 'Nur der Liga-Admin darf das.', 'Nur der Admin ändert Einstellungen');
@@ -40,5 +43,10 @@ select is((select waiver_mode from leagues where id = league()), 'faab', 'Neue W
 select login(3);
 select throws_ok($$select join_league((select invite_code from leagues where id = league()), 'Zu spät')$$, 'P0001',
   'Der Draft hat schon begonnen. Übernimm einen freien Platz.', 'Nach dem Draft ist kein normaler Beitritt möglich');
+insert into managers (league_id, team_name) values (league(), 'Freier Platz');
+select lives_ok($$select join_league((select invite_code from leagues where id = league()), 'Nachfolger',
+  (select id from managers where league_id = league() and team_name = 'Freier Platz'))$$, 'Freien Platz übernehmen');
+select is((select body from notifications n join leagues l on l.id = n.league_id and n.user_id = l.admin_user where l.id = league() and n.title = '👋 Neuer Mitspieler'),
+  'Nachfolger hat einen freien Platz in ' || (select name from leagues where id = league()) || ' übernommen.', 'Admin erfährt von der Übernahme');
 select * from finish();
 rollback;

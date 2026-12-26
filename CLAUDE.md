@@ -125,6 +125,7 @@ richtet `.claude/hooks/session-start.sh` Pakete und das Test-PostgreSQL ein.
   Liga (`league_id`: aus dem Manager bzw. dem Ziel „#/league/<id>/…“, `_notification_league`), die letzten 50, gelöscht nach 60 Tagen (`scheduler_tick`); Öffnen setzt `read_at` (`mark_notifications_read(liga)`). Nachrichten gehen an alle
   Manager mit Konto; ohne Push-Gerät gelten sie beim Anlegen schon als verschickt (Trigger `_notification_presend` in `03_hilfsfunktionen.sql`).
   Ausnahme „Du bist dran“ (`_notify_turn`): nur mit Push.
+- Neuer Mitspieler (Beitritt oder freier Platz übernommen): Mitteilung an den Liga-Admin (`_notify_admin_join` in `03_hilfsfunktionen.sql`, aus `join_league`).
 
 ## Feedback
 

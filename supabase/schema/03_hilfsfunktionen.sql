@@ -93,6 +93,26 @@ begin
   end if;
 end $$;
 
+-- Neuer Mitspieler: Mitteilung an den Liga-Admin (nicht, wenn der Admin selbst beitritt)
+create or replace function _notify_admin_join(p_manager uuid, p_claimed boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare m managers; l leagues; v_admin uuid; v_nl boolean; v_n int;
+begin
+  select * into m from managers where id = p_manager;
+  select * into l from leagues where id = m.league_id;
+  if m.user_id is not distinct from l.admin_user then return; end if;
+  select id into v_admin from managers where league_id = l.id and user_id = l.admin_user;
+  if v_admin is null then return; end if;
+  v_nl := _league_lang(l.id) = 'nl';
+  select count(*) into v_n from managers where league_id = l.id and user_id is not null;
+  perform _notify(v_admin, case when v_nl then '👋 Nieuwe deelnemer' else '👋 Neuer Mitspieler' end,
+    case when p_claimed and v_nl then m.team_name || ' heeft een vrije plek in ' || l.name || ' overgenomen.'
+         when p_claimed then m.team_name || ' hat einen freien Platz in ' || l.name || ' übernommen.'
+         when v_nl then m.team_name || ' doet mee in ' || l.name || ' (' || v_n || ' van ' || l.max_managers || ' plaatsen).'
+         else m.team_name || ' ist ' || l.name || ' beigetreten (' || v_n || ' von ' || l.max_managers || ' Plätzen).' end,
+    '#/league/' || l.id || '/admin');
+end $$;
+
 -- „Du bist dran“ im Draft: sofort senden (Ablauf direkt anstoßen), verfällt mit der Pick-Uhr
 create or replace function _notify_turn(p_league uuid, p_manager uuid, p_prev uuid, p_text text, p_expires timestamptz)
 returns void language plpgsql security definer set search_path = public as $$
