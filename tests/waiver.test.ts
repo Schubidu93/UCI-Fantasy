@@ -92,7 +92,7 @@ describe("Waiver", () => {
   it("Tausch: Push bei Angebot und Zusage, Ausführung sofort mit der Zusage", async () => {
     const L = await league({});
     for (const u of [alice, bob]) await db.query("insert into push_subscriptions (endpoint, user_id, p256dh, auth) values ($1, $2, 'k', 'a')", [String(u), u]);
-    const msgs = async (u: string) => (await db.all("select title, body from notifications where user_id = $1 order by id", [u])).map((m) => m.title);
+    const msgs = async (u: string) => (await db.all("select title, body from notifications where user_id = $1 and title not like '👋%' order by id", [u])).map((m) => m.title);
     const id = (await db.one("select propose_trade($1, $2, '{r-1}', '{r-3}') id", [L.id, L.bob])).id;
     expect(await msgs(bob)).toEqual(["🔁 Neues Tauschangebot"]);
     await as(db, bob);

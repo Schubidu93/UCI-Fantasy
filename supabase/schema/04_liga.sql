@@ -44,7 +44,7 @@ $$;
 
 create or replace function join_league(p_code text, p_team_name text, p_claim uuid default null)
 returns uuid language plpgsql security definer set search_path = public as $$
-declare l leagues;
+declare l leagues; v_new uuid;
 begin
   if auth.uid() is null then raise exception 'Bitte zuerst anmelden.'; end if;
   select * into l from leagues where invite_code = p_code;
@@ -54,13 +54,15 @@ begin
     update managers set user_id = auth.uid(), team_name = coalesce(nullif(trim(p_team_name), ''), team_name)
      where id = p_claim and league_id = l.id and user_id is null;
     if not found then raise exception 'Dieser Platz ist schon vergeben.'; end if;
+    perform _notify_admin_join(p_claim, true);
     return l.id;
   end if;
   if l.status <> 'setup' then raise exception 'Der Draft hat schon begonnen. Übernimm einen freien Platz.'; end if;
   if (select count(*) from managers where league_id = l.id) >= l.max_managers then
     raise exception 'Die Liga ist voll.';
   end if;
-  insert into managers (league_id, user_id, team_name) values (l.id, auth.uid(), p_team_name);
+  insert into managers (league_id, user_id, team_name) values (l.id, auth.uid(), p_team_name) returning id into v_new;
+  perform _notify_admin_join(v_new, false);
   return l.id;
 end $$;
 
