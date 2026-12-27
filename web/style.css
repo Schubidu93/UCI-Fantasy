@@ -200,6 +200,12 @@ ol.list { counter-reset: n; }
 
 details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 details[open] summary { margin-bottom: 8px; }
+/* aufklappbar überall gleich: Pfeil rechts, dreht sich beim Öffnen (wie in den Regeln) */
+details > summary:not(:has(h3)) { list-style: none; display: flex; align-items: center; gap: 8px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary:not(:has(h3))::after { content: "›"; margin-left: auto; font-size: 1.3rem; line-height: 1; color: var(--faint); transition: transform .15s; }
+details[open] > summary:not(:has(h3))::after { transform: rotate(90deg); }
+details.cta > summary { color: var(--accent); }
 .season-zone { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 10px; }
 .season-zone summary { color: var(--accent); }
 .danger-zone { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 10px; }
@@ -617,3 +623,8 @@ img.team-badge { object-fit: cover; padding: 0; background: var(--surface-2); }
 .invite-card .menu-ico .ico { width: 30px; height: 30px; }
 .invite-link { width: 100%; font-size: .85rem; text-align: center; }
 .invite-card .row { justify-content: center; }
+
+/* Spieltag: Rangliste mit aufklappbaren Punkten je Team */
+.md-rank li.click { cursor: pointer; }
+.md-chev { color: var(--faint); font-size: .8em; }
+.md-rank li.md-detail { display: block; padding: 4px 0 12px; border-top: 0; }

@@ -45,7 +45,7 @@ export function Home({ session }) {
           <a class="card link" href=${`#/league/${m.leagues.id}`}>
             <span class="row between card-head"><strong>${m.leagues.name}</strong>
               <span class="row card-head-side">
-                ${m.leagues.admin_user === session.user.id && html`<span class="tag admin-tag" title="Du verwaltest diese Liga">⚙️ Admin</span>`}
+                ${m.leagues.admin_user === session.user.id && html`<span class="tag admin-tag" title="Du verwaltest diese Liga">Admin</span>`}
                 <${BellBadge} n=${unread.data?.[m.leagues.id] || 0} /></span></span>
             <span class="muted">${m.team_name} · ${genderLabel(m.leagues.gender)}</span>
             ${champs.data?.[m.leagues.id]?.champion && html`<span class="small">🏆 Meister: <strong>${champs.data[m.leagues.id].champion_team}</strong></span>`}

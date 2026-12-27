@@ -178,6 +178,18 @@ describe("Oberfläche (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Spieltage: Team antippen zeigt seine Punkte, nochmal antippen schließt", async () => {
+    await open("/");
+    const league = (await links('a[href^="#/league/"]'))[0];
+    await open(`${league}/results`);
+    const team = page.locator(".md-rank li.click").first();
+    await team.click();
+    expect(await page.locator(".md-rank .md-detail").count()).toBe(1);
+    await team.click();
+    expect(await page.locator(".md-rank .md-detail").count()).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
   it("Draft-Report: Namen in „Kader“ öffnen das Profil", async () => {
     await open("/");
     const league = (await links('a[href^="#/league/"]'))[0];

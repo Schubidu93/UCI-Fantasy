@@ -2,6 +2,7 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { fmtDate, fmtPts, Loading, openRider, rpc, useLoad } from '../lib.js';
 import { PersonLine, SPORT } from '../sport/index.js';
+import { TeamSelect } from './ui.js';
 
 const sum = (rows) => rows.reduce((s, x) => s + Number(x.points), 0);
 
@@ -67,10 +68,7 @@ export function TeamPoints({ c }) {
   }
 
   return html`<div class="stack">
-    <label class="inline">Team
-      <select value=${mid} onChange=${(e) => setMid(e.target.value)}>
-        ${c.managers.map((x) => html`<option value=${x.id}>${x.team_name}${x.id === c.me?.id ? ' (du)' : ''}</option>`)}
-      </select></label>
+    <${TeamSelect} c=${c} value=${mid} onChange=${setMid} />
     <section class="card stack">
       <div class="row between"><h2>${isMe ? 'Deine Punkte' : 'Punkte'}</h2>
         <div class="seg small">
