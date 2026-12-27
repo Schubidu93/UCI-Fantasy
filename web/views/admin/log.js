@@ -3,7 +3,7 @@ import { html } from '../../vendor/preact-htm.js';
 import { fmtDateTime, Loading, q, sb, useLoad } from '../../lib.js';
 import { SPORT } from '../../sport/index.js';
 
-const ACTIONS = { override: 'Punktekorrektur', roster_fix: 'Kaderkorrektur', settings: 'Einstellungen', start_draft: 'Draft gestartet',
+const ACTIONS = { override: 'Punktekorrektur', roster_fix: 'Kaderkorrektur', settings: 'Einstellungen', start_draft: 'Draft gestartet', reset_draft: 'Draft zurückgesetzt', schedule_draft: 'Draft-Termin',
   offline_import: 'Offline-Kader fixiert', veto_trade: 'Tausch-Veto', transfer_admin: 'Admin übertragen', remove_manager: 'Manager entfernt',
   mark_inactive: `${SPORT.one} inaktiv` };
 
