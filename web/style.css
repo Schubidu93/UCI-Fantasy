@@ -564,3 +564,16 @@ details.help li.chosen { background: var(--accent-soft); border-radius: 6px; pad
 .ath-tags { gap: 4px; margin-top: 2px; }
 .ath-pts { flex: none; font-weight: 800; white-space: nowrap; }
 .team-pick label.inline { gap: 10px; }
+
+/* Logo-Auswahl (Team → Teamname und Logo) */
+.logo-picker { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.logo-preview .team-badge { width: 48px; height: 48px; border-radius: 14px; font-size: 1rem; }
+.team-badge svg { width: 62%; height: 62%; }
+img.team-badge { object-fit: cover; padding: 0; background: var(--surface-2); }
+.logo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+.logo-grid button { padding: 4px; justify-content: center; border-radius: 12px; background: transparent; }
+.logo-grid button.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.logo-grid .team-badge { width: 34px; height: 34px; }
+.logo-colors { display: flex; flex-wrap: wrap; gap: 8px; }
+.logo-colors button { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+.logo-colors button.active { border-color: var(--text); box-shadow: inset 0 0 0 2px var(--surface); }

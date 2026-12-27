@@ -297,6 +297,26 @@ describe("Abläufe per Klick (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Team-Logo: Symbol und Farbe wählen, eigenes Bild hochladen, zurück zum Kürzel", async () => {
+    const L = await mainLeague();
+    const logo = async () => (await sql<{ logo: string | null }>(
+      "select m.logo from managers m join auth.users u on u.id = m.user_id where m.league_id = $1 and u.email like 'alice%'", [L]))[0]?.logo;
+    await open(`/league/${L}/team`);
+    await page.locator("summary", { hasText: "Teamname und Logo" }).click();
+    await page.locator(".logo-grid button[aria-label=blitz]").click();
+    await expect.poll(logo).toMatch(/^sym:blitz:\d+$/);
+    await page.locator(".logo-colors button[aria-label='Farbe 4']").click();
+    await expect.poll(logo).toBe("sym:blitz:3");
+    if (process.env.SMOKE_DIR) await page.locator(".logo-picker").screenshot({ path: `${process.env.SMOKE_DIR}/team-logo.png` });
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwyYGRgAKfIE/O7JrSgAAAAASUVORK5CYII=", "base64");
+    await page.locator(".logo-picker input[type=file]").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
+    await expect.poll(logo).toMatch(/^data:image\/jpeg;base64,/);
+    await expect.poll(() => page.locator(".logo-preview img.team-badge").count()).toBe(1);
+    await page.locator("button", { hasText: "Zurück zum Kürzel" }).click();
+    await expect.poll(logo).toBe(null);
+    expect(errors).toEqual([]);
+  });
+
   it("Kader: laufender Spieltag fest mit Aufstellung, nächster Spieltag zum Vorbereiten", async () => {
     const L = await mainLeague();
     await sql("update leagues set scoring_mode = 'lineup' where id = $1", [L]);

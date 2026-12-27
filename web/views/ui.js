@@ -1,5 +1,5 @@
 // Gestaltungs-Bausteine für alle Seiten: Team-Kürzel mit Farbe, Medaillen, Auf-/Abstieg, Linien-Symbole, Ranglisten-Zeilen
-// Erwartet den Liga-Kontext c (managers, me); Farben und Kürzel entstehen aus den Teams, nichts wird gespeichert.
+// Erwartet den Liga-Kontext c (managers, me). Ohne gewähltes Logo (managers.logo) entstehen Farbe und Kürzel aus dem Team.
 import { html } from '../vendor/preact-htm.js';
 import { fmtPts } from '../lib.js';
 
@@ -7,8 +7,13 @@ import { fmtPts } from '../lib.js';
 export const TEAM_COLORS = ['#e5532f', '#2f80ed', '#14a37f', '#8b5cf6', '#f59e0b', '#d6336c', '#0c8599', '#5c940d',
   '#c2255c', '#364fc7', '#e67700', '#087f5b', '#9c36b5', '#c92a2a', '#1971c2', '#66a80f', '#a61e4d', '#0b7285', '#5f3dc4', '#862e9c'];
 export function teamColor(c, id) {
+  const own = parseLogo(c.managerMap?.[id]?.logo).color;
+  return TEAM_COLORS[own != null ? own : defaultColor(c, id)];
+}
+/** Farbe ohne eigenes Logo: Reihenfolge des Teams in der Liga */
+export function defaultColor(c, id) {
   const i = (c.managers || []).findIndex((m) => m.id === id);
-  return TEAM_COLORS[(i < 0 ? 0 : i) % TEAM_COLORS.length];
+  return (i < 0 ? 0 : i) % TEAM_COLORS.length;
 }
 /** Kürzel aus dem Teamnamen: Anfangsbuchstaben der ersten zwei Wörter, sonst die ersten zwei Buchstaben */
 export function teamInitials(name) {
@@ -16,8 +21,14 @@ export function teamInitials(name) {
   const s = w.length >= 2 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2);
   return s.toUpperCase();
 }
-export const TeamBadge = ({ c, id, name }) => html`<span class="team-badge" style=${`background:${teamColor(c, id)}`} aria-hidden="true">
-  ${teamInitials(name || c.managerMap?.[id]?.team_name)}</span>`;
+export function TeamBadge({ c, id, name, logo }) {
+  const l = parseLogo(logo !== undefined ? logo : c.managerMap?.[id]?.logo);
+  if (l.kind === 'img') return html`<img class="team-badge" src=${l.src} alt="" />`;
+  return html`<span class="team-badge" style=${`background:${teamColor(c, id)}`} aria-hidden="true">${l.kind === 'sym'
+    ? html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+        dangerouslySetInnerHTML=${{ __html: LOGO_SYMBOLS[l.sym] }}></svg>`
+    : teamInitials(name || c.managerMap?.[id]?.team_name)}</span>`;
+}
 
 /** Platz als Kreis, 1–3 in Gold, Silber und Bronze */
 export const Medal = ({ pos }) => html`<span class=${`rank-medal ${pos >= 1 && pos <= 3 ? `medal m${pos}` : ''}`}>${pos}</span>`;
@@ -66,3 +77,52 @@ export const Ico = ({ name, cls = '' }) => html`<svg class=${`ico ${cls}`} viewB
 /** Kennzahlen nebeneinander: [[Wert, Bezeichnung], …] */
 export const StatTiles = ({ items }) => html`<div class="stat-tiles">${items.filter(Boolean).map(([v, l]) => html`<div key=${l}>
   <strong>${v}</strong><span>${l}</span></div>`)}</div>`;
+
+// Team-Logo (managers.logo): leer = Kürzel in der Teamfarbe, „ini:<Farbe>“ = Kürzel in gewählter Farbe,
+// „sym:<Symbol>:<Farbe>“ = Symbol, sonst ein kleines eigenes Bild (data:image/…, im Browser auf 128 px verkleinert)
+export const LOGO_SYMBOLS = {
+  blitz: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  flamme: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 0 2 1 3 2 3 0-3-1-5 1-8z"/>',
+  krone: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/>',
+  stern: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+  rakete: '<path d="M12 2c4 3 5 8 4 13H8C7 10 8 5 12 2z"/><path d="m8 15-3 4h4m7-4 3 4h-4M12 9h.01"/>',
+  schild: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  ziel: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  berg: '<path d="M2 20 9 8l4 6 3-4 6 10z"/>',
+  welle: '<path d="M2 10c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 16c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/>',
+  diamant: '<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/>',
+  herz: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/>',
+  sonne: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  pokal: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  adler: '<path d="M2 8c4 0 7 2 10 6 3-4 6-6 10-6-2 3-5 5-7 5l-3 7-3-7c-2 0-5-2-7-5z"/>',
+  anker: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 13a7 7 0 0 0 14 0M8 11h8"/>',
+};
+/** Logo-Text → { kind: 'ini'|'sym'|'img', color, sym, src } */
+export function parseLogo(logo) {
+  const s = String(logo || '');
+  if (s.startsWith('data:image/')) return { kind: 'img', src: s };
+  const [k, a, b] = s.split(':');
+  if (k === 'sym' && LOGO_SYMBOLS[a]) return { kind: 'sym', sym: a, color: TEAM_COLORS[Number(b)] ? Number(b) : null };
+  if (k === 'ini' && TEAM_COLORS[Number(a)]) return { kind: 'ini', color: Number(a) };
+  return { kind: 'ini', color: null };
+}
+
+/** eigenes Bild: mittig quadratisch zuschneiden und auf 128 px verkleinern (JPEG, wenige KB) */
+export function squareImage(file, size = 128) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = size;
+      const ctx = cv.getContext('2d');
+      const side = Math.min(img.width, img.height);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(img.src);
+      resolve(cv.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => reject(new Error('Das Bild konnte nicht gelesen werden.'));
+    img.src = URL.createObjectURL(file);
+  });
+}

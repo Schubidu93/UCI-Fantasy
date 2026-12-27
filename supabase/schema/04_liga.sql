@@ -72,6 +72,19 @@ begin
   update managers set team_name = p_team_name where id = _require_member(p_league);
 end $$;
 
+-- Team-Logo: leer = Kürzel, „ini:<Farbe>“, „sym:<Symbol>:<Farbe>“ (Auswahl in web/views/ui.js) oder ein kleines eigenes Bild
+-- (im Browser auf 128 px verkleinert, höchstens 60 000 Zeichen); sehen alle Mitglieder der Liga
+alter table managers add column if not exists logo text;
+create or replace function set_team_logo(p_league uuid, p_logo text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_logo is not null and not (p_logo ~ '^(ini:[0-9]{1,2}|sym:[a-z]{2,12}:[0-9]{1,2})$'
+      or (p_logo ~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$' and length(p_logo) <= 60000)) then
+    raise exception 'Logo ungültig oder Bild zu groß.';
+  end if;
+  update managers set logo = p_logo where id = _require_member(p_league);
+end $$;
+
 create or replace function add_placeholder_manager(p_league uuid, p_team_name text) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare v uuid; l leagues;

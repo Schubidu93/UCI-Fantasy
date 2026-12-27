@@ -4,7 +4,7 @@ import { FixedSlot, Lineup, loadFixedLineup } from '../sport/lineup.js';
 import { NextDeadline } from './deadline.js';
 import { ask, budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
 import { LineupGapHint, RiderCell, SPORT } from '../sport/index.js';
-import { StatTiles, TeamBadge } from './ui.js';
+import { defaultColor, LOGO_SYMBOLS, parseLogo, squareImage, StatTiles, TEAM_COLORS, TeamBadge } from './ui.js';
 
 export function Team({ c, sub, sub2 }) {
   // alte Links #/league/<id>/team/trade/<Person> führen zum Reiter Tausch
@@ -136,10 +136,42 @@ function MatchdayRoster({ c, managerId, md, points }) {
 function TeamName({ c }) {
   const [name, setName] = useState(c.me.team_name);
   const a = useAction();
-  return html`<details class="card"><summary>Teamname ändern</summary>
+  return html`<details class="card"><summary>Teamname und Logo ändern</summary>
     <form class="row" onSubmit=${(e) => { e.preventDefault(); a.run(async () => { await rpc('set_team_name', { p_league: c.league.id, p_team_name: name }); c.reload(); }, 'Gespeichert.'); }}>
-      <input value=${name} onInput=${(e) => setName(e.target.value)} /><button disabled=${a.busy}>Speichern</button>
-    </form><${Msg} msg=${a.msg} /></details>`;
+      <input aria-label="Teamname" value=${name} onInput=${(e) => setName(e.target.value)} /><button disabled=${a.busy}>Speichern</button>
+    </form><${Msg} msg=${a.msg} />
+    <${LogoPicker} c=${c} /></details>`;
+}
+
+// Logo wählen: Kürzel oder Symbol in einer Farbe, oder ein eigenes Bild (sehen alle in der Liga); jede Wahl wird sofort gespeichert
+function LogoPicker({ c }) {
+  const a = useAction();
+  const cur = parseLogo(c.me.logo);
+  const color = cur.color ?? defaultColor(c, c.me.id);
+  const store = async (logo) => { await rpc('set_team_logo', { p_league: c.league.id, p_logo: logo }); c.reload(); };
+  const save = (logo) => a.run(() => store(logo));
+  const pick = (kind) => save(kind === 'ini' ? `ini:${color}` : `sym:${kind}:${color}`);
+  const recolor = (i) => save(cur.kind === 'sym' ? `sym:${cur.sym}:${i}` : `ini:${i}`);
+  const upload = (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) a.run(async () => store(await squareImage(f))); };
+  const active = (kind) => (cur.kind === 'sym' ? cur.sym === kind : cur.kind === kind);
+  return html`<div class="logo-picker">
+    <div class="row"><span class="logo-preview"><${TeamBadge} c=${c} id=${c.me.id} /></span>
+      <span class="muted small">Dein Logo steht in Tabelle, Übersicht und Duell.</span></div>
+    <div class="slot-head">Symbol</div>
+    <div class="logo-grid">${['ini', ...Object.keys(LOGO_SYMBOLS)].map((k) => html`<button type="button" key=${k}
+        class=${active(k) ? 'active' : ''} title=${k === 'ini' ? 'Kürzel' : k} aria-label=${k === 'ini' ? 'Kürzel' : k} disabled=${a.busy}
+        onClick=${() => pick(k)}><${TeamBadge} c=${c} id=${c.me.id} logo=${k === 'ini' ? `ini:${color}` : `sym:${k}:${color}`} /></button>`)}</div>
+    ${cur.kind !== 'img' && html`<div class="slot-head">Farbe</div>
+      <div class="logo-colors">${TEAM_COLORS.slice(0, 12).map((col, i) => html`<button type="button" key=${col} aria-label=${`Farbe ${i + 1}`}
+        class=${i === color ? 'active' : ''} style=${`background:${col}`} disabled=${a.busy} onClick=${() => recolor(i)}></button>`)}</div>`}
+    <div class="slot-head">Eigenes Bild</div>
+    <div class="row">
+      <label class="button small">Bild wählen<input type="file" accept="image/*" hidden onChange=${upload} /></label>
+      ${c.me.logo && html`<button type="button" class="small" disabled=${a.busy} onClick=${() => save(null)}>Zurück zum Kürzel</button>`}
+    </div>
+    <p class="muted small">Das Bild wird auf 128 × 128 Pixel verkleinert und ist für alle in der Liga sichtbar.</p>
+    <${Msg} msg=${a.msg} />
+  </div>`;
 }
 
 // Mitspieler verlässt die Liga selbst (der Admin erfährt es per Mitteilung); der Admin muss vorher die Rechte übertragen
