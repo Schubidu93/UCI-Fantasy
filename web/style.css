@@ -458,3 +458,7 @@ details.help li.chosen { background: var(--accent-soft); border-radius: 6px; pad
 .picker .list li > .rider { flex: 1 1 auto; }
 .picker-actions { flex: none; }
 .rider-name { overflow-wrap: anywhere; text-align: left; }
+
+/* Zahl am Reiter (z. B. offene Tauschangebote) */
+.tab-count { display: inline-block; min-width: 17px; height: 17px; margin-left: 6px; padding: 0 4px; border-radius: 99px; box-sizing: border-box;
+  background: var(--err); color: #fff; font-size: .7rem; font-weight: 700; line-height: 17px; text-align: center; vertical-align: 1px; }

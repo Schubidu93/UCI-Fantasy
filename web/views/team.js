@@ -6,6 +6,8 @@ import { ask, budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, 
 import { LineupGapHint, RiderCell, SPORT } from '../sport/index.js';
 
 export function Team({ c, sub, sub2 }) {
+  // alte Links #/league/<id>/team/trade/<Person> führen zum Reiter Tausch
+  useEffect(() => { if (sub === 'trade') location.replace(`#/league/${c.league.id}/trade${sub2 ? `/${sub2}` : ''}`); }, [sub, sub2]);
   const [mid, setMid] = useState(c.managerMap[sub] ? sub : c.me?.id || c.managers[0]?.id);
   useEffect(() => { if (c.managerMap[sub]) setMid(sub); }, [sub]);   // Link aus Profil oder Athletenliste
   const pts = useLoad(() => rpc('league_points', { p_league: c.league.id }), [c.league.id]);
@@ -37,7 +39,6 @@ export function Team({ c, sub, sub2 }) {
     ${m && html`<${ManagerProfile} c=${c} managerId=${mid} key=${mid} />`}
     ${isMe && html`<${TeamName} c=${c} />`}
     ${isMe && !c.isAdmin && html`<${LeaveLeague} c=${c} />`}
-    ${c.league.status === 'active' && c.me && html`<${Trades} c=${c} preset=${sub === 'trade' ? sub2 : null} />`}
   </div>`;
 }
 
@@ -150,7 +151,21 @@ const TRADE_STATUS = { proposed: 'offen', declined: 'abgelehnt',
   cancelled: 'zurückgezogen', vetoed: 'vom Admin rückgängig gemacht', done: 'ausgeführt', failed: 'gescheitert' };
 const TRADE_TAG = { proposed: 'warn', done: 'ok' };
 
-// preset: Person eines anderen Teams aus dem Profil (#/league/<id>/team/trade/<Person>) – öffnet ein Angebot an ihren Besitzer
+// Reiter Team → Tausch (#/league/<id>/trade[/<Person>]): Angebote und neues Angebot
+export function TradesPage({ c, sub }) {
+  if (c.league.status !== 'active' || !c.me) return html`<p class="muted">Tauschen ist möglich, solange die Saison läuft.</p>`;
+  return html`<div class="stack"><${NextDeadline} c=${c} compact /><${Trades} c=${c} preset=${sub || null} /></div>`;
+}
+
+// Zahl der Tauschangebote, die auf meine Antwort warten (am Reiter Tausch)
+export function OpenTrades({ c }) {
+  const n = useLoad(() => (c.me ? q(sb.from('trades').select('id').eq('league_id', c.league.id).eq('to_manager', c.me.id)
+    .eq('status', 'proposed')) : Promise.resolve([])), [c.league, c.me?.id]);   // neu nach jedem Neuladen der Liga
+  const k = n.data?.length || 0;
+  return k ? html`<span class="tab-count" aria-label=${`${k} offen`}>${k}</span>` : null;
+}
+
+// preset: Person eines anderen Teams aus dem Profil (#/league/<id>/trade/<Person>) – öffnet ein Angebot an ihren Besitzer
 function Trades({ c, preset }) {
   const trades = useLoad(() => q(sb.from('trades').select('*').eq('league_id', c.league.id).order('created_at', { ascending: false }).limit(50)), [c.league.id]);
   const claims = useLoad(() => q(sb.from('waiver_claims').select('drop_athlete').eq('manager_id', c.me.id).eq('status', 'pending')), [c.me.id]);
@@ -276,7 +291,7 @@ function Trades({ c, preset }) {
         ${give.length > take.length && take.length > 0 && html`<p class="muted small">Du gibst mehr ${SPORT.many} ab – ${c.managerMap[partner]?.team_name} wählt bei der Annahme, wen er dafür entlässt.</p>`}
         <button class="primary" disabled=${a.busy || !give.length || !take.length || drop.length !== myNeed}
           onClick=${() => act('propose_trade', { p_league: c.league.id, p_to: partner, p_give: give, p_take: take, p_drop: myNeed ? drop : [] })
-            .then(() => { setGive([]); setTake([]); setDrop([]); if (preset) location.hash = `#/league/${c.league.id}/team`; })}>
+            .then(() => { setGive([]); setTake([]); setDrop([]); if (preset) location.hash = `#/league/${c.league.id}/trade`; })}>
           Angebot senden</button>`}
       </div>
     </details>

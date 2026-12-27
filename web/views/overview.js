@@ -42,8 +42,8 @@ export function Overview({ c }) {
       <p class="muted">${c.league.status === 'drafting' ? 'Ab in den Draft-Raum!' : 'Sobald der Draft vorbei ist, siehst du hier Tabelle, Kader und neue Punkte.'}</p>
       <a class="button primary" href=${href('draft')}>Zum Draft</a></section>`}
     <${NextDeadline} c=${c} compact />
-    ${trades.length > 0 && html`<a class="card link note-card" href=${href('team')}><strong>🔁 ${trades.length} offenes Tauschangebot${trades.length > 1 ? 'e' : ''}</strong>
-      <span class="muted small">Annehmen oder ablehnen unter Team → Kader</span></a>`}
+    ${trades.length > 0 && html`<a class="card link note-card" href=${href('trade')}><strong>🔁 ${trades.length} offenes Tauschangebot${trades.length > 1 ? 'e' : ''}</strong>
+      <span class="muted small">Annehmen oder ablehnen unter Team → Tausch</span></a>`}
 
     ${claims.length > 0 && html`<a class="card link note-card" href=${href('waiver')}><strong>📋 Offene ${SPORT.waiver}-Anträge: ${claims.length}</strong>
       ${claims.map((x) => html`<span class="small" key=${x.id}>${name(x.add_athlete)}${x.drop_athlete ? html` <span class="muted">für ${name(x.drop_athlete)}</span>` : ''}</span>`)}
