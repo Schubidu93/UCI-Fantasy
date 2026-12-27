@@ -29,6 +29,12 @@ select is((select roster_size from leagues where id = (select id from nl)), 10, 
 select throws_ok($$select update_league_settings((select id from nl), '{"max_managers": 1}')$$, '23514', null, 'Eine Liga braucht mindestens zwei Plätze');
 select lives_ok($$select set_team_name((select id from nl), 'Umbenannt')$$, 'Teamname ist änderbar');
 select is((select team_name from managers where league_id = (select id from nl) and user_id = user_id(4)), 'Umbenannt', 'Neuer Teamname ist gespeichert');
+select lives_ok($$select set_team_logo((select id from nl), 'sym:blitz:3')$$, 'Symbol als Logo wählbar');
+select is((select logo from managers where league_id = (select id from nl) and user_id = user_id(4)), 'sym:blitz:3', 'Logo ist gespeichert');
+select lives_ok($$select set_team_logo((select id from nl), 'data:image/jpeg;base64,/9j/4AAQSkZJRg==')$$, 'Eigenes Bild als Logo wählbar');
+select throws_ok($$select set_team_logo((select id from nl), 'javascript:alert(1)')$$, 'P0001', 'Logo ungültig oder Bild zu groß.', 'Fremder Text als Logo wird abgelehnt');
+select throws_ok($$select set_team_logo((select id from nl), 'data:image/png;base64,' || repeat('A', 60000))$$, 'P0001', 'Logo ungültig oder Bild zu groß.', 'Zu großes Bild wird abgelehnt');
+select lives_ok($$select set_team_logo((select id from nl), null)$$, 'Zurück zum Kürzel');
 select throws_ok($$select remove_manager((select id from nl), (select id from managers where league_id = (select id from nl) and user_id = user_id(4)))$$,
   'P0001', 'Übertrage zuerst die Admin-Rechte.', 'Admin kann sich nicht selbst entfernen');
 select lives_ok($$select transfer_admin((select id from nl), (select id from managers where league_id = (select id from nl) and user_id = user_id(5)))$$, 'Admin-Rechte werden übertragen');
