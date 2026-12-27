@@ -62,3 +62,7 @@ const ICONS = {
 };
 export const Ico = ({ name, cls = '' }) => html`<svg class=${`ico ${cls}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ICONS[name] || '' }}></svg>`;
+
+/** Kennzahlen nebeneinander: [[Wert, Bezeichnung], …] */
+export const StatTiles = ({ items }) => html`<div class="stat-tiles">${items.filter(Boolean).map(([v, l]) => html`<div key=${l}>
+  <strong>${v}</strong><span>${l}</span></div>`)}</div>`;

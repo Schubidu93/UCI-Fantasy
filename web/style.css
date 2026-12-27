@@ -373,8 +373,6 @@ label.sort-select select { width: auto; padding: 4px 8px; font-size: .9rem; }
 .duel-score strong { font-size: 1.3rem; white-space: nowrap; }
 .duel-team { font-weight: 600; overflow-wrap: anywhere; }
 .duel-score .duel-team:last-child { text-align: right; }
-.ticker li { align-items: baseline; }
-.ticker li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ticker li > span:last-child { white-space: nowrap; }
 .pts-chip { font-size: .8rem; font-weight: 600; color: var(--muted); white-space: nowrap; margin-left: auto; }
 .cmp { display: flex; flex-direction: column; gap: 6px; }
@@ -541,8 +539,28 @@ details.help li.chosen { background: var(--accent-soft); border-radius: 6px; pad
 .hero .team-badge { box-shadow: 0 0 0 2px rgba(255,255,255,.35); width: 26px; height: 26px; font-size: .62rem; }
 /* Liga-Ticker mit Symbol */
 .ticker li { flex-wrap: nowrap; align-items: flex-start; }
-.tick-ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--muted); }
+.tick-ico { width: 30px; height: 30px; aspect-ratio: 1; flex: 0 0 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--muted); }
 .tick-ico.top { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 .tick-ico.matchday { background: color-mix(in srgb, #e0a106 20%, transparent); color: #c98f00; }
 .tick-ico.trade, .tick-ico.pickup { background: var(--accent-soft); color: var(--accent); }
 .tick-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* Kennzahlen (Team → Kader) */
+.stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
+.stat-tiles > div { background: var(--surface-2); border-radius: 12px; padding: 10px 8px; text-align: center; min-width: 0; }
+.stat-tiles strong { display: block; font-size: 1.2rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.stat-tiles span { display: block; font-size: .66rem; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
+.stat-tiles > div:first-child strong { color: var(--accent); }
+/* Kader eines Spieltags: Zeilen mit Streifen (aufgestellt farbig), Position klein darüber */
+.slot-head { font-size: .7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 4px; }
+.slot-head:first-of-type { margin-top: 0; }
+.ath-list { list-style: none; margin: 0; padding: 0; }
+.ath-list li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0 10px 12px; border-top: 1px solid var(--border); position: relative; }
+.ath-list li:first-child { border-top: 0; }
+.ath-list li::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 4px; background: var(--border); }
+.ath-list li.on::before { background: var(--accent); }
+.ath-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ath-slot { font-size: .68rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.ath-tags { gap: 4px; margin-top: 2px; }
+.ath-pts { flex: none; font-weight: 800; white-space: nowrap; }
+.team-pick label.inline { gap: 10px; }

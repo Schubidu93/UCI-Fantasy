@@ -4,6 +4,7 @@ import { FixedSlot, Lineup, loadFixedLineup } from '../sport/lineup.js';
 import { NextDeadline } from './deadline.js';
 import { ask, budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
 import { LineupGapHint, RiderCell, SPORT } from '../sport/index.js';
+import { StatTiles, TeamBadge } from './ui.js';
 
 export function Team({ c, sub, sub2 }) {
   // alte Links #/league/<id>/team/trade/<Person> führen zum Reiter Tausch
@@ -21,9 +22,9 @@ export function Team({ c, sub, sub2 }) {
 
   return html`<div class="stack">
     ${isMe && html`<${NextDeadline} c=${c} compact />`}
-    <div class="row between">
-      <label class="inline">Team
-        <select value=${mid} onChange=${(e) => setMid(e.target.value)}>
+    <div class="row between team-pick">
+      <label class="inline">${m && html`<${TeamBadge} c=${c} id=${mid} />`}
+        <select aria-label="Team" value=${mid} onChange=${(e) => setMid(e.target.value)}>
           ${c.managers.map((x) => html`<option value=${x.id}>${x.team_name}${x.id === c.me?.id ? ' (du)' : ''}</option>`)}
         </select></label>
       ${m && budgetRelevant(c.league) && html`<span class="muted">Restbudget ${m.budget_left}${c.league.waiver_mode === 'faab' ? ' (FAAB)' : ''}</span>`}
@@ -69,9 +70,12 @@ function Roster({ c, managerId, points }) {
   const p = (slug, md) => points.filter((x) => x.manager_id === managerId && x.athlete_id === slug && (!md || x.matchday_id === md))
     .reduce((s, x) => s + Number(x.points), 0);
   const total = points.filter((x) => x.manager_id === managerId).reduce((s, x) => s + Number(x.points), 0);
+  const scored = entries.filter((r) => p(r.athlete_id) > 0).length;
 
   return html`<section class="card">
-    <div class="row between"><h2>Kader</h2><span class="big">${fmtPts(total)} <span class="muted small">Punkte</span></span></div>
+    <h3>Kader</h3>
+    <${StatTiles} items=${[[fmtPts(total), 'Punkte'], [`${scored}/${entries.length}`, 'gepunktet'],
+      [entries.filter((r) => r.source !== 'draft').length, 'Zugänge']]} />
     <div class="scroll-x"><table class="tbl">
       <thead><tr><th>${SPORT.one}</th><th class="num">Preis</th>
         ${started.map((md) => html`<th class="num" title=${md.name}>${md.name}</th>`)}
@@ -108,19 +112,24 @@ function MatchdayRoster({ c, managerId, md, points }) {
   const slotOf = Object.fromEntries(fixed.data.map((x) => [x.athlete_id, x.slot]));
   const set = fixed.data.map((x) => byId[x.athlete_id]).filter(Boolean);
   const rest = entries.filter((r) => !(r.athlete_id in slotOf)).sort((a, b) => p(b.athlete_id) - p(a.athlete_id));
-  const row = (r) => html`<tr key=${r.id}>
-    <td>${slotOf[r.athlete_id] && html`<span class="muted small"><${FixedSlot} slot=${slotOf[r.athlete_id]} /></span> `}<${RiderCell} r=${c.riderMap[r.athlete_id]} noRank />
-      ${r.acquired_on > md.starts_on && html`<span class="tag">${SOURCE_LABEL[r.source]} ab ${fmtDate(r.acquired_on)}</span>`}
-      ${r.released_on && html`<span class="tag">abgegeben ab ${fmtDate(r.released_on)}</span>`}</td>
-    <td class="num">${lineup && !(r.athlete_id in slotOf) ? '–' : fmtPts(p(r.athlete_id))}</td></tr>`;
+  const counts = (r) => !lineup || r.athlete_id in slotOf;
+  const row = (r) => html`<li key=${r.id} class=${counts(r) ? 'on' : ''}>
+    <div class="ath-main">
+      ${slotOf[r.athlete_id] && html`<span class="ath-slot"><${FixedSlot} slot=${slotOf[r.athlete_id]} /></span>`}
+      <${RiderCell} r=${c.riderMap[r.athlete_id]} noRank />
+      ${(r.acquired_on > md.starts_on || r.released_on) && html`<span class="row ath-tags">
+        ${r.acquired_on > md.starts_on && html`<span class="tag">${SOURCE_LABEL[r.source]} ab ${fmtDate(r.acquired_on)}</span>`}
+        ${r.released_on && html`<span class="tag">abgegeben ab ${fmtDate(r.released_on)}</span>`}</span>`}
+    </div>
+    <span class="ath-pts">${counts(r) ? fmtPts(p(r.athlete_id)) : '–'}</span></li>`;
+  const shown = lineup ? set : rest;
   return html`<section class="card">
-    <div class="row between split"><h2>${md.name}</h2><span class="big">${fmtPts(total)} <span class="muted small">Punkte</span></span></div>
-    <p class="muted small">Fest bis ${fmtDate(md.ends_on)}, nur ansehen.${lineup && html` <span>Es punkten nur die Aufgestellten.</span>`}</p>
-    <div class="scroll-x"><table class="tbl">
-      <thead><tr><th>${lineup ? 'Aufstellung' : SPORT.one}</th><th class="num">Punkte</th></tr></thead>
-      <tbody>${(lineup ? set : rest).map(row)}</tbody>
-      ${lineup && rest.length > 0 && html`<thead><tr><th colspan="2">Nicht aufgestellt</th></tr></thead><tbody>${rest.map(row)}</tbody>`}
-    </table></div>
+    <h3>${md.name}</h3>
+    <${StatTiles} items=${[[fmtPts(total), 'Punkte'], [`${shown.filter((r) => p(r.athlete_id) > 0).length}/${shown.length}`, 'gepunktet'],
+      [fmtDate(md.ends_on).slice(0, 6), 'Spieltag bis']]} />
+    <div class="slot-head">${lineup ? 'Aufstellung' : SPORT.many} · fest, nur ansehen</div>
+    <ul class="ath-list">${shown.map(row)}</ul>
+    ${lineup && rest.length > 0 && html`<div class="slot-head">Nicht aufgestellt · punkten nicht</div><ul class="ath-list">${rest.map(row)}</ul>`}
   </section>`;
 }
 

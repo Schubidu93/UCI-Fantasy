@@ -100,6 +100,9 @@ describe("Oberfläche (iPhone)", () => {
       if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/${hash.split("/").slice(3).join("-") || "start"}.png` });
       expect.soft(errors, hash).toEqual([]);
       expect.soft(text.length, hash).toBeGreaterThan(100);
+      // runde Symbole (Ticker, Team-Kürzel, Plätze) bleiben rund und werden nicht in die Breite gezogen
+      expect.soft(await page.evaluate(() => Array.from(document.querySelectorAll(".tick-ico, .team-badge, .rank-medal"))
+        .filter((e) => Math.abs(e.getBoundingClientRect().width - e.getBoundingClientRect().height) > 1).map((e) => e.className)), hash).toEqual([]);
     };
     for (const main of await links(".mainnav a")) {
       await visit(main);
@@ -300,8 +303,8 @@ describe("Abläufe per Klick (iPhone)", () => {
     try {
       await open(`/league/${L}/team`);
       await page.locator(".seg button", { hasText: "Laufender Spieltag" }).click();
-      await expect.poll(() => page.locator("h2", { hasText: "Sommer" }).count()).toBe(1);
-      await expect.poll(() => page.locator("th", { hasText: "Aufstellung" }).count()).toBe(1);
+      await expect.poll(() => page.locator(".card > h3", { hasText: "Sommer" }).count()).toBe(1);
+      await expect.poll(() => page.locator(".slot-head", { hasText: "Aufstellung" }).count()).toBe(1);
       expect(await page.locator("button", { hasText: "Speichern (" }).count()).toBe(0);   // nur ansehen
       await page.locator(".seg button", { hasText: "Nächster Spieltag" }).click();
       await expect.poll(() => page.locator("h3", { hasText: "Aufstellung für Herbst" }).count()).toBe(1);
