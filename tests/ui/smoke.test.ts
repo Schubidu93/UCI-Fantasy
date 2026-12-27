@@ -77,13 +77,20 @@ describe("Oberfläche (iPhone)", () => {
   it("Ligenliste und „Liga anlegen“", async () => {
     expect(await open("/")).toContain("Meine Ligen");
     await page.click('button:has-text("Liga anlegen")');
-    for (const mode of ["snake", "live", "blind", "offline"]) await page.selectOption('select:has(option[value="offline"])', mode);
+    // Draft-Modus als Karten: jede wählen, die gewählte ist markiert
+    for (const mode of ["Snake-Draft", "Live-Auktion", "Blind-Auktion", "Offline-Import"]) {
+      const card = page.getByRole("radio", { name: new RegExp(`^${mode}`) });
+      await card.click();
+      expect(await card.getAttribute("aria-checked")).toBe("true");
+    }
+    await page.getByRole("group", { name: /Anzahl Mitspieler/ }).getByRole("button", { name: "10" }).click();
+    expect(await page.getByLabel(/Anzahl Mitspieler/).first().inputValue()).toBe("10");
     // Sportart-Auswahlen (z. B. Disziplinen der Liga), falls vorhanden
     const presets = page.locator('select:has(option[value="custom"])');
     if (await presets.count()) for (const v of ["all", "run", "custom"]) await presets.first().selectOption(v);
     // nichts ragt rechts über den Bildschirm hinaus
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    if (process.env.SMOKE_SHOT) await page.locator("form").last().screenshot({ path: process.env.SMOKE_SHOT });
+    if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/liga-anlegen.png`, fullPage: true });
     expect(errors).toEqual([]);
   });
 
@@ -423,7 +430,8 @@ describe("Abläufe per Klick (iPhone)", () => {
     await page.getByLabel("Name der Liga").fill("Neue Liga");
     await page.getByLabel("Dein Teamname").fill("Neues Team");
     await page.click('button:has-text("Anlegen")');
-    await page.waitForURL(/\/admin/);
+    await page.waitForURL(/\/admin\/invite/);   // gleich danach: Mitspieler einladen
+    await expect.poll(() => page.locator(".invite-card").innerText()).toContain("Freunde einladen");
     const [l] = await sql<{ id: string }>("select id from leagues where name = 'Neue Liga'");
     await expect.poll(() => count("matchdays", l.id)).toBeGreaterThan(0);
     expect(errors, JSON.stringify(errors)).toEqual([]);

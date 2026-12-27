@@ -6,6 +6,7 @@ import { fmtDate, fmtDateTime, Loading, Msg, q, rpc, sb, useAction, useLoad } fr
 import { SPORT } from '../sport/index.js';
 import { defaultMatchdays } from '../sport/matchdays.js';
 import { createMatchdays } from './admin/matchdays.js';
+import { Choice, NumberChips } from './ui.js';
 
 // Echter Stand der Liga: Draft geplant/läuft/abgeschlossen, Saison läuft mit aktuellem Spieltag, beendet
 function leagueStatus(l, mds) {
@@ -96,7 +97,7 @@ function CreateLeague({ onCancel }) {
         const list = await defaultMatchdays(league);
         if (list?.length) await createMatchdays(id, list);
       } catch (err) { console.warn(err); }
-      location.hash = `#/league/${id}/admin`;
+      location.hash = `#/league/${id}/admin/invite`;   // gleich Mitspieler einladen
     });
   };
 
@@ -112,22 +113,40 @@ function CreateLeague({ onCancel }) {
   </form>`;
 }
 
-// Gemeinsame Felder für "Liga anlegen" und Admin-Einstellungen.
+// Gemeinsame Felder für "Liga anlegen" und Admin-Einstellungen, in Abschnitten (Admin zeigt je Seite einen).
 // locked = nach dem Draft: nur noch Wertungsmodus, Transfers, Waiver-Modus, Saisonende änderbar.
-export function LeagueSettingsFields({ f, set, locked, squadLocked = locked }) {
-  const modes = Object.fromEntries(DRAFT_MODES.map(([k, t]) => [k, t]));
-  return html`<fieldset class="grid2 compact">
-    <label>Wertung
-      <select value=${f.gender} onChange=${set('gender')} disabled=${locked}>
-        ${GENDER_OPTIONS.map(([k, label]) => html`<option value=${k}>${label}</option>`)}
-      </select></label>
-    <label>Anzahl Mitspieler (2–20)<input type="number" min="2" max="20" value=${f.max_managers} onInput=${set('max_managers')} disabled=${locked} /></label>
-    <${SquadFields} f=${f} set=${set} locked=${locked} squadLocked=${squadLocked} />
-    <label>Draft-Modus
-      <select value=${f.draft_mode} onChange=${set('draft_mode')} disabled=${locked}>
-        ${DRAFT_MODE_ORDER.map((k) => html`<option value=${k}>${k === 'blind' ? 'Blind-Auktion (verdeckt)' : modes[k]}</option>`)}
-      </select></label>
-    <${DraftModeHelp} mode=${f.draft_mode} />
+export const SETTINGS_PARTS = ['general', 'squad', 'draft', 'transfers'];
+const pick = (set, k) => (v) => set(k)({ target: { value: v } });
+
+export function LeagueSettingsFields({ f, set, locked, squadLocked = locked, parts = SETTINGS_PARTS }) {
+  return html`${parts.map((p) => html`<fieldset class="grid2 compact" key=${p}>
+    ${parts.length > 1 && html`<h3 class="span2">${PART_TITLE[p]}</h3>`}
+    ${p === 'general' && html`<${GeneralFields} f=${f} set=${set} locked=${locked} />`}
+    ${p === 'squad' && html`<label>Wertung
+        <select value=${f.gender} onChange=${set('gender')} disabled=${locked}>
+          ${GENDER_OPTIONS.map(([k, label]) => html`<option value=${k}>${label}</option>`)}
+        </select></label>
+      <${SquadFields} f=${f} set=${set} locked=${locked} squadLocked=${squadLocked} />`}
+    ${p === 'draft' && html`<${DraftFields} f=${f} set=${set} locked=${locked} />`}
+    ${p === 'transfers' && html`<${TransferFields} f=${f} set=${set} />`}
+  </fieldset>`)}`;
+}
+export const PART_TITLE = { general: 'Allgemein', squad: 'Kader und Wertung', draft: 'Draft', transfers: `${SPORT.waiver} und Tausch` };
+
+function GeneralFields({ f, set, locked }) {
+  return html`<${Choice} label="Tabelle" value=${f.table_mode || 'total'} onChange=${pick(set, 'table_mode')} options=${[
+      ['total', 'Gesamtpunkte', 'Wer über die Saison die meisten Punkte sammelt, gewinnt.'],
+      ['duel', 'Duelle je Spieltag', 'Jeden Spieltag tritt jedes Team gegen ein anderes an (reihum, jeder gegen jeden). Mehr Punkte am Spieltag = Sieg (3 Punkte), gleich = Unentschieden (1). Die Tabelle zählt zuerst diese Punkte, dann die Gesamtpunkte.'],
+    ]} />
+    <label>Saisonstart<input type="date" value=${f.season_start} onInput=${set('season_start')} disabled=${locked} /></label>
+    <label>Saisonende<input type="date" value=${f.season_end} onInput=${set('season_end')} /></label>`;
+}
+
+function DraftFields({ f, set, locked }) {
+  return html`<${NumberChips} label="Anzahl Mitspieler (2–20)" value=${f.max_managers} chips=${[4, 6, 8, 10, 12]} min="2" max="20"
+      onChange=${pick(set, 'max_managers')} disabled=${locked} />
+    <${Choice} label="Draft-Modus" value=${f.draft_mode} onChange=${pick(set, 'draft_mode')} disabled=${locked}
+      options=${DRAFT_MODE_ORDER.map((k) => DRAFT_MODES.find((m) => m[0] === k))} />
     ${f.draft_mode === 'snake' && html`
       <label>Sekunden pro Pick<input type="number" min="5" max="600" value=${f.bid_seconds} onInput=${set('bid_seconds')} disabled=${locked} /></label>`}
     ${(f.draft_mode === 'live' || f.draft_mode === 'blind') && html`
@@ -136,41 +155,27 @@ export function LeagueSettingsFields({ f, set, locked, squadLocked = locked }) {
           <option value="ranking">${SPORT.rankingOption}</option><option value="nominate">reihum nominieren</option>
         </select></label>
       <label>${f.draft_mode === 'blind' ? `Sekunden pro ${SPORT.one}` : 'Sekunden pro Gebot'}<input type="number" min="5" max="120" value=${f.bid_seconds} onInput=${set('bid_seconds')} disabled=${locked} /></label>`}
-    <label>Transfers
-      <select value=${f.transfer_mode || 'waiver_free'} onChange=${set('transfer_mode')}>
-        <option value="waiver_free">${SPORT.waiver}-Runde + freie Phase</option><option value="waiver">Nur ${SPORT.waiver} (bis zum Stichtag)</option>
-      </select></label>
-    <label>${SPORT.waiver}-Modus
-      <select value=${f.waiver_mode} onChange=${set('waiver_mode')}>
-        <option value="priority">Priorität (Tabellenletzter zuerst)</option><option value="faab">FAAB (Bieten mit Restbudget)</option>
-      </select></label>
-    <label>Tabelle
-      <select value=${f.table_mode || 'total'} onChange=${set('table_mode')}>
-        <option value="total">Gesamtpunkte</option><option value="duel">Duelle je Spieltag</option>
-      </select></label>
-    ${f.table_mode === 'duel' && html`<p class="muted small span2">Jeden Spieltag tritt jedes Team gegen ein anderes an (reihum, jeder gegen jeden).
-      Mehr Punkte am Spieltag = Sieg (3 Punkte), gleich = Unentschieden (1). Die Tabelle zählt zuerst diese Punkte, dann die Gesamtpunkte.</p>`}
-    <label>Saisonstart<input type="date" value=${f.season_start} onInput=${set('season_start')} disabled=${locked} /></label>
-    <label>Saisonende<input type="date" value=${f.season_end} onInput=${set('season_end')} /></label>
-  </fieldset>
-  <p class="muted small">${f.draft_mode === 'snake' ? `Im Snake-Draft kosten ${SPORT.many} nichts; das Budget von 100 bleibt für FAAB-${SPORT.waiver}.` : 'Budget 100 pro Manager, Mindestgebot 1 (fest).'}</p>`;
+    <p class="muted small span2">${f.draft_mode === 'snake' ? `Im Snake-Draft kosten ${SPORT.many} nichts; das Budget von 100 bleibt für FAAB-${SPORT.waiver}.` : 'Budget 100 pro Manager, Mindestgebot 1 (fest).'}</p>`;
 }
 
-// Erklärung der Draft-Modi (aufklappbar), der gewählte ist markiert
+function TransferFields({ f, set }) {
+  return html`<${Choice} label="Transfers" value=${f.transfer_mode || 'waiver_free'} onChange=${pick(set, 'transfer_mode')} options=${[
+      ['waiver_free', `${SPORT.waiver}-Runde + freie Phase`, `Bis zur ${SPORT.waiver}-Runde stellt jeder Anträge, danach ist bis zum Stichtag frei, wer zuerst kommt.`],
+      ['waiver', `Nur ${SPORT.waiver} (bis zum Stichtag)`, 'Alle Anträge werden am Stichtag auf einmal entschieden.'],
+    ]} />
+    <${Choice} label=${`${SPORT.waiver}-Modus`} value=${f.waiver_mode} onChange=${pick(set, 'waiver_mode')} options=${[
+      ['priority', 'Priorität', 'Der Tabellenletzte ist zuerst dran.'],
+      ['faab', 'FAAB', 'Bieten mit dem Restbudget; das höchste Gebot gewinnt.'],
+    ]} />`;
+}
+
+// Draft-Modi mit Erklärung (auch in den Regeln)
 export const DRAFT_MODES = [
   ['live', 'Live-Auktion', `Alle bieten gleichzeitig auf einen ${SPORT.oneAcc}. Jedes Gebot muss das vorige um mindestens 1 übertreffen und setzt die Uhr zurück. Läuft sie ab, bekommt das Höchstgebot den ${SPORT.oneAcc}. Spannend, wenn alle gleichzeitig online sind.`],
-  ['blind', 'Blind-Auktion', `Pro ${SPORT.one} gibt jeder innerhalb der Zeit ein verdecktes Gebot ab – niemand sieht die anderen. Das höchste Gebot gewinnt sofort zu diesem Preis. Bei Gleichstand gibt es ein Stechen um +1 unter den Gleichauf-Bietern. Schneller als die Live-Auktion, mit Poker-Effekt.`],
+  ['blind', 'Blind-Auktion (verdeckt)', `Pro ${SPORT.one} gibt jeder innerhalb der Zeit ein verdecktes Gebot ab – niemand sieht die anderen. Das höchste Gebot gewinnt sofort zu diesem Preis. Bei Gleichstand gibt es ein Stechen um +1 unter den Gleichauf-Bietern. Schneller als die Live-Auktion, mit Poker-Effekt.`],
   ['snake', 'Snake-Draft', `Reihum wählt jeder einen ${SPORT.oneAcc}, in jeder Runde dreht sich die Reihenfolge um (1–2–3 … 3–2–1). ${SPORT.many} kosten nichts, es gibt kein Budget. Einfach und fair, auch für Einsteiger.`],
   ['offline', 'Offline-Import', 'Ihr draftet außerhalb der App (z. B. am Stammtisch). Der Admin trägt danach die Kader samt Preisen ein.'],
 ];
-function DraftModeHelp({ mode }) {
-  return html`<details class="span2 help">
-    <summary>Was bedeuten die Draft-Modi?</summary>
-    <ul>${DRAFT_MODES.map(([k, t, d]) => html`<li class=${k === mode ? 'chosen' : ''}><strong>${t}${k === mode ? ' (gewählt)' : ''}:</strong> ${d}</li>`)}</ul>
-    <p class="muted small">Bei Live- und Blind-Auktion hat jeder 100 Budgetpunkte; die ${SPORT.many} kommen ${SPORT.rankingPhrase} dran oder werden reihum nominiert.
-      Alle Details stehen nach dem Anlegen unter Mehr → Regeln.</p>
-  </details>`;
-}
 
 export function Join({ code, session }) {
   const info = useLoad(() => rpc('league_by_code', { p_code: code }), [code]);

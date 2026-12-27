@@ -71,9 +71,40 @@ const ICONS = {
   list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   share: '<path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
   vs: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14a6 6 0 0 1 3 6"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  shirt: '<path d="M8 3h8l5 4-3 3-2-1v12H8V9l-2 1-3-3z"/>',
+  draft: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  wrench: '<path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-8 8-3-3 8-8M14.5 6.5 13 3a4 4 0 0 0-5 5L3 13"/>',
+  log: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>',
+  season: '<path d="M4 21V4M4 4h12l-2 4 2 4H4"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
 };
 export const Ico = ({ name, cls = '' }) => html`<svg class=${`ico ${cls}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ICONS[name] || '' }}></svg>`;
+
+/** Zeile im Menü (z. B. Admin): Symbol, Titel, Kurzbeschreibung, Pfeil */
+export const MenuItem = ({ href, icon, title, desc, danger }) => html`<a class=${`menu-item ${danger ? 'danger-item' : ''}`} href=${href}>
+  <span class="menu-ico"><${Ico} name=${icon} /></span><span class="menu-text"><strong>${title}</strong>${desc && html`<small>${desc}</small>`}</span>
+  <span class="menu-chev" aria-hidden="true">›</span></a>`;
+
+/** Auswahl als Karten mit kurzer Erklärung statt Auswahlliste: options = [[Wert, Titel, Erklärung], …] */
+export const Choice = ({ label, value, options, onChange, disabled }) => html`<div class="span2 choice" role="radiogroup" aria-label=${label}>
+  <span class="label-text">${label}</span>
+  ${options.map(([k, t, d]) => html`<button type="button" key=${k} role="radio" aria-checked=${k === value} class=${`choice-card ${k === value ? 'on' : ''}`}
+    disabled=${disabled} onClick=${() => k !== value && onChange(k)}><strong>${t}</strong>${d && html`<small>${d}</small>`}</button>`)}
+</div>`;
+
+/** Zahl mit Schnellwahl-Knöpfen (z. B. Mitspieler: 4 · 6 · 8 · 10 · 12), daneben frei eingeben */
+export const NumberChips = ({ label, value, chips, min, max, onChange, disabled }) => html`<div class="span2 num-chips">
+  <label>${label}<input type="number" min=${min} max=${max} value=${value} disabled=${disabled} onInput=${(e) => onChange(e.target.value)} /></label>
+  <div class="num-chip-row" role="group" aria-label=${label}>${chips.map((n) => html`<button type="button" key=${n} class=${`num-chip ${+value === n ? 'on' : ''}`}
+    disabled=${disabled} onClick=${() => onChange(String(n))}>${n}</button>`)}</div>
+</div>`;
 
 /** Kennzahlen nebeneinander: [[Wert, Bezeichnung], …] */
 export const StatTiles = ({ items }) => html`<div class="stat-tiles">${items.filter(Boolean).map(([v, l]) => html`<div key=${l}>
