@@ -201,10 +201,10 @@ ol.list { counter-reset: n; }
 details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 details[open] summary { margin-bottom: 8px; }
 /* aufklappbar überall gleich: Pfeil rechts, dreht sich beim Öffnen (wie in den Regeln) */
-details > summary:not(:has(h3)) { list-style: none; display: flex; align-items: center; gap: 8px; }
-details > summary::-webkit-details-marker { display: none; }
-details > summary:not(:has(h3))::after { content: "›"; margin-left: auto; font-size: 1.3rem; line-height: 1; color: var(--faint); transition: transform .15s; }
-details[open] > summary:not(:has(h3))::after { transform: rotate(90deg); }
+details > summary:not(:has(h3)):not(.small) { list-style: none; display: flex; align-items: center; gap: 8px; }
+details > summary:not(:has(h3)):not(.small)::-webkit-details-marker { display: none; }
+details > summary:not(:has(h3)):not(.small)::after { content: "›"; margin-left: auto; font-size: 1.3rem; line-height: 1; color: var(--faint); transition: transform .15s; }
+details[open] > summary:not(:has(h3)):not(.small)::after { transform: rotate(90deg); }
 details.cta > summary { color: var(--accent); }
 .season-zone { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 10px; }
 .season-zone summary { color: var(--accent); }
@@ -628,3 +628,10 @@ img.team-badge { object-fit: cover; padding: 0; background: var(--surface-2); }
 .md-rank li.click { cursor: pointer; }
 .md-chev { color: var(--faint); font-size: .8em; }
 .md-rank li.md-detail { display: block; padding: 4px 0 12px; border-top: 0; }
+/* Spieltage als Reiter: waagrecht wischen, der gewählte farbig */
+.md-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px; }
+.md-tabs::-webkit-scrollbar { display: none; }
+.md-tabs button { flex: none; padding: 7px 14px; border-radius: 99px; border: 1.5px solid var(--border); background: var(--surface); color: var(--muted); font-weight: 650; white-space: nowrap; }
+.md-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.stack.tight { gap: 6px; }
+.league-title { gap: 10px; flex-wrap: nowrap; min-width: 0; }
