@@ -9,7 +9,10 @@ export function Lineup({ c }) {
   const md = c.nextMatchday;
   const size = c.league.lineup_size;
   const mine = c.active.filter((r) => r.manager_id === c.me.id);
-  const [sel, setSel] = useState(null);
+  const [raw, setSel] = useState(null);
+  // nur Fahrer, die noch im Kader sind (nach Tausch oder Waiver fliegen Abgegebene sofort heraus)
+  const sel = raw && new Set([...raw].filter((id) => mine.some((r) => r.athlete_id === id)));
+  const rosterKey = mine.map((r) => r.athlete_id).join();
   const a = useAction();
   const p30 = useRiderPoints30d(c.league.gender), p12 = useRiderPoints12m(c.league.gender);
   // Vorschlag „beste Form“: die besten size Fahrer (jede Position passt)
@@ -20,7 +23,7 @@ export function Lineup({ c }) {
     rpc('effective_lineup', { p_matchday: md.id, p_manager: c.me.id })
       .then((rows) => setSel(new Set(rows.map((r) => (typeof r === 'string' ? r : r.effective_lineup)))))
       .catch(() => setSel(new Set()));
-  }, [md?.id]);
+  }, [md?.id, rosterKey]);
   if (!md) return html`<section class="card"><h3>Aufstellung</h3><p class="muted">Kein kommender Spieltag angelegt.${c.isAdmin ? html` <a href=${`#/league/${c.league.id}/admin`}>Spieltag anlegen →</a>` : ''}</p></section>`;
   if (!sel) return null;
   const toggle = (slug) => { const s = new Set(sel); s.has(slug) ? s.delete(slug) : s.add(slug); setSel(s); };
