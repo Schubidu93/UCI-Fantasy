@@ -4,6 +4,7 @@ import { describeEvent } from './races.js';
 import { all, flag, fmtPts, q, sb, teamName } from '../lib.js';
 import { DraftActions } from '../views/draftactions.js';
 import { OwnerLine } from '../views/owner.js';
+import { StatTiles } from '../views/ui.js';
 import { resultText } from './times.js';
 
 // Ergebnisse werden ab dieser Saison geladen; ältere Einzeldaten sind lückenhaft und werden nicht angezeigt
@@ -93,7 +94,6 @@ export function RiderModal() {
   // Oben immer die aktuelle UCI-Weltrangliste, darunter Punkte und Platz im gewählten Jahr
   const sr = data?.season?.[y];
   const rankLine = r && (r.pool_rank ? `UCI-Rang ${r.pool_rank} · ${fmtPts(r.ranking_points)} Ranking-Punkte` : 'Kein aktueller UCI-Rang');
-  const yearLine = y && `${y}: ${fmtPts(total)} Punkte${sr ? ` · Platz ${sr.season_rank}` : ''}`;
   const groups = [];
   for (const x of shown) {
     let g = groups.find((g) => g.slug === x.ev.competition_id);
@@ -124,18 +124,15 @@ export function RiderModal() {
             r.birth_date && `${r.birth_date.slice(0, 4)} (${Math.floor((Date.now() - new Date(r.birth_date)) / 31557600000)} J.)`,
             teamName(r.team)].filter(Boolean).join(' · ')}</div>`}
           ${rankLine && html`<div class="small"><strong>${rankLine}</strong></div>`}
-          ${yearLine && html`<div class="small">${yearLine}</div>`}
+          ${r && y && html`<${StatTiles} items=${[[fmtPts(total), `Punkte ${y}`], [sr ? `${sr.season_rank}.` : '–', `Platz ${y}`]]} />`}
           ${r && L && html`<${OwnerLine} league=${L} athleteId=${r.id} onGo=${() => setSlug(null)} />`}
           ${r && L && html`<${DraftActions} league=${L} athleteId=${r.id} name=${r.name} />`}
         </div>
         <button class="ghost small" onClick=${() => setSlug(null)} aria-label="Schließen">✕</button>
       </div>
       ${error ? html`<p class="note err">${error}</p>` : !data ? html`<p class="muted">Lädt …</p>` : html`
-        <div class="row between">
-          ${years.length > 1 ? html`<div class="seg small">${years.map((yy) =>
-            html`<button class=${yy === y ? 'active' : ''} onClick=${() => setYear(yy)}>${yy}</button>`)}</div>` : html`<span class="muted small">${y || ''}</span>`}
-          <div><span class="big">${fmtPts(total)}</span> <span class="muted small">UCI-Punkte${y ? ` ${y}` : ''}</span></div>
-        </div>
+        ${years.length > 1 && html`<div class="seg small">${years.map((yy) =>
+          html`<button class=${yy === y ? 'active' : ''} onClick=${() => setYear(yy)}>${yy}</button>`)}</div>`}
         <div class="row between">
           <label class="sort-select small">Sortieren:
             <select value=${byPoints ? 'points' : 'date'} onChange=${(e) => setByPoints(e.target.value === 'points')}>
