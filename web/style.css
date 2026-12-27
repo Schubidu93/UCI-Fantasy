@@ -231,6 +231,7 @@ a.race-link:hover strong { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .your-turn { animation: none; } }
 .picker-actions { flex-wrap: nowrap; gap: 6px; }
 .draft-actions { margin-top: 8px; }
+.show-sm { display: none; }
 .board td, .board th { white-space: nowrap; }
 .board .me { background: var(--accent-soft); }
 .strong { font-weight: 700; }
@@ -257,6 +258,7 @@ a.race-link:hover strong { color: var(--accent); }
 
 @media (max-width: 720px) {
   .hide-sm { display: none; }
+  .show-sm { display: block; }
   .tbl th, .tbl td { padding: 7px 5px; }
   .draft { grid-template-columns: 1fr; }
   .lot-rider .rider-name { font-size: 1.2rem; }
