@@ -157,6 +157,8 @@ ol.list { counter-reset: n; }
 .rank-chip { font-size: .72rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .rider-meta { font-size: .8rem; color: var(--muted); }
 .rider-team { font-size: .78rem; color: var(--muted); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* in Tabellen umbrechen: eine Zeile ohne Umbruch würde die Spalte (und die Tabelle) breiter als den Bildschirm machen */
+.tbl .rider-team { white-space: normal; }
 .picker { display: flex; flex-direction: column; gap: 8px; }
 .picker .list { max-height: 360px; overflow-y: auto; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }

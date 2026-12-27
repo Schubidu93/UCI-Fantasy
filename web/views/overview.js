@@ -73,7 +73,7 @@ export function Overview({ c }) {
       <h3>Neue Punkte meiner ${SPORT.many}</h3>
       ${recent.length === 0 ? html`<p class="muted small">In den letzten 14 Tagen keine Punkte – ${SPORT.resultsSchedule}</p>`
         : html`<ul class="list compact">${recent.map((r, i) => html`<li key=${i}>
-          <span><strong>${name(r.athlete_id)}</strong> <span class="muted small">${labelText(r.label)}</span></span>
+          <span><button type="button" class="linkish" title="Ergebnisse anzeigen" onClick=${() => openRider(r.athlete_id)}><strong>${name(r.athlete_id)}</strong></button> <span class="muted small">${labelText(r.label)}</span></span>
           <span class="muted">${fmtDate(r.result_date)} · <strong>+${fmtPts(r.points)}</strong></span></li>`)}</ul>`}
     </section>`}
   </div>`;

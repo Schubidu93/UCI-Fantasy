@@ -175,7 +175,9 @@ describe("Oberfläche (iPhone)", () => {
     // Draft-Board des Reports: passt in die Karte (nichts rechts abgeschnitten)
     await page.click('.seg button:has-text("Draft-Board")');
     await expect.poll(() => page.locator(".card .tbl tbody tr").count()).toBeGreaterThan(0);
-    expect(await page.evaluate(() => Array.from(document.querySelectorAll(".card .tbl")).every((t) => t.scrollWidth <= t.parentElement!.clientWidth + 1))).toBe(true);
+    expect(await page.evaluate(() => Array.from(document.querySelectorAll(".card .tbl"))
+      .filter((t) => t.scrollWidth > t.parentElement!.clientWidth + 1)
+      .map((t) => `${t.scrollWidth} > ${t.parentElement!.clientWidth}: ${Array.from(t.querySelectorAll("tr")).find((r) => r.scrollWidth > t.parentElement!.clientWidth)?.textContent?.slice(0, 80)}`))).toEqual([]);
     if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/draft-report-board.png` });
     await page.click('.seg button:has-text("Kader")');
     await page.locator(".cards .list .linkish").first().click();

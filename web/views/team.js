@@ -58,7 +58,7 @@ function ManagerProfile({ c, managerId }) {
       <span class="muted">${!x.position ? '–' : x.status === 'finished' ? `Platz ${x.position} von ${x.teams} · ${fmtPts(x.total)} Pkt.`
         : `läuft: Platz ${x.position} von ${x.teams} · ${fmtPts(x.total)} Pkt.`}</span></li>`)}</ul>
     ${ways.length > 0 && html`<ul class="list compact">${ways.map(([k, label]) => html`<li key=${k}>
-      <span>${label}</span><span><strong>${name(best[k].athlete_id)}</strong> <span class="muted">${fmtPts(best[k].points)} Pkt.</span></span></li>`)}</ul>`}
+      <span>${label}</span><span><button type="button" class="linkish" title="Ergebnisse anzeigen" onClick=${() => openRider(best[k].athlete_id)}><strong>${name(best[k].athlete_id)}</strong></button> <span class="muted">${fmtPts(best[k].points)} Pkt.</span></span></li>`)}</ul>`}
   </section>`;
 }
 
