@@ -7,7 +7,7 @@ import { SPORT } from '../sport/index.js';
 
 export const teamHref = (league, managerId) => `#/league/${league}/team/${managerId}`;
 export const claimHref = (league, athleteId) => `#/league/${league}/waiver/${athleteId}`;
-export const tradeHref = (league, athleteId) => `#/league/${league}/team/trade/${athleteId}`;
+export const tradeHref = (league, athleteId) => `#/league/${league}/trade/${athleteId}`;
 
 export function OwnerLine({ league, athleteId, onGo }) {
   const o = useLoad(() => (league && athleteId ? rpc('athlete_market', { p_league: league, p_athlete: athleteId }) : null), [league, athleteId]);

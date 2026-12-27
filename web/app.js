@@ -3,7 +3,7 @@ import { html, render, useState, useEffect } from './vendor/preact-htm.js';
 import { Login } from './views/login.js';
 import { Home, Join } from './views/home.js';
 import { Draft } from './views/draft.js';
-import { Team } from './views/team.js';
+import { OpenTrades, Team, TradesPage } from './views/team.js';
 import { TeamPoints } from './views/teampoints.js';
 import { Waiver } from './views/waiver.js';
 import { Results } from './views/results.js';
@@ -84,7 +84,8 @@ function sections(c) {
     { key: 'liga', label: 'Liga', tabs: [['home', 'Übersicht'], ['table', 'Tabelle'], ['results', 'Spieltage']] },
     beforeDraft
       ? { key: 'draft', label: 'Draft', tabs: [['draft', 'Draft']] }
-      : { key: 'team', label: 'Team', tabs: [['team', 'Kader'], ...(afterDraft ? [['points', 'Punkte'], ['waiver', SPORT.waiver]] : [])] },
+      : { key: 'team', label: 'Team', tabs: [['team', 'Kader'], ...(afterDraft ? [['points', 'Punkte'], ['waiver', SPORT.waiver]] : []),
+        ...(c.league.status === 'active' && c.me ? [['trade', html`Tausch<${OpenTrades} c=${c} />`]] : [])] },
     ...SPORT_SECTIONS,
     { key: 'more', label: 'Mehr', tabs: [['more', 'Menü'], ['rules', 'Regeln'],
       ...(!beforeDraft ? [['draft', 'Draft']] : []), ...(c.isAdmin ? [['admin', 'Admin']] : [])] },
@@ -114,7 +115,7 @@ function LeagueShell({ id, tab, sub, sub2, sub3, session }) {
   setLang(SPORT.uiLang?.(c.league) || 'de');   // Sprache der Liga (Sportart-Schicht); wechselt nur bei Bedarf
   const defaultTab = c.league.status === 'drafting' ? 'draft' : 'home';
   const t = tab || defaultTab;
-  const View = { draft: Draft, team: Team, rules: Rules, waiver: Waiver, points: TeamPoints, results: Results,
+  const View = { draft: Draft, team: Team, trade: TradesPage, rules: Rules, waiver: Waiver, points: TeamPoints, results: Results,
     table: Table, admin: Admin, more: More, feedback: Feedback, home: Overview, ...SPORT_VIEWS }[t] || Overview;
   const secs = sections(c);
   const current = secs.find((x) => x.tabs.some(([k]) => k === t))

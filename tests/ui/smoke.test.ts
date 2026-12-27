@@ -273,7 +273,7 @@ describe("Abläufe per Klick (iPhone)", () => {
   it("Tausch anbieten", async () => {
     const L = await mainLeague();
     const before = await count("trades", L);
-    await open(`/league/${L}/team`);
+    await open(`/league/${L}/trade`);
     await page.locator("summary", { hasText: "Neues Angebot" }).click();
     const partner = page.locator("label", { hasText: "Tauschpartner" }).locator("select");
     await partner.selectOption({ index: 1 });
@@ -306,7 +306,7 @@ describe("Abläufe per Klick (iPhone)", () => {
 
   it("Ungleicher Tausch: wer mehr bekommt, wählt beim Angebot, wen er falls nötig entlässt", async () => {
     const L = await mainLeague();
-    await open(`/league/${L}/team`);
+    await open(`/league/${L}/trade`);
     await page.locator("summary", { hasText: "Neues Angebot" }).click();
     await page.locator("label", { hasText: "Tauschpartner" }).locator("select").selectOption({ index: 1 });
     const col = (h: string) => page.locator(".grid2 > div", { has: page.locator("h4", { hasText: h }) }).locator("input[type=checkbox]");
