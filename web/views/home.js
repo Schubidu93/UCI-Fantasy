@@ -6,7 +6,7 @@ import { fmtDate, fmtDateTime, Loading, Msg, q, rpc, sb, useAction, useLoad } fr
 import { SPORT } from '../sport/index.js';
 import { defaultMatchdays } from '../sport/matchdays.js';
 import { createMatchdays } from './admin/matchdays.js';
-import { Choice, NumberChips } from './ui.js';
+import { Choice, NumberChips, TeamBadge } from './ui.js';
 
 // Echter Stand der Liga: Draft geplant/läuft/abgeschlossen, Saison läuft mit aktuellem Spieltag, beendet
 function leagueStatus(l, mds) {
@@ -23,12 +23,22 @@ function leagueStatus(l, mds) {
 
 export function Home({ session }) {
   const leagues = useLoad(() => q(sb.from('managers')
-    .select('team_name, leagues!managers_league_id_fkey(id, name, status, season_start, season_end, gender, draft_at, admin_user)')
+    .select('id, team_name, leagues!managers_league_id_fkey(id, name, status, season_start, season_end, gender, draft_at, admin_user)')
     .eq('user_id', session.user.id)), [session.user.id]);
   const ids = (leagues.data || []).map((m) => m.leagues?.id).filter(Boolean);
   const mds = useLoad(() => (ids.length ? q(sb.from('matchdays').select('league_id,name,starts_on,ends_on').in('league_id', ids).order('starts_on'))
     : Promise.resolve([])), [ids.join()]);
   const unread = useLoad(unreadByLeague, [ids.join()]);
+  // Teams je Liga in der Reihenfolge der Liga (wie in app.js), damit das eigene Logo dieselbe Farbe hat wie in der Liga
+  const teams = useLoad(async () => {
+    if (!ids.length) return {};
+    const rows = await q(sb.from('managers').select('id, league_id, team_name, logo').in('league_id', ids)
+      .order('draft_position', { nullsFirst: false }).order('joined_at'));
+    const by = {};
+    for (const m of rows) (by[m.league_id] ||= { managers: [], managerMap: {} }).managers.push(m);
+    for (const c of Object.values(by)) for (const m of c.managers) c.managerMap[m.id] = m;
+    return by;
+  }, [ids.join()]);
   const champs = useLoad(async () => Object.fromEntries((await rpc('league_champions')).map((x) => [x.league_id, x])), [ids.join()]);
   const [creating, setCreating] = useState(false);
   const [code, setCode] = useState('');
@@ -43,7 +53,8 @@ export function Home({ session }) {
       ? html`<p class="muted">Du bist noch in keiner Liga. Lege eine an oder tritt mit einem Einladungscode bei.</p>`
       : html`<ul class="cards">${leagues.data.filter((m) => m.leagues).map((m) => html`<li key=${m.leagues.id}>
           <a class="card link" href=${`#/league/${m.leagues.id}`}>
-            <span class="row between card-head"><strong>${m.leagues.name}</strong>
+            <span class="row between card-head"><span class="row league-title">${teams.data?.[m.leagues.id]
+              && html`<${TeamBadge} c=${teams.data[m.leagues.id]} id=${m.id} name=${m.team_name} />`}<strong>${m.leagues.name}</strong></span>
               <span class="row card-head-side">
                 ${m.leagues.admin_user === session.user.id && html`<span class="tag admin-tag" title="Du verwaltest diese Liga">Admin</span>`}
                 <${BellBadge} n=${unread.data?.[m.leagues.id] || 0} /></span></span>

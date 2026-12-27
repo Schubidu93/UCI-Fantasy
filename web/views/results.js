@@ -28,11 +28,9 @@ export function Results({ c }) {
 
   return html`<div class="stack">
     <${NextDeadline} c=${c} compact />
-    <div class="row between">
-      <label class="inline">Spieltag
-        <select value=${mdId} onChange=${(e) => { setMdId(e.target.value); setOpen(null); }}>
-          ${started.map((m) => html`<option value=${m.id}>${m.name}</option>`)}
-        </select></label>
+    <div class="stack tight">
+      <div class="md-tabs" role="tablist" aria-label="Spieltag">${started.map((m) => html`<button type="button" role="tab" key=${m.id}
+        aria-selected=${m.id === mdId} class=${m.id === mdId ? 'on' : ''} onClick=${() => { setMdId(m.id); setOpen(null); }}>${m.name}</button>`)}</div>
       ${md && html`<span class="muted small">${fmtDate(md.starts_on)} – ${fmtDate(md.ends_on)} · ${MD_STATUS(md)}</span>`}
     </div>
     ${!pts.data || !details.data ? html`<${Loading} error=${pts.error || details.error} />` : html`

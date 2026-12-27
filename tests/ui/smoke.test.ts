@@ -228,6 +228,7 @@ describe("Oberfläche (iPhone)", () => {
     await page.click(".rider-name");
     await page.waitForTimeout(800);
     expect(await page.locator(".modal, [role=dialog]").count()).toBeGreaterThan(0);
+    if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/profil.png` });
     expect(errors).toEqual([]);
   });
 });
