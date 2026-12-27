@@ -56,7 +56,7 @@
   "web/app.js": "afef7f35225ca1ca",
   "web/i18n.js": "9d4df37ca00ede1d",
   "web/lib.js": "51e4d8e0afb4ce43",
-  "web/style.css": "d97b01ee1e71baf1",
+  "web/style.css": "7776d12c3ecf3242",
   "web/vendor/preact-htm.js": "72284e8e9079c878",
   "web/vendor/supabase.js": "a867edbcfb029370",
   "web/views/admin/fixes.js": "2cc5ad71a5e5fa15",
@@ -84,7 +84,7 @@
   "web/views/results.js": "a62fd998b8e971dc",
   "web/views/share.js": "232b027d5c18f06c",
   "web/views/table.js": "ba05aa3cf0444966",
-  "web/views/team.js": "34fa2e83bd171522",
+  "web/views/team.js": "7d3b202a11fbe994",
   "web/views/teampoints.js": "40f3809c68accf75",
   "web/views/waiver.js": "dcaa3ce88cea4619"
 }

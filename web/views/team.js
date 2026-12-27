@@ -148,6 +148,7 @@ function LeaveLeague({ c }) {
 
 const TRADE_STATUS = { proposed: 'offen', declined: 'abgelehnt',
   cancelled: 'zurückgezogen', vetoed: 'vom Admin rückgängig gemacht', done: 'ausgeführt', failed: 'gescheitert' };
+const TRADE_TAG = { proposed: 'warn', done: 'ok' };
 
 // preset: Person eines anderen Teams aus dem Profil (#/league/<id>/team/trade/<Person>) – öffnet ein Angebot an ihren Besitzer
 function Trades({ c, preset }) {
@@ -172,6 +173,11 @@ function Trades({ c, preset }) {
   const people = (ids) => ids.map((s, i) => html`${i ? ', ' : ''}<button class="linkish" onClick=${() => openRider(s)}>${name(s)}</button>`);
   const withPts = (s) => html`${name(s)} <span class="muted small">${fmtPts(pts[s] || 0)}</span>`;
   const sumPts = (list) => list.reduce((x, s) => x + (pts[s] || 0), 0);
+  // eine Seite des Tauschs: Team, was es abgibt (je Zeile eine Person) und deren Punkte der letzten 12 Monate
+  const TradeSide = ({ team, ids }) => html`<div class="trade-side">
+    <div class="trade-team"><strong>${team}</strong></div>
+    <ul>${ids.map((s) => html`<li key=${s}><button class="linkish" onClick=${() => openRider(s)}>${name(s)}</button></li>`)}</ul>
+    <div class="muted small">${fmtPts(sumPts(ids))} Pkt.</div></div>`;
   const mine = c.active.filter((r) => r.manager_id === c.me.id);
   const myIds = mine.map((r) => r.athlete_id);
   const theirs = c.active.filter((r) => r.manager_id === partner);
@@ -220,13 +226,17 @@ function Trades({ c, preset }) {
       const need = needDrop(t.give_athletes.length, t.take_athletes.length);
       const mineT = t.from_manager === c.me.id || incoming;
       return html`<li key=${t.id} class="stack-sm">
-        <div><strong>${c.managerMap[t.from_manager]?.team_name}</strong> gibt ${people(t.give_athletes)} <span class="muted small">(${fmtPts(sumPts(t.give_athletes))})</span>
-          ↔ <strong>${c.managerMap[t.to_manager]?.team_name}</strong> gibt ${people(t.take_athletes)} <span class="muted small">(${fmtPts(sumPts(t.take_athletes))})</span>
+        <div class="trade">
+          <${TradeSide} team=${c.managerMap[t.from_manager]?.team_name} ids=${t.give_athletes} />
+          <span class="trade-arrow" aria-hidden="true">⇄</span>
+          <${TradeSide} team=${c.managerMap[t.to_manager]?.team_name} ids=${t.take_athletes} />
+        </div>
+        <div>
           ${(t.from_drop?.length || t.to_drop?.length) ? html`<div class="muted small">entlassen: ${people([...(t.from_drop || []), ...(t.to_drop || [])])}</div>` : ''}
           ${t.status === 'proposed' && t.from_drop_options?.length ? html`<div class="muted small">entlässt falls nötig: ${people(t.from_drop_options)}</div>` : ''}
           ${mineT && t.status === 'proposed' && html`<${Balance}
             give=${incoming ? t.take_athletes : t.give_athletes} take=${incoming ? t.give_athletes : t.take_athletes} />`}</div>
-        <div class="row"><span class="tag">${TRADE_STATUS[t.status]}</span>
+        <div class="row"><span class=${`tag ${TRADE_TAG[t.status] || ''}`}>${TRADE_STATUS[t.status]}</span>
           ${t.status === 'failed' && t.note ? html`<span class="muted small">${t.note}</span>` : ''}
           ${incoming && t.status === 'proposed' && html`
             <button class="small primary" onClick=${() => (need ? setAccept({ id: t.id, need, drop: [], exclude: t.take_athletes })
