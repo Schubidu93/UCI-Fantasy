@@ -54,6 +54,6 @@ export const FixedSlot = () => '';
 export function DraftRoster({ c, managerId }) {
   const mine = c.active.filter((r) => r.manager_id === managerId);
   const rows = Array.from({ length: Math.max(c.league.roster_size, mine.length) }, (_, i) => ({ key: i, label: `Platz ${i + 1}`,
-    name: mine[i] && (c.riderMap[mine[i].athlete_id]?.name || mine[i].athlete_id), extra: mine[i]?.price || '' }));
+    id: mine[i]?.athlete_id, name: mine[i] && (c.riderMap[mine[i].athlete_id]?.name || mine[i].athlete_id), extra: mine[i]?.price || '' }));
   return html`<${SlotTiles} rows=${rows} />`;
 }

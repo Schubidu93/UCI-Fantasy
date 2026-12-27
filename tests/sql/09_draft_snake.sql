@@ -32,13 +32,17 @@ select lives_ok($$select draft_tick(league())$$, 'Zeit abgelaufen');
 select ok(exists (select 1 from roster_entries where athlete_id = rider(9) and manager_id <> (select m1 from turn)), 'Automatisch gewählt: oberster Eintrag der Vormerkliste');
 select is((select array_agg(athlete_id order by athlete_id) from draft_queue where league_id = league()), array[rider(8)],
   'Gewählter Sportler fällt aus allen Vormerklisten');
--- restliche Wahlen per Zeitablauf (Vormerkliste, sonst automatisch der beste freie Sportler)
+-- restliche Wahlen per Zeitablauf (Vormerkliste, sonst automatisch der beste freie Sportler) – über die Uhr der Datenbank,
+-- ohne dass jemand den Draft geöffnet hat
 select login(1);
+create temp table vorher as select count(*)::int n from roster_entries where league_id = league();
+select lives_ok($$select _draft_clock()$$, 'Uhr der Datenbank: Uhr noch nicht abgelaufen');
+select is((select count(*)::int from roster_entries where league_id = league()), (select n from vorher), 'Vor Ablauf der Uhr wird nichts gewählt');
 do $$ begin
   for i in 1..20 loop
     exit when (select status from draft_state where league_id = test_support.league()) <> 'running';
     update draft_state set deadline = now() - interval '1 second' where league_id = test_support.league();
-    perform draft_tick(test_support.league());
+    perform _draft_clock();
   end loop;
 end $$;
 select is((select count(*)::int from roster_entries where league_id = league()), 10, 'Beide Kader sind voll (je 5)');

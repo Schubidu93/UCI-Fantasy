@@ -326,6 +326,20 @@ begin
   end loop;
 end $$;
 
+-- Draft-Uhr: abgelaufene Picks bzw. Gebote auch auswerten, wenn niemand den Draft-Raum geöffnet hat
+-- (sonst lösen das die Geräte im Draft-Raum aus, siehe draft_tick); läuft alle 10 Sekunden (pg_cron)
+create or replace function _draft_clock() returns void
+language plpgsql security definer set search_path = public as $$
+declare v uuid;
+begin
+  for v in select league_id from draft_state where status = 'running' and deadline < now() loop
+    begin
+      perform draft_tick(v);
+    exception when others then raise warning 'draft_tick %: %', v, sqlerrm;
+    end;
+  end loop;
+end $$;
+
 create or replace function scheduler_tick() returns void
 language plpgsql security definer set search_path = public as $$
 declare t timestamp := now() at time zone 'Europe/Berlin';
@@ -367,6 +381,10 @@ end $$;
 do $$ begin
   perform cron.schedule(_app('slug') || '-tick', '*/15 * * * *', 'select public.scheduler_tick()');
 exception when others then raise notice 'Zeitplan nicht angelegt: %', sqlerrm;
+end $$;
+do $$ begin
+  perform cron.schedule(_app('slug') || '-draft', '10 seconds', 'select public._draft_clock()');
+exception when others then raise notice 'Draft-Uhr nicht angelegt: %', sqlerrm;
 end $$;
 
 -- Datenabruf über die Supabase-Schnittstelle (Rolle service_role): bis zu 5 Minuten je Abfrage statt der üblichen 8 Sekunden,

@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { DraftReport } from './report.js';
-import { ask, Msg, q, rpc, sb, useAction, useLoad } from '../lib.js';
+import { ask, Msg, openRider, q, rpc, sb, useAction, useLoad } from '../lib.js';
 import { draftGap, pid, rank, RiderCell, selectable, SPORT, usePeopleFilter } from '../sport/index.js';
 import { DraftRoster } from '../sport/lineup.js';
 import { RiderPicker } from './picker.js';
@@ -317,7 +317,7 @@ function DraftRoom({ c }) {
       ${blind && lots[0] && lastBids.length > 0 && html`<p class="muted small">Gebote für ${c.riderMap[lots[0].athlete_id]?.name || lots[0].athlete_id}:
         ${lastBids.map((b, i) => html`${i ? ' · ' : ''}${c.managerMap[b.manager_id]?.team_name} <strong>${b.amount}</strong>`)}</p>`}
       <ul class="list compact">${lots.slice(0, 15).map((l) => html`<li key=${l.id}>
-        <span>${c.riderMap[l.athlete_id]?.name || l.athlete_id}</span>
+        <button type="button" class="linkish" title="Ergebnisse anzeigen" onClick=${() => openRider(l.athlete_id)}>${c.riderMap[l.athlete_id]?.name || l.athlete_id}</button>
         <span class="muted">${l.manager_id ? `${c.managerMap[l.manager_id]?.team_name} · ${l.price}` : 'übersprungen'}</span></li>`)}</ul>
     </section>`}
   </div>`;
@@ -398,7 +398,7 @@ function QueueList({ c, qu }) {
     ${queued.length === 0
       ? html`<p class="muted small">Leer – mit ☆ in der Liste vormerken. Läuft deine Uhr ab, wird der oberste noch freie ${SPORT.one} gewählt, sonst automatisch ${SPORT.autoPick}.</p>`
       : html`<ol class="list compact queue">${queued.map((id, i) => html`<li key=${id}>
-          <span>${c.riderMap[id]?.name || id}</span>
+          <button type="button" class="linkish" title="Ergebnisse anzeigen" onClick=${() => openRider(id)}>${c.riderMap[id]?.name || id}</button>
           <span class="row">
             <button class="small ghost" disabled=${a.busy || i === 0} onClick=${() => qu.move(i, -1)} aria-label="nach oben">↑</button>
             <button class="small ghost" disabled=${a.busy || i === queued.length - 1} onClick=${() => qu.move(i, 1)} aria-label="nach unten">↓</button>
@@ -419,7 +419,8 @@ function SnakeBoard({ c, lots, order, upTo }) {
     <tbody>${Array.from({ length: rounds }, (_, r) => html`<tr key=${r}><td class="num muted">${r + 1}</td>${order.map((m, i) => {
       const p = r * n + (r % 2 === 0 ? i : n - 1 - i) + 1;
       const l = byLot[p];
-      return html`<td class=${`small ${m.id === c.me?.id ? 'me' : ''}`}>${l ? short(l.athlete_id) : html`<span class="muted">${p === upTo ? '…' : ''}</span>`}</td>`;
+      return html`<td class=${`small ${m.id === c.me?.id ? 'me' : ''}`}>${l ? html`<button type="button" class="linkish" title="Ergebnisse anzeigen"
+        onClick=${() => openRider(l.athlete_id)}>${short(l.athlete_id)}</button>` : html`<span class="muted">${p === upTo ? '…' : ''}</span>`}</td>`;
     })}</tr>`)}</tbody></table></div></section>`;
 }
 

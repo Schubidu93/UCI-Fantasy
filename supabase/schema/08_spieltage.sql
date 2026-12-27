@@ -45,7 +45,9 @@ begin
   select * into l from leagues where id = p_league;
   f := coalesce(p_after, case when l.status in ('setup', 'drafting') then greatest(now(), coalesce(l.draft_at, now())) end);
   if f is null then return 0; end if;
-  for md in select * from matchdays where league_id = p_league and not waivers_done and not locked order by starts_on for update loop
+  -- vor dem Draft-Ende auch schon gelaufene Wechsel-Runden (ohne Kader gab es nichts zu entscheiden; Zurücksetzen löscht Anträge)
+  for md in select * from matchdays where league_id = p_league and not locked
+               and (not waivers_done or l.status in ('setup', 'drafting')) order by starts_on for update loop
     if l.transfer_mode = 'waiver_free' and coalesce(md.waiver_deadline, md.deadline) < f + interval '1 day' then
       v_wd := f + interval '1 day';
       v_dl := greatest(md.deadline, v_wd + interval '1 day');
@@ -55,7 +57,7 @@ begin
     else
       exit;                                     -- dieser und alle späteren Spieltage liegen weit genug hinten
     end if;
-    update matchdays set waiver_deadline = v_wd, deadline = v_dl where id = md.id;
+    update matchdays set waiver_deadline = v_wd, deadline = v_dl, waivers_done = false where id = md.id;
     n := n + 1;
     f := v_dl;
   end loop;

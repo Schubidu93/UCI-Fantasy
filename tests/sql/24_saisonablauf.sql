@@ -64,7 +64,8 @@ select ok((select b.waiver_deadline > a.deadline and b.deadline >= b.waiver_dead
 select is(pg_temp.problems(), '{}', 'Vor dem Draft alles stimmig');
 
 -- Draft läuft später als geplant: die schon vergangenen Fristen rücken beim Draft-Ende nach
-update matchdays set waiver_deadline = now() - interval '2 hours', deadline = now() - interval '1 hour' where id = (select id from md where n = 1);
+-- (Wechsel-Runde ist schon gelaufen, z. B. in einem zurückgesetzten Draft)
+update matchdays set waiver_deadline = now() - interval '2 hours', deadline = now() - interval '1 hour', waivers_done = true where id = (select id from md where n = 1);
 select lives_ok($$select start_draft(league())$$, 'Draft startet');
 select is(process_due(league()), 0, 'Während des Drafts wird keine Frist abgearbeitet');
 do $$ begin
