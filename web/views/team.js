@@ -35,7 +35,7 @@ export function Team({ c, sub, sub2 }) {
       : html`<${Roster} c=${c} managerId=${mid} points=${pts.data} />`}
     ${!showNow && isMe && c.league.scoring_mode === 'lineup' && html`<${Lineup} c=${c} />`}
     ${m && html`<${ManagerProfile} c=${c} managerId=${mid} key=${mid} />`}
-    ${isMe && html`<${TeamName} c=${c} />`}
+    ${isMe && html`<${TeamName} c=${c} open=${sub === 'logo'} />`}
     ${isMe && !c.isAdmin && html`<${LeaveLeague} c=${c} />`}
   </div>`;
 }
@@ -130,10 +130,13 @@ function MatchdayRoster({ c, managerId, md, points }) {
   </section>`;
 }
 
-function TeamName({ c }) {
+// open: aus Mehr → „Teamname und Logo“ (#/league/<id>/team/logo) gleich aufgeklappt und sichtbar
+function TeamName({ c, open }) {
   const [name, setName] = useState(c.me.team_name);
   const a = useAction();
-  return html`<details class="card"><summary>Teamname und Logo ändern</summary>
+  const ref = useRef(null);
+  useEffect(() => { if (open && ref.current) { ref.current.open = true; ref.current.scrollIntoView({ block: 'start' }); } }, [open]);
+  return html`<details class="card" ref=${ref}><summary>Teamname und Logo ändern</summary>
     <form class="row" onSubmit=${(e) => { e.preventDefault(); a.run(async () => { await rpc('set_team_name', { p_league: c.league.id, p_team_name: name }); c.reload(); }, 'Gespeichert.'); }}>
       <input aria-label="Teamname" value=${name} onInput=${(e) => setName(e.target.value)} /><button disabled=${a.busy}>Speichern</button>
     </form><${Msg} msg=${a.msg} />

@@ -178,6 +178,22 @@ describe("Oberfläche (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Wettkämpfe: Filter aufklappen, einer zählt mit, Zurücksetzen leert", async () => {
+    await open("/");
+    const league = (await links('a[href^="#/league/"]'))[0];
+    await open(`${league}/races`);
+    const more = page.locator(".filter-bar .filter-more");
+    await more.click();
+    expect(await page.locator(".filter-panel").count()).toBe(1);
+    const sel = page.locator(".filter-panel select").first();
+    await sel.selectOption({ index: 2 });
+    await expect.poll(() => more.innerText()).toMatch(/Filter · \d/);
+    if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/filter.png` });
+    await page.locator("button", { hasText: "Filter zurücksetzen" }).click();
+    await expect.poll(() => more.innerText()).toMatch(/^\s*Filter\s*$/);
+    expect(errors).toEqual([]);
+  });
+
   it("Spieltage: Team antippen zeigt seine Punkte, nochmal antippen schließt", async () => {
     await open("/");
     const league = (await links('a[href^="#/league/"]'))[0];
@@ -325,8 +341,9 @@ describe("Abläufe per Klick (iPhone)", () => {
     const L = await mainLeague();
     const logo = async () => (await sql<{ logo: string | null }>(
       "select m.logo from managers m join auth.users u on u.id = m.user_id where m.league_id = $1 and u.email like 'alice%'", [L]))[0]?.logo;
-    await open(`/league/${L}/team`);
-    await page.locator("summary", { hasText: "Teamname und Logo" }).click();
+    await open(`/league/${L}/more`);
+    await page.locator(".menu-item", { hasText: "Teamname und Logo" }).click();   // Mehr → gleich aufgeklappt
+    await expect.poll(() => page.locator(".logo-grid button").count()).toBeGreaterThan(5);
     await page.locator(".logo-grid button[aria-label=blitz]").click();
     await expect.poll(logo).toMatch(/^sym:blitz:\d+$/);
     await page.locator(".logo-colors button[aria-label='Farbe 4']").click();

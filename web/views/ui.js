@@ -1,6 +1,6 @@
 // Gestaltungs-Bausteine für alle Seiten: Team-Kürzel mit Farbe, Medaillen, Auf-/Abstieg, Linien-Symbole, Ranglisten-Zeilen
 // Erwartet den Liga-Kontext c (managers, me). Ohne gewähltes Logo (managers.logo) entstehen Farbe und Kürzel aus dem Team.
-import { html } from '../vendor/preact-htm.js';
+import { html, useState } from '../vendor/preact-htm.js';
 import { fmtPts } from '../lib.js';
 import { SPORT_LOGOS } from '../sport/logos.js';
 
@@ -89,6 +89,7 @@ const ICONS = {
   season: '<path d="M4 21V4M4 4h12l-2 4 2 4H4"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/>',
   home: '<path d="M3 11 12 4l9 7M5 10v10h14V10"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
@@ -114,6 +115,21 @@ export const NumberChips = ({ label, value, chips, min, max, onChange, disabled 
   <div class="num-chip-row" role="group" aria-label=${label}>${chips.map((n) => html`<button type="button" key=${n} class=${`num-chip ${+value === n ? 'on' : ''}`}
     disabled=${disabled} onClick=${() => onChange(String(n))}>${n}</button>`)}</div>
 </div>`;
+
+/** Filterleiste: wischbare Knöpfe für die häufigsten Filter, dahinter „Filter · n“ für den Rest (aufklappbar, mit Zurücksetzen).
+ *  search = Suchfeld (daneben der Knopf), chips = [{ key, label, on, onClick }], count = Zahl der aktiven Filter im aufklappbaren Teil */
+export function FilterBar({ search, chips, count, onReset, children }) {
+  const [open, setOpen] = useState(false);
+  return html`<div class="filter-bar">
+    <div class="filter-top">${search}
+      <button type="button" class=${`filter-more ${count ? 'on' : ''}`} aria-expanded=${open} onClick=${() => setOpen(!open)}>
+        <${Ico} name="filter" /> ${count ? `Filter · ${count}` : 'Filter'}</button></div>
+    ${chips.length > 0 && html`<div class="md-tabs" role="group" aria-label="Schnellfilter">${chips.map((x) => html`<button type="button" key=${x.key}
+        class=${x.on ? 'on' : ''} aria-pressed=${!!x.on} onClick=${x.onClick}>${x.label}</button>`)}</div>`}
+    ${open && html`<div class="filter-panel">${children}
+      ${count > 0 && html`<button type="button" class="ghost small" onClick=${onReset}>Filter zurücksetzen</button>`}</div>`}
+  </div>`;
+}
 
 /** Kennzahlen nebeneinander: [[Wert, Bezeichnung], …] */
 export const StatTiles = ({ items }) => html`<div class="stat-tiles">${items.filter(Boolean).map(([v, l]) => html`<div key=${l}>
