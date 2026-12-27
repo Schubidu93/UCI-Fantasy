@@ -350,14 +350,22 @@ describe("Abläufe per Klick (iPhone)", () => {
     await c.query("select start_draft($1)", [L]);
     await c.end();
 
-    // im Draft-Raum: Vormerkliste und Draft-Board
+    // im Draft-Raum: Reiter Auswahl (Filter wie bei freien Personen), Vormerkliste, Kader, Board
     await page.goto("about:blank");
     await open(`/league/${L}/draft`);
-    await expect.poll(() => page.locator(".queue li").count()).toBe(1);
-    expect(await page.locator(".board").count()).toBe(1);
-    expect(await page.locator(".draft .filters select").count()).toBeGreaterThan(0);   // Filter wie bei freien Personen
+    const tab = (name: string) => page.locator(".draft-tabs a", { hasText: name }).click();
+    await expect.poll(() => page.locator(".draft .filters select").count()).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/snake-draft.png` });
+    await tab("Merkliste");
+    await expect.poll(() => page.locator(".queue li").count()).toBe(1);
+    await tab("Kader");
+    await expect.poll(() => page.locator(".draft-roster").count()).toBe(1);
+    await tab("Board");
+    await expect.poll(() => page.locator(".board").count()).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/snake-draft-board.png` });
+    await tab("Wählen");
     const choose = page.locator(".picker button", { hasText: "Wählen" }).first();
     await choose.click();
     await expect.poll(() => page.locator(".confirm-pick").innerText()).toContain("draften?");
