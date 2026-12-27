@@ -1,9 +1,7 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { draftCosts, fmtDate, fmtPts, Loading, rpc, useLoad } from '../lib.js';
 import { ShareButton } from './share.js';
-
-const COLORS = ['#2a6fdb', '#e8590c', '#2f9e44', '#c2255c', '#7048e8', '#0c8599', '#f08c00', '#5c940d',
-  '#d6336c', '#1971c2', '#e67700', '#087f5b', '#9c36b5', '#c92a2a', '#364fc7', '#66a80f', '#a61e4d', '#0b7285', '#5f3dc4', '#862e9c'];
+import { RankList, rankTrend, teamColor } from './ui.js';
 
 export function Table({ c }) {
   const table = useLoad(() => rpc('league_table', { p_league: c.league.id }), [c.league.id]);
@@ -19,8 +17,10 @@ export function Table({ c }) {
   const faab = c.league.waiver_mode === 'faab';   // Budget zählt nach dem Draft nur noch für FAAB-Gebote
   const sum = (mid, md) => pts.data.filter((p) => p.manager_id === mid && p.matchday_id === md).reduce((s, p) => s + Number(p.points), 0);
 
-  const Team = ({ r }) => html`${r.team_name}${r.manager_id === champ.data?.champion ? html` <span title="Meister">🏆</span>`
-    : r.manager_id === champ.data?.defender ? html` <span title="Titelverteidiger">🏆</span>` : ''}`;
+  const cupTag = (r) => (r.manager_id === champ.data?.champion ? html` <span title="Meister">🏆</span>`
+    : r.manager_id === champ.data?.defender ? html` <span title="Titelverteidiger">🏆</span>` : '');
+  const Team = ({ r }) => html`${r.team_name}${cupTag(r)}`;
+  const trend = rankTrend(table.data, pts.data, c.matchdays);
   const empty = !c.matchdays.some((m) => m.starts_on <= new Date().toISOString().slice(0, 10));
   // Teilen-Bild: Gesamttabelle bzw. letzter laufender oder abgeschlossener Spieltag
   const cup = (r) => (r.manager_id === champ.data?.champion || r.manager_id === champ.data?.defender ? ' 🏆' : '');
@@ -41,7 +41,7 @@ export function Table({ c }) {
       ? `Die Tabelle füllt sich ab dem ersten Spieltag (${c.matchdays[0].name}, ab ${fmtDate(c.matchdays[0].starts_on)}).`
       : 'Noch keine Spieltage angelegt – ohne Spieltage gibt es keine Punkte.'}${!c.matchdays.length && c.isAdmin ? html` <a href=${`#/league/${c.league.id}/admin`}>Spieltage anlegen →</a>` : ''}</p>`}
     <section class="card">
-      <div class="row between"><h2>Tabelle</h2>
+      <div class="row between"><h3>Tabelle</h3>
         <div class="seg small">
           <button class=${view === 'total' ? 'active' : ''} onClick=${() => setView('total')}>Gesamt</button>
           ${duel && html`<button class=${view === 'duel' ? 'active' : ''} onClick=${() => setView('duel')}>Duelle</button>`}
@@ -56,13 +56,8 @@ export function Table({ c }) {
       </table>
       <p class="muted small">Duelle je Spieltag: Sieg 3, Unentschieden 1 Punkt. Gleichstand: zuerst mehr Gesamtpunkte, dann Spieltagssiege.</p>`
       : view === 'duel' ? html`<${Duels} c=${c} duels=${duels.data} />`
-      : view === 'total' ? html`<table class="tbl">
-        <thead><tr><th>#</th><th>Team</th><th class="num">Punkte</th><th class="num" title="Spieltagssiege">Siege</th>
-          <th class="num" title="bester Spieltag">Bester</th>${faab && html`<th class="num" title="Restbudget für FAAB-Gebote">Budget</th>`}</tr></thead>
-        <tbody>${table.data.map((r) => html`<tr key=${r.manager_id} class=${r.manager_id === c.me?.id ? 'me' : ''}>
-          <td>${r.position}</td><td><${Team} r=${r} /></td><td class="num"><strong>${fmtPts(r.total)}</strong></td>
-          <td class="num">${r.matchday_wins}</td><td class="num">${fmtPts(r.best_matchday)}</td>${faab && html`<td class="num">${c.managerMap[r.manager_id]?.budget_left}</td>`}</tr>`)}</tbody>
-      </table>
+      : view === 'total' ? html`<${RankList} c=${c} rows=${table.data} trend=${trend} extra=${cupTag}
+        sub=${(r) => `${r.matchday_wins} ${r.matchday_wins === 1 ? 'Sieg' : 'Siege'} · bester ${fmtPts(r.best_matchday)}${faab ? ` · Budget ${c.managerMap[r.manager_id]?.budget_left}` : ''}`} />
       <p class="muted small">Gleichstand: zuerst mehr Spieltagssiege, dann höchster Einzelspieltag${draftCosts(c.league) ? ', dann weniger ausgegebenes Budget' : ''}.</p>`
       : html`<div class="scroll-x"><table class="tbl">
         <thead><tr><th>Team</th>${mds.map((m) => html`<th class="num">${m.name}</th>`)}</tr></thead>
@@ -109,9 +104,9 @@ function Duels({ c, duels }) {
 // Kumulierte Punkte pro Spieltag als Linien
 function Chart({ c, teams, mds, sum }) {
   const W = 640, H = 260, P = { l: 44, r: 12, t: 12, b: 28 };
-  const series = teams.map((t, i) => {
+  const series = teams.map((t) => {
     let acc = 0;
-    return { t, color: COLORS[i % COLORS.length], pts: [0, ...mds.map((m) => (acc += sum(t.manager_id, m.id)))] };
+    return { t, color: teamColor(c, t.manager_id), pts: [0, ...mds.map((m) => (acc += sum(t.manager_id, m.id)))] };
   });
   const max = Math.max(1, ...series.flatMap((s) => s.pts));
   const x = (i) => P.l + (i * (W - P.l - P.r)) / Math.max(1, mds.length);

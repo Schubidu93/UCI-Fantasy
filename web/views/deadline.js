@@ -2,8 +2,19 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { fmtDate, fmtUntil } from '../lib.js';
 import { SPORT } from '../sport/index.js';
+import { Ico } from './ui.js';
 
 export const fmtDeadline = (d) => fmtUntil(d, { weekday: true });
+
+// Countdown als Kästchen: Tage und Stunden, unter einem Tag Stunden und Minuten
+export function Countdown({ to }) {
+  const ms = new Date(to) - Date.now();
+  if (ms <= 0) return html`<span class="tag warn">abgelaufen</span>`;
+  const min = Math.floor(ms / 60000), h = Math.floor(min / 60), days = Math.floor(h / 24);
+  const parts = days >= 1 ? [[days, days === 1 ? 'Tag' : 'Tage'], [String(h % 24).padStart(2, '0'), 'Std']]
+    : [[h, 'Std'], [String(min % 60).padStart(2, '0'), 'Min']];
+  return html`<span class="countdown" title=${untilText(to)}>${parts.map(([v, u]) => html`<span key=${u}>${v}<small>${u}</small></span>`)}</span>`;
+}
 
 // „in 3 Tagen 4 Std.“ / „in 45 Min.“
 export function untilText(d) {
@@ -52,11 +63,12 @@ export function NextDeadline({ c, compact }) {
   ];
   return html`<section class="card deadline">
     <div class="deadline-head">
-      <span class="deadline-icon" aria-hidden="true">⏰</span>
-      <div>
+      <span class="deadline-icon" aria-hidden="true"><${Ico} name="clock" /></span>
+      <div class="deadline-text">
         <div class="muted small">${two && phase === 'free' ? 'Freie Phase läuft' : two ? `${SPORT.waiver}-Runde läuft` : 'Nächster Stichtag'} · für ${md.name} (${fmtDate(md.starts_on)} – ${fmtDate(md.ends_on)})</div>
-        <div class="deadline-time">${two && phase === 'waiver' ? `${SPORT.waiver} bis ` : two ? 'Frei bis ' : 'bis '}${fmtDeadline(next)} <span class="tag warn">${untilText(next)}</span></div>
+        <div class="deadline-time">${two && phase === 'waiver' ? `${SPORT.waiver} bis ` : two ? 'Frei bis ' : 'bis '}${fmtDeadline(next)}</div>
       </div>
+      <${Countdown} to=${next} />
     </div>
     ${!compact && html`<ol class="small phase-list">${steps.map(([t, when, what, active]) => html`<li class=${active ? 'active' : ''}>
         <strong>${t}</strong> <span class="muted">${when}</span><br />${what}</li>`)}</ol>
