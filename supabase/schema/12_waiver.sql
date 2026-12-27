@@ -174,6 +174,7 @@ begin
     end if;
     update matchdays set waiver_deadline = _default_waiver_deadline(p_league, m.starts_on, m.id) where id = m.id;
   end loop;
+  perform _fit_deadlines(p_league);
 end $$;
 
 create or replace function _process_waivers(p_md uuid) returns void

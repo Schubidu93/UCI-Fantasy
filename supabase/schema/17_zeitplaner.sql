@@ -336,6 +336,10 @@ begin
   exception when others then raise warning 'process_due: %', sqlerrm;
   end;
   begin
+    perform _fit_deadlines(id) from leagues where status in ('setup', 'drafting');   -- Fristen bis zum Draft nachziehen
+  exception when others then raise warning '_fit_deadlines: %', sqlerrm;
+  end;
+  begin
     perform _check_offers(null);                   -- hinfällige Angebote/Anträge beenden, Tauschangebote nach 14 Tagen verfallen
   exception when others then raise warning '_check_offers: %', sqlerrm;
   end;

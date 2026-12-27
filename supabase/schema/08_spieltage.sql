@@ -34,6 +34,34 @@ begin
   return least(v, v_lock);
 end $$;
 
+-- Fristen nie vor dem Draft (Kader gibt es erst danach): liegt die Waiver-Runde oder der Stichtag eines offenen Spieltags
+-- vor p_after (ohne Angabe: geplanter Draft bzw. jetzt, solange die Liga noch nicht läuft), rücken sie nach –
+-- Waiver-Runde einen Tag nach dem Draft, Stichtag einen Tag danach (ohne freie Phase: Stichtag einen Tag nach dem Draft).
+-- Folgende Spieltage rücken in derselben Reihenfolge nach, solange sie davon betroffen sind. Liefert die Zahl der Spieltage.
+create or replace function _fit_deadlines(p_league uuid, p_after timestamptz default null) returns int
+language plpgsql security definer set search_path = public as $$
+declare l leagues; md matchdays; f timestamptz; v_wd timestamptz; v_dl timestamptz; n int := 0;
+begin
+  select * into l from leagues where id = p_league;
+  f := coalesce(p_after, case when l.status in ('setup', 'drafting') then greatest(now(), coalesce(l.draft_at, now())) end);
+  if f is null then return 0; end if;
+  for md in select * from matchdays where league_id = p_league and not waivers_done and not locked order by starts_on for update loop
+    if l.transfer_mode = 'waiver_free' and coalesce(md.waiver_deadline, md.deadline) < f + interval '1 day' then
+      v_wd := f + interval '1 day';
+      v_dl := greatest(md.deadline, v_wd + interval '1 day');
+    elsif l.transfer_mode <> 'waiver_free' and md.deadline < f + interval '1 day' then
+      v_wd := null;
+      v_dl := f + interval '1 day';
+    else
+      exit;                                     -- dieser und alle späteren Spieltage liegen weit genug hinten
+    end if;
+    update matchdays set waiver_deadline = v_wd, deadline = v_dl where id = md.id;
+    n := n + 1;
+    f := v_dl;
+  end loop;
+  return n;
+end $$;
+
 -- alte Signatur ohne Waiver-Frist entfernen (sonst ist der Aufruf mehrdeutig)
 drop function if exists upsert_matchday(uuid, uuid, text, date, date, timestamptz);
 create or replace function upsert_matchday(p_league uuid, p_id uuid, p_name text, p_start date, p_end date,
@@ -59,6 +87,7 @@ begin
      where id = p_id;
     v := p_id;
   end if;
+  perform _fit_deadlines(p_league);              -- vor dem Draft: Fristen nicht vor den Draft legen
   return v;
 exception when exclusion_violation then
   raise exception 'Spieltage dürfen sich nicht überlappen.';
