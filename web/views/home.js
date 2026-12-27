@@ -114,7 +114,7 @@ function CreateLeague({ onCancel }) {
 
 // Gemeinsame Felder für "Liga anlegen" und Admin-Einstellungen.
 // locked = nach dem Draft: nur noch Wertungsmodus, Transfers, Waiver-Modus, Saisonende änderbar.
-export function LeagueSettingsFields({ f, set, locked }) {
+export function LeagueSettingsFields({ f, set, locked, squadLocked = locked }) {
   const modes = Object.fromEntries(DRAFT_MODES.map(([k, t]) => [k, t]));
   return html`<fieldset class="grid2 compact">
     <label>Wertung
@@ -122,7 +122,7 @@ export function LeagueSettingsFields({ f, set, locked }) {
         ${GENDER_OPTIONS.map(([k, label]) => html`<option value=${k}>${label}</option>`)}
       </select></label>
     <label>Anzahl Mitspieler (2–20)<input type="number" min="2" max="20" value=${f.max_managers} onInput=${set('max_managers')} disabled=${locked} /></label>
-    <${SquadFields} f=${f} set=${set} locked=${locked} />
+    <${SquadFields} f=${f} set=${set} locked=${locked} squadLocked=${squadLocked} />
     <label>Draft-Modus
       <select value=${f.draft_mode} onChange=${set('draft_mode')} disabled=${locked}>
         ${DRAFT_MODE_ORDER.map((k) => html`<option value=${k}>${k === 'blind' ? 'Blind-Auktion (verdeckt)' : modes[k]}</option>`)}

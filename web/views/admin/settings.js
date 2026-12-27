@@ -9,6 +9,9 @@ import { SPORT } from '../../sport/index.js';
 export function Settings({ c }) {
   const l = c.league;
   const locked = l.status !== 'setup';
+  // Kadergröße und Positionen: nach dem Draft noch bis zum ersten Stichtag (vorher hat nichts gezählt)
+  const started = c.matchdays.some((m) => m.locked || new Date(m.deadline) <= new Date());
+  const squadLocked = locked && (l.status !== 'active' || started);
   const [f, setF] = useState({ table_mode: l.table_mode, ...settingsInit(l) });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const a = useAction();
@@ -16,9 +19,9 @@ export function Settings({ c }) {
     e.preventDefault();
     const s = { name: f.name, scoring_mode: f.scoring_mode, waiver_mode: f.waiver_mode, transfer_mode: f.transfer_mode, season_end: f.season_end,
       ...(f.table_mode !== l.table_mode ? { table_mode: f.table_mode } : {}),
-      ...settingsPayload(f, { locked }) };
+      ...settingsPayload(f, { locked, squadLocked }), ...(squadLocked ? {} : { roster_size: +f.roster_size }) };
     if (!locked) Object.assign(s, {
-      max_managers: +f.max_managers, roster_size: +f.roster_size,
+      max_managers: +f.max_managers,
       draft_mode: f.draft_mode, draft_order: f.draft_order, bid_seconds: +f.bid_seconds, gender: f.gender, season_start: f.season_start,
     });
     a.run(async () => { await rpc('update_league_settings', { p_league: l.id, p_settings: s }); c.reload(); }, 'Gespeichert.');
@@ -26,7 +29,9 @@ export function Settings({ c }) {
   return html`<section class="card">
     <form class="stack" onSubmit=${save}>
       <label>Name der Liga<input value=${f.name} onInput=${set('name')} /></label>
-      <${LeagueSettingsFields} f=${f} set=${set} locked=${locked} />
+      <${LeagueSettingsFields} f=${f} set=${set} locked=${locked} squadLocked=${squadLocked} />
+      ${locked && !squadLocked && html`<p class="muted small">Bis zum ersten Stichtag kannst du noch Kadergröße und Aufstellung ändern. Kein Team darf dabei zu viele ${SPORT.many} haben;
+        gesetzte Aufstellungen werden zurückgesetzt.</p>`}
       ${locked && html`<p class="muted small">Nach dem Draft sind nur noch Wertungsmodus (gilt ab dem nächsten Stichtag), Transfers, ${SPORT.waiver}-Modus, Saisonende und – bis zum ersten Spieltag – die Tabelle änderbar.
         Beim Wechsel der Transfers werden die Standardfristen künftiger Spieltage neu gesetzt.</p>`}
       <div class="row"><button class="primary" disabled=${a.busy}>Speichern</button></div>
@@ -72,7 +77,7 @@ function ResetDraft({ c }) {
     && a.run(async () => { await rpc('reset_draft', { p_league: c.league.id }); c.reload(); location.hash = `#/league/${c.league.id}/draft`; });
   return html`<details class="danger-zone"><summary>Draft zurücksetzen</summary>
     <p class="small">Löscht alle Picks, Gebote und Kader. Die Liga steht danach wieder vor dem Draft, du legst einen neuen Termin fest.
-      Alle Mitspieler bekommen eine Mitteilung. Nur möglich, solange noch kein Stichtag vorbei ist und kein Tausch oder ${SPORT.waiver}-Antrag ausgewertet wurde.</p>
+      Alle Mitspieler bekommen eine Mitteilung. Nur möglich bis zum ersten Stichtag; Tausche und ${SPORT.waiver} seit dem Draft werden mit gelöscht.</p>
     <button class="danger" disabled=${a.busy} onClick=${reset}>Draft zurücksetzen</button>
     <${Msg} msg=${a.msg} /></details>`;
 }
