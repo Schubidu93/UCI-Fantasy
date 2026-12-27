@@ -166,6 +166,7 @@ function DraftRoom({ c }) {
   const [amount, setAmount] = useState('');
   const [sealed, setSealed] = useState(null);      // Blind-Auktion: eigenes verdecktes Gebot
   const [lastBids, setLastBids] = useState([]);    // Blind-Auktion: offengelegte Gebote der letzten Versteigerung
+  const [tab, setTab] = useState('managers');      // Reiter unter dem Los
   const a = useAction();
   const lastLot = useRef(null);
   const blind = c.league.draft_mode === 'blind';
@@ -243,6 +244,7 @@ function DraftRoom({ c }) {
   const asAdmin = (r, action) => myTurn || adminConfirm(r, nominatorName, action);
   const drafted = new Set(lots.map((l) => l.athlete_id));
   const free = c.people.filter((r) => !c.owner[pid(r)] && !r.inactive && selectable(r, c.league));
+  const tabs = [['managers', 'Manager'], ...(me ? [['roster', 'Mein Kader']] : []), ['lots', 'Zuschläge']];
 
   return html`<div class="draft">
     <section class="card auction">
@@ -295,28 +297,29 @@ function DraftRoom({ c }) {
       <${Msg} msg=${a.msg} />
     </section>
 
-    <section class="card">
+    <${Tabs} tabs=${tabs} value=${tab} onChange=${setTab} />
+    ${tab === 'managers' && html`<section class="card">
       <h3>Manager</h3>
       <table class="tbl">
         <thead><tr><th>Team</th><th class="num">Budget</th><th class="num">Plätze frei</th><th class="num">Max.</th></tr></thead>
         <tbody>${c.managers.map((m) => html`<tr key=${m.id} class=${m.id === me?.id ? 'me' : ''}>
           <td>${m.team_name}</td><td class="num">${m.budget_left}</td><td class="num">${open(m)}</td><td class="num">${maxBid(m)}</td></tr>`)}</tbody>
       </table>
-    </section>
+    </section>`}
 
-    ${me && html`<section class="card">
+    ${tab === 'roster' && me && html`<section class="card">
       <h3>Mein Kader</h3>
       <${DraftRoster} c=${c} managerId=${me.id} />
     </section>`}
 
-    <section class="card">
+    ${tab === 'lots' && html`<section class="card">
       <h3>Letzte Zuschläge</h3>
       ${blind && lots[0] && lastBids.length > 0 && html`<p class="muted small">Gebote für ${c.riderMap[lots[0].athlete_id]?.name || lots[0].athlete_id}:
         ${lastBids.map((b, i) => html`${i ? ' · ' : ''}${c.managerMap[b.manager_id]?.team_name} <strong>${b.amount}</strong>`)}</p>`}
       <ul class="list compact">${lots.slice(0, 15).map((l) => html`<li key=${l.id}>
         <span>${c.riderMap[l.athlete_id]?.name || l.athlete_id}</span>
         <span class="muted">${l.manager_id ? `${c.managerMap[l.manager_id]?.team_name} · ${l.price}` : 'übersprungen'}</span></li>`)}</ul>
-    </section>
+    </section>`}
   </div>`;
 }
 
@@ -420,6 +423,12 @@ function SnakeBoard({ c, lots, order, upTo }) {
     })}</tr>`)}</tbody></table></div></section>`;
 }
 
+// Reiter im Draft-Raum (unter dem aktuellen Pick bzw. Los): eine Ansicht statt alles untereinander
+function Tabs({ tabs, value, onChange }) {
+  return html`<nav class="subnav draft-tabs" aria-label="Draft-Bereiche">${tabs.map(([k, label]) => html`<a href="#" key=${k}
+    class=${k === value ? 'active' : ''} onClick=${(e) => { e.preventDefault(); onChange(k); }}>${label}</a>`)}</nav>`;
+}
+
 // Snake-Draft: Reihenfolge 1…n, dann n…1, usw.
 function snakeManager(order, pick) {
   const n = order.length;
@@ -450,6 +459,11 @@ function SnakeRoom({ c, d, lots, remaining, load }) {
   const pick = (r) => { setPending(null); a.run(async () => { await rpc('draft_snake_pick', { p_league: L, p_rider: pid(r) }); await load(); }); };
   const qu = useQueue(c, d.lot_no);
   const { queued, mark } = qu;
+  // unter dem Pick: Reiter statt alles untereinander
+  const [tab, setTab] = useState('pick');
+  const mine = me ? c.active.filter((r) => r.manager_id === me.id).length : 0;
+  const tabs = [['pick', 'Wählen'], ...(me ? [['queue', `Merkliste (${queued.length})`], ['roster', `Kader ${mine}/${c.league.roster_size}`]] : []), ['board', 'Board']];
+  const canPick = (myTurn || c.isAdmin) && d.status === 'running';
 
   return html`<div class="draft">
     <section class="card auction">
@@ -469,41 +483,39 @@ function SnakeRoom({ c, d, lots, remaining, load }) {
           ${d.status === 'paused' ? '⏸' : remaining !== null ? Math.ceil(remaining) : ''}
         </div>
       </div>
-      ${(myTurn || c.isAdmin) && d.status === 'running'
+      ${canPick
         ? html`<p class="muted small">${myTurn ? `Wähle deinen ${SPORT.oneAcc}.` : `Admin-Modus: Du bist nicht dran – ein Pick hier geht an ${picker?.team_name}.`}${" "}
-            Läuft die Uhr ab, wird der oberste noch freie ${SPORT.one} deiner Vormerkliste gewählt, sonst automatisch ${SPORT.autoPick}.</p>
-          ${pending
-            ? html`<div class="confirm-pick">
-                <p>${myTurn ? '' : html`<strong>Admin-Modus:</strong> `}<strong>${pending.name}</strong>${myTurn ? ' draften?' : ` für ${picker?.team_name} draften?`}</p>
-                ${gap && html`<p class="small"><span class="tag warn">Achtung</span> Passt auf keine offene Position mehr (offen: ${gap.join(', ')}).
-                  Am Ende bliebe in der Aufstellung eine Position leer.</p>`}
-                <div class="row"><button class="primary" disabled=${a.busy} onClick=${() => pick(pending)}>${gap ? 'Trotzdem draften' : 'Ja, draften'}</button>
-                  <button class="ghost" onClick=${() => setPending(null)}>Nein</button></div>
-              </div>`
-            : html`<div class="filters">${filters}</div>
-              <${RiderPicker} people=${shown} limit=${40} action="Wählen" onPick=${setPending} marked=${queued} onMark=${me && mark} />`}`
+            Läuft die Uhr ab, wird der oberste noch freie ${SPORT.one} deiner Vormerkliste gewählt, sonst automatisch ${SPORT.autoPick}.</p>`
         : html`<p class="muted">Warte auf den Pick von ${picker?.team_name} …</p>
-          ${me && html`<p class="muted small">Bis du dran bist, kannst du ${SPORT.many} vormerken (☆). Läuft deine Uhr ab, wird der oberste noch freie gewählt.</p>
-            <div class="filters">${filters}</div>
-            <${RiderPicker} people=${shown} limit=${40} marked=${queued} onMark=${mark} />`}`}
+          ${me && html`<p class="muted small">Bis du dran bist, kannst du ${SPORT.many} vormerken (☆). Läuft deine Uhr ab, wird der oberste noch freie gewählt.</p>`}`}
+      ${pending && html`<div class="confirm-pick">
+          <p>${myTurn ? '' : html`<strong>Admin-Modus:</strong> `}<strong>${pending.name}</strong>${myTurn ? ' draften?' : ` für ${picker?.team_name} draften?`}</p>
+          ${gap && html`<p class="small"><span class="tag warn">Achtung</span> Passt auf keine offene Position mehr (offen: ${gap.join(', ')}).
+            Am Ende bliebe in der Aufstellung eine Position leer.</p>`}
+          <div class="row"><button class="primary" disabled=${a.busy} onClick=${() => pick(pending)}>${gap ? 'Trotzdem draften' : 'Ja, draften'}</button>
+            <button class="ghost" onClick=${() => setPending(null)}>Nein</button></div>
+        </div>`}
       <${Msg} msg=${a.msg} />
     </section>
 
-    <section class="card">
+    <${Tabs} tabs=${tabs} value=${tab} onChange=${setTab} />
+    ${tab === 'pick' && html`<section class="card">
+      <div class="filters">${filters}</div>
+      <${RiderPicker} people=${shown} limit=${40} action=${canPick ? 'Wählen' : null} onPick=${canPick ? (r) => { setPending(r); window.scrollTo?.(0, 0); } : null}
+        marked=${queued} onMark=${me && mark} />
+    </section>`}
+    ${tab === 'queue' && me && html`<${QueueList} c=${c} qu=${qu} />`}
+    ${tab === 'roster' && me && html`<section class="card">
+      <h3>Mein Kader (${mine}/${c.league.roster_size})</h3>
+      <${DraftRoster} c=${c} managerId=${me.id} />
+    </section>`}
+    ${tab === 'board' && html`<section class="card">
       <h3>Nächste Picks</h3>
       <ol class="list compact">${next.map(([p, m]) => html`<li key=${p}><span>${m?.team_name}${m?.id === me?.id ? ' (du)' : ''}</span>
         <span class="muted">Pick ${p}</span></li>`)}</ol>
       ${next.length === 0 && html`<p class="muted small">Letzter Pick.</p>`}
     </section>
-
-    ${me && html`<${QueueList} c=${c} qu=${qu} />`}
-
-    ${me && html`<section class="card">
-      <h3>Mein Kader (${c.active.filter((r) => r.manager_id === me.id).length}/${c.league.roster_size})</h3>
-      <${DraftRoster} c=${c} managerId=${me.id} />
-    </section>`}
-
-    <${SnakeBoard} c=${c} lots=${lots} order=${order} upTo=${d.lot_no} />
+    <${SnakeBoard} c=${c} lots=${lots} order=${order} upTo=${d.lot_no} />`}
   </div>`;
 }
 
