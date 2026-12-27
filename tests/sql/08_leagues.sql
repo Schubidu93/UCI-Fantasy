@@ -37,7 +37,7 @@ select login(5);
 select ok(is_admin((select id from nl)), 'Neuer Admin hat die Rechte');
 -- nach dem Draft (Liga A ist aktiv)
 select login(1);
-select throws_ok($$select update_league_settings(league(), '{"roster_size": 10}')$$, 'P0001', 'Diese Einstellung ist nach dem Draft nicht mehr änderbar.', 'Kadergröße ist nach dem Draft gesperrt');
+select throws_ok($$select update_league_settings(league(), '{"max_managers": 10}')$$, 'P0001', 'Diese Einstellung ist nach dem Draft nicht mehr änderbar.', 'Mitspielerzahl ist nach dem Draft gesperrt');
 select lives_ok($$select update_league_settings(league(), '{"waiver_mode": "faab"}')$$, 'Waiver-Art bleibt nach dem Draft änderbar');
 select is((select waiver_mode from leagues where id = league()), 'faab', 'Neue Waiver-Art ist gespeichert');
 select login(3);

@@ -221,6 +221,14 @@ language sql stable security definer set search_path = public as $$
                        and (released_on is null or released_at >= p_locked_since));
 $$;
 
+-- Saison begonnen: erster Stichtag vorbei (oder Saison beendet). Bis dahin hat nichts gezählt – Draft zurücksetzen
+-- und Kader-Einstellungen (Größe, Positionen) bleiben möglich.
+create or replace function _season_started(p_league uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from leagues where id = p_league and status = 'finished')
+      or exists (select 1 from matchdays where league_id = p_league and (deadline <= now() or locked));
+$$;
+
 create or replace function _release(p_league uuid, p_manager uuid, p_rider text, p_on date) returns boolean
 language plpgsql security definer set search_path = public as $$
 begin

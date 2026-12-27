@@ -25,8 +25,8 @@ export const settingsPayload = (f, { locked = false } = {}) => ({
 });
 
 /** Felder zwischen „Anzahl Mitspieler“ und „Draft-Modus“: Kadergröße, Profiteam-Grenze, Wertung */
-export const SquadFields = ({ f, set, locked }) => html`
-    <label>Fahrer pro Team (5–30)<input type="number" min="5" max="30" value=${f.roster_size} onInput=${set('roster_size')} disabled=${locked} /></label>
+export const SquadFields = ({ f, set, locked, squadLocked = locked }) => html`
+    <label>Fahrer pro Team (5–30)<input type="number" min="5" max="30" value=${f.roster_size} onInput=${set('roster_size')} disabled=${squadLocked} /></label>
     <label>Max. Fahrer pro Profiteam<input type="number" min="1" placeholder="keine Grenze" value=${f.max_per_team ?? ''} onInput=${set('max_per_team')} disabled=${locked} /></label>
     <label>Wertungsmodus
       <select value=${f.scoring_mode} onChange=${set('scoring_mode')}>

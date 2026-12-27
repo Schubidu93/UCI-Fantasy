@@ -114,6 +114,20 @@ begin
   perform _log(p_league, 'transfer_admin', jsonb_build_object('manager', p_manager));
 end $$;
 
+-- Nach dem Draft, vor dem ersten Stichtag: Kadergröße ändern; kein Kader darf zu groß werden
+create or replace function _change_squad_settings(p_league uuid, s jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare l leagues; v_team text;
+begin
+  update leagues set roster_size = coalesce((s->>'roster_size')::int, roster_size) where id = p_league returning * into l;
+  select m.team_name into v_team from managers m where m.league_id = p_league
+     and (select count(*) from roster_entries r where r.manager_id = m.id and r.released_on is null) > l.roster_size limit 1;
+  if v_team is not null then
+    raise exception '% hat schon mehr als % %. Erst abgeben, dann den Kader verkleinern.', v_team, l.roster_size, _word('many');
+  end if;
+  perform _check_offers(p_league);
+end $$;
+
 create or replace function update_league_settings(p_league uuid, p_settings jsonb) returns void
 language plpgsql security definer set search_path = public as $$
 declare l leagues; s jsonb := p_settings;
@@ -135,8 +149,11 @@ begin
     if (select count(*) from managers where league_id = p_league) > (select max_managers from leagues where id = p_league) then
       raise exception 'Es sind schon mehr Manager beigetreten.';
     end if;
-  elsif s ?| array['max_managers', 'roster_size', 'max_per_team', 'draft_mode', 'draft_order', 'gender', 'season_start', 'bid_seconds'] then
+  elsif s ?| array['max_managers', 'max_per_team', 'draft_mode', 'draft_order', 'gender', 'season_start', 'bid_seconds']
+        or (s ? 'roster_size' and (l.status <> 'active' or _season_started(p_league))) then
     raise exception 'Diese Einstellung ist nach dem Draft nicht mehr änderbar.';
+  elsif s ? 'roster_size' then
+    perform _change_squad_settings(p_league, s);   -- nach dem Draft bis zum ersten Stichtag
   end if;
   -- Tabellenmodus: bis zum Beginn des ersten Spieltags änderbar
   if s ? 'table_mode' and s->>'table_mode' is distinct from l.table_mode then

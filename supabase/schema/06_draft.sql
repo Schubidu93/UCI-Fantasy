@@ -188,12 +188,9 @@ begin
   perform _require_admin(p_league);
   select * into l from leagues where id = p_league for update;
   if l.status = 'setup' then raise exception 'Der Draft wurde noch nicht gestartet.'; end if;
-  if l.status = 'finished'
-     or exists (select 1 from matchdays where league_id = p_league and deadline <= now())
-     or exists (select 1 from trades where league_id = p_league and status in ('accepted', 'done', 'vetoed'))
-     or exists (select 1 from waiver_claims where league_id = p_league and status in ('won', 'lost'))
-     or exists (select 1 from roster_entries where league_id = p_league and source not in ('draft', 'offline')) then
-    raise exception 'Die Saison läuft schon – der Draft lässt sich nicht mehr zurücksetzen.';
+  -- bis zum ersten Stichtag hat nichts gezählt: Tausche und Wechsel seit dem Draft werden mit gelöscht
+  if _season_started(p_league) then
+    raise exception 'Der erste Stichtag ist vorbei – der Draft lässt sich nicht mehr zurücksetzen.';
   end if;
   delete from lineups where manager_id in (select id from managers where league_id = p_league);
   delete from waiver_claims where league_id = p_league;
