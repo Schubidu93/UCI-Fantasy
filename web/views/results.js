@@ -2,6 +2,7 @@ import { html, useState } from '../vendor/preact-htm.js';
 import { NextDeadline } from './deadline.js';
 import { fmtDate, fmtPts, fmtUntil, Loading, openRider, rpc, useLoad } from '../lib.js';
 import { labelText, SPORT } from '../sport/index.js';
+import { Medal, TeamBadge } from './ui.js';
 
 const MD_STATUS = (md) => (md.frozen ? 'eingefroren' : md.status === 'closed' ? 'abgeschlossen (Korrekturen 7 Tage)' : md.status === 'running' ? 'läuft' : 'geplant');
 
@@ -35,14 +36,14 @@ export function Results({ c }) {
       ${md && html`<span class="muted small">${fmtDate(md.starts_on)} – ${fmtDate(md.ends_on)} · ${MD_STATUS(md)}</span>`}
     </div>
     ${!pts.data || !details.data ? html`<${Loading} error=${pts.error || details.error} />` : html`
-      <section class="card"><table class="tbl">
-        <thead><tr><th>#</th><th>Team</th><th class="num">Punkte</th></tr></thead>
-        <tbody>${teams.map(({ m, total }, i) => html`
-          <tr key=${m.id} class=${`click ${m.id === c.me?.id ? 'me' : ''}`} onClick=${() => setOpen(open === m.id ? null : m.id)}>
-            <td>${i + 1}</td><td>${open === m.id ? '▾' : '▸'} ${m.team_name}</td><td class="num"><strong>${fmtPts(total)}</strong></td></tr>
-          ${open === m.id && html`<tr><td></td><td colspan="2"><${TeamDetail} c=${c} rows=${rows.filter((r) => r.manager_id === m.id)}
-              details=${details.data.filter((d) => d.manager_id === m.id)} /></td></tr>`}`)}
-        </tbody></table></section>`}
+      <section class="card"><ul class="rank-list md-rank">${teams.map(({ m, total }) => html`
+          <li key=${m.id} class=${`click ${m.id === c.me?.id ? 'me' : ''}`} onClick=${() => setOpen(open === m.id ? null : m.id)} aria-expanded=${open === m.id}>
+            <${Medal} pos=${teams.findIndex((t) => t.total === total) + 1} /><${TeamBadge} c=${c} id=${m.id} name=${m.team_name} />
+            <span class="rank-team"><span class="rank-name">${m.team_name} <span class="md-chev" aria-hidden="true">${open === m.id ? '▾' : '▸'}</span></span></span>
+            <span class="rank-val"><strong>${fmtPts(total)}</strong></span></li>
+          ${open === m.id && html`<li class="md-detail" key=${`${m.id}-d`}><${TeamDetail} c=${c} rows=${rows.filter((r) => r.manager_id === m.id)}
+              details=${details.data.filter((d) => d.manager_id === m.id)} /></li>`}`)}
+        </ul></section>`}
     <${Schedule} c=${c} current=${mdId} />
   </div>`;
 }

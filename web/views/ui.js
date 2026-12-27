@@ -31,6 +31,12 @@ export function TeamBadge({ c, id, name, logo }) {
     : teamInitials(name || c.managerMap?.[id]?.team_name)}</span>`;
 }
 
+/** Team wählen (Kader, Punkte): Logo und Auswahlliste, das eigene Team mit „(du)“ */
+export const TeamSelect = ({ c, value, onChange }) => html`<label class="inline team-select"><${TeamBadge} c=${c} id=${value} />
+  <select aria-label="Team" value=${value} onChange=${(e) => onChange(e.target.value)}>
+    ${c.managers.map((x) => html`<option value=${x.id}>${x.team_name}${x.id === c.me?.id ? ' (du)' : ''}</option>`)}
+  </select></label>`;
+
 /** Platz als Kreis, 1–3 in Gold, Silber und Bronze */
 export const Medal = ({ pos }) => html`<span class=${`rank-medal ${pos >= 1 && pos <= 3 ? `medal m${pos}` : ''}`}>${pos}</span>`;
 
@@ -83,6 +89,9 @@ const ICONS = {
   season: '<path d="M4 21V4M4 4h12l-2 4 2 4H4"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  home: '<path d="M3 11 12 4l9 7M5 10v10h14V10"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
 };
 export const Ico = ({ name, cls = '' }) => html`<svg class=${`ico ${cls}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ICONS[name] || '' }}></svg>`;

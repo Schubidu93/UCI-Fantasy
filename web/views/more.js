@@ -1,23 +1,25 @@
-// Bereich "Mehr": Regeln, Draft, Admin, Benachrichtigungen, Liga wechseln, Abmelden
+// Bereich "Mehr": Menü (Regeln, Draft, Admin, Feedback, Meine Ligen), Benachrichtigungen, Abmelden
 import { html } from '../vendor/preact-htm.js';
 import { PushToggle } from './push.js';
+import { MenuItem } from './ui.js';
 import { sb } from '../lib.js';
 import { SPORT } from '../sport/index.js';
 
 export function More({ c }) {
   const L = c.league.id;
   const before = ['setup', 'drafting'].includes(c.league.status);
-  const link = (k, title, text) => html`<a class="card link" href=${`#/league/${L}/${k}`}><strong>${title}</strong><span class="muted small">${text}</span></a>`;
   return html`<div class="stack">
-    <div class="cards">
-      ${link('rules', '📖 Regeln', 'Spielregeln und Einstellungen dieser Liga')}
-      ${!before && link('draft', '📋 Draft', 'Ergebnis des Drafts')}
-      ${c.isAdmin && link('admin', '⚙️ Admin', 'Einstellungen, Mitglieder, Spieltage, Korrekturen')}
-      <a class="card link" href="#/"><strong>🏠 Meine Ligen</strong><span class="muted small">Liga wechseln oder neue anlegen</span></a>
-    </div>
+    <nav class="card menu">
+      <${MenuItem} href=${`#/league/${L}/rules`} icon="log" title="Regeln" desc="Spielregeln und Einstellungen dieser Liga" />
+      ${!before && html`<${MenuItem} href=${`#/league/${L}/draft`} icon="draft" title="Draft" desc="Ergebnis des Drafts" />`}
+      ${c.isAdmin && html`<${MenuItem} href=${`#/league/${L}/admin`} icon="gear" title="Admin" desc="Einstellungen, Mitglieder, Spieltage, Korrekturen" />`}
+    </nav>
+    <nav class="card menu">
+      <${MenuItem} href=${`#/league/${L}/feedback`} icon="chat" title="Feedback" desc="Fehler melden oder Ideen schicken" />
+      <${MenuItem} href="#/" icon="home" title="Meine Ligen" desc="Liga wechseln oder neue anlegen" />
+    </nav>
     <${PushToggle} />
-    <div class="row between"><button class="ghost" onClick=${() => sb.auth.signOut()}>Abmelden</button>
-      <a class="muted small" href=${`#/league/${L}/feedback`}>💬 Feedback geben</a></div>
+    <div class="row"><button class="ghost" onClick=${() => sb.auth.signOut()}>Abmelden</button></div>
     <p class="muted small">${SPORT.dataLine}</p>
   </div>`;
 }

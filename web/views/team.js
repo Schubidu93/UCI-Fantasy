@@ -4,7 +4,7 @@ import { FixedSlot, Lineup, loadFixedLineup } from '../sport/lineup.js';
 import { NextDeadline } from './deadline.js';
 import { ask, budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
 import { LineupGapHint, RiderCell, SPORT } from '../sport/index.js';
-import { defaultColor, LOGO_SYMBOLS, parseLogo, squareImage, StatTiles, TEAM_COLORS, TeamBadge } from './ui.js';
+import { defaultColor, LOGO_SYMBOLS, parseLogo, squareImage, StatTiles, TEAM_COLORS, TeamBadge, TeamSelect } from './ui.js';
 
 export function Team({ c, sub, sub2 }) {
   // alte Links #/league/<id>/team/trade/<Person> führen zum Reiter Tausch
@@ -23,10 +23,7 @@ export function Team({ c, sub, sub2 }) {
   return html`<div class="stack">
     ${isMe && html`<${NextDeadline} c=${c} compact />`}
     <div class="row between team-pick">
-      <label class="inline">${m && html`<${TeamBadge} c=${c} id=${mid} />`}
-        <select aria-label="Team" value=${mid} onChange=${(e) => setMid(e.target.value)}>
-          ${c.managers.map((x) => html`<option value=${x.id}>${x.team_name}${x.id === c.me?.id ? ' (du)' : ''}</option>`)}
-        </select></label>
+      <${TeamSelect} c=${c} value=${mid} onChange=${setMid} />
       ${m && budgetRelevant(c.league) && html`<span class="muted">Restbudget ${m.budget_left}${c.league.waiver_mode === 'faab' ? ' (FAAB)' : ''}</span>`}
     </div>
     ${running && html`<div class="seg small">
@@ -313,7 +310,7 @@ function Trades({ c, preset }) {
             <button class="ghost" onClick=${() => setAccept(null)}>Abbrechen</button></div></div>`}
       </li>`;
     })}</ul>`}
-    <details ref=${offerRef} open=${!!presetOwner}><summary>Neues Angebot</summary>
+    <details class="cta" ref=${offerRef} open=${!!presetOwner}><summary>Neues Angebot</summary>
       <div class="stack">
         <label>Tauschpartner
           <select value=${partner} onChange=${(e) => { setPartner(e.target.value); setTake([]); }}>

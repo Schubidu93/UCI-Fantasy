@@ -50,7 +50,7 @@ export function PushToggle() {
   }, 'Benachrichtigungen sind aus.');
 
   return html`<div class="card stack">
-    <div class="row between"><h3>🔔 Benachrichtigungen</h3>
+    <div class="row between"><h3>Benachrichtigungen</h3>
       ${state === 'on' && html`<span class="tag ok">an</span>`}</div>
     <p class="muted small">${SPORT.waiver}-Ergebnisse, Tauschangebote, Draft-Start, abgeschlossene Spieltage und neue Punkte deiner ${SPORT.many}.</p>
     ${!supported && isIOS && !standalone ? html`<p class="small">Auf dem iPhone zuerst die App installieren: in Safari auf <strong>Teilen</strong>
