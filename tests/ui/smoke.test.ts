@@ -100,9 +100,13 @@ describe("Oberfläche (iPhone)", () => {
       if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/${hash.split("/").slice(3).join("-") || "start"}.png` });
       expect.soft(errors, hash).toEqual([]);
       expect.soft(text.length, hash).toBeGreaterThan(100);
-      // runde Symbole (Ticker, Team-Kürzel, Plätze) bleiben rund und werden nicht in die Breite gezogen
+      // runde Symbole (Ticker, Team-Kürzel, Plätze) bleiben rund, ihr Inhalt sitzt mittig
       expect.soft(await page.evaluate(() => Array.from(document.querySelectorAll(".tick-ico, .team-badge, .rank-medal"))
-        .filter((e) => Math.abs(e.getBoundingClientRect().width - e.getBoundingClientRect().height) > 1).map((e) => e.className)), hash).toEqual([]);
+        .filter((e) => {
+          const b = e.getBoundingClientRect(), i = e.firstElementChild?.getBoundingClientRect();
+          const off = i && e.tagName !== "IMG" ? Math.abs(i.x + i.width / 2 - (b.x + b.width / 2)) + Math.abs(i.y + i.height / 2 - (b.y + b.height / 2)) : 0;
+          return Math.abs(b.width - b.height) > 1 || off > 2;   // nicht rund oder Inhalt nicht mittig
+        }).map((e) => e.className)), hash).toEqual([]);
     };
     for (const main of await links(".mainnav a")) {
       await visit(main);

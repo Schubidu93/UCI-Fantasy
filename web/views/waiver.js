@@ -1,7 +1,7 @@
 import { html, useEffect, useState, useMemo } from '../vendor/preact-htm.js';
 import { NextDeadline, transferPhase, fmtDeadline } from './deadline.js';
 import { fmtPts, Msg, normName, q, rpc, sb, useAction, useLoad, useRiderPoints, useSaved } from '../lib.js';
-import { LineupGapHint, pid, rank, RiderCell, selectable, SPORT, usePeopleFilter } from '../sport/index.js';
+import { LineupGapHint, pid, pointsRankTitle, rank, ranksByPoints, RiderCell, selectable, SPORT, usePeopleFilter } from '../sport/index.js';
 
 const STATUS = { pending: 'offen', won: 'Zuschlag', lost: 'kein Zuschlag', cancelled: 'zurückgezogen' };
 
@@ -83,6 +83,7 @@ function FreeAgents({ c, onPick, free: freePhase }) {
   const pts = useRiderPoints(c.league.gender);
   const free = c.people.filter((r) => !c.owner[pid(r)] && selectable(r, c.league))
     .sort((a, b) => (pts[pid(b)] || 0) - (pts[pid(a)] || 0) || (rank(a) ?? 1e9) - (rank(b) ?? 1e9));
+  const places = useMemo(() => ranksByPoints(c.people, c.league, pts), [c.people, pts]);
   const [filters, matches] = usePeopleFilter(c, free);
   const t = normName(term);
   const list = free.filter((r) => matches(r)
@@ -95,7 +96,7 @@ function FreeAgents({ c, onPick, free: freePhase }) {
       ${filters}
     </div>
     <ul class="list fa-list">${list.map((r) => html`<li key=${pid(r)}>
-      <${RiderCell} r=${r} />
+      <${RiderCell} r=${{ ...r, ...places[r.id] }} rankTitle=${pointsRankTitle()} />
       <span class="fa-side">
         <span class="pts-chip">${fmtPts(pts[pid(r)] || 0)} Pkt.</span>
         ${locked.has(pid(r))

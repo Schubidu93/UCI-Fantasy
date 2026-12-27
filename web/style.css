@@ -540,9 +540,9 @@ details.help li.chosen { background: var(--accent-soft); border-radius: 6px; pad
 /* Liga-Ticker mit Symbol */
 .ticker li { flex-wrap: nowrap; align-items: flex-start; }
 .tick-ico { width: 30px; height: 30px; aspect-ratio: 1; flex: 0 0 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--muted); }
-.tick-ico.top { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
-.tick-ico.matchday { background: color-mix(in srgb, #e0a106 20%, transparent); color: #c98f00; }
-.tick-ico.trade, .tick-ico.pickup { background: var(--accent-soft); color: var(--accent); }
+.tick-ico.tick-top { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.tick-ico.tick-matchday { background: color-mix(in srgb, #e0a106 20%, transparent); color: #c98f00; }
+.tick-ico.tick-trade, .tick-ico.tick-pickup { background: var(--accent-soft); color: var(--accent); }
 .tick-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* Kennzahlen (Team → Kader) */

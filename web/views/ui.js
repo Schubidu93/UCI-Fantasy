@@ -2,6 +2,7 @@
 // Erwartet den Liga-Kontext c (managers, me). Ohne gewähltes Logo (managers.logo) entstehen Farbe und Kürzel aus dem Team.
 import { html } from '../vendor/preact-htm.js';
 import { fmtPts } from '../lib.js';
+import { SPORT_LOGOS } from '../sport/logos.js';
 
 // gleiche Farbe je Team überall (Kürzel, Verlauf): Reihenfolge der Manager in der Liga
 export const TEAM_COLORS = ['#e5532f', '#2f80ed', '#14a37f', '#8b5cf6', '#f59e0b', '#d6336c', '#0c8599', '#5c940d',
@@ -25,7 +26,7 @@ export function TeamBadge({ c, id, name, logo }) {
   const l = parseLogo(logo !== undefined ? logo : c.managerMap?.[id]?.logo);
   if (l.kind === 'img') return html`<img class="team-badge" src=${l.src} alt="" />`;
   return html`<span class="team-badge" style=${`background:${teamColor(c, id)}`} aria-hidden="true">${l.kind === 'sym'
-    ? html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+    ? html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
         dangerouslySetInnerHTML=${{ __html: LOGO_SYMBOLS[l.sym] }}></svg>`
     : teamInitials(name || c.managerMap?.[id]?.team_name)}</span>`;
 }
@@ -80,7 +81,9 @@ export const StatTiles = ({ items }) => html`<div class="stat-tiles">${items.fil
 
 // Team-Logo (managers.logo): leer = Kürzel in der Teamfarbe, „ini:<Farbe>“ = Kürzel in gewählter Farbe,
 // „sym:<Symbol>:<Farbe>“ = Symbol, sonst ein kleines eigenes Bild (data:image/…, im Browser auf 128 px verkleinert)
+// zuerst die der Sportart (web/sport/logos.js), dann allgemeine
 export const LOGO_SYMBOLS = {
+  ...SPORT_LOGOS,
   blitz: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
   flamme: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 0 2 1 3 2 3 0-3-1-5 1-8z"/>',
   krone: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/>',
