@@ -154,12 +154,13 @@ export function DraftReport({ c }) {
     </section>`)}
 
     ${view === 'board' && html`<section class="card"><div class="scroll-x"><table class="tbl">
-      <thead><tr><th class="num">Pick</th>${!auction && html`<th class="num hide-sm">Runde</th>`}<th>${SPORT.one}</th><th>Team</th>
-        ${auction && html`<th class="num">Preis</th>`}<th class="num">Pkt. ${data.data.basis === SPORT.fallbackBasis ? SPORT.fallbackShort : prevYear}</th></tr></thead>
+      <thead><tr><th class="num">Pick</th>${!auction && html`<th class="num hide-sm">Runde</th>`}<th>${SPORT.one}</th><th class="hide-sm">Team</th>
+        ${auction && html`<th class="num">Preis</th>`}<th class="num">Pkt.<span class="hide-sm"> ${data.data.basis === SPORT.fallbackBasis ? SPORT.fallbackShort : prevYear}</span></th></tr></thead>
       <tbody>${picks.map((p) => html`<tr key=${p.id} class=${p.manager_id === c.me?.id ? 'me' : ''}>
         <td class="num">${p.keeper ? 'K' : p.pickNo}</td>${!auction && html`<td class="num hide-sm">${Math.ceil(p.pickNo / n)}</td>`}
-        <td><${RiderCell} r=${name(p.athlete_id)} /></td>
-        <td class="small">${c.managerMap[p.manager_id]?.team_name}</td>
+        <td><${RiderCell} r=${name(p.athlete_id)} noRank />
+          <div class="muted small show-sm">${c.managerMap[p.manager_id]?.team_name}</div></td>
+        <td class="small hide-sm">${c.managerMap[p.manager_id]?.team_name}</td>
         ${auction && html`<td class="num">${p.price}</td>`}
         <td class="num"><strong>${fmtPts(p.value)}</strong></td></tr>`)}</tbody>
     </table></div><p class="muted small">K = Keeper aus der Vorsaison.</p></section>`}

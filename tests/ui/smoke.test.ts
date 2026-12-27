@@ -172,6 +172,11 @@ describe("Oberfläche (iPhone)", () => {
       select league_id, row_number() over (order by id), athlete_id, manager_id from roster_entries
       where league_id = $1 and source = 'draft' on conflict do nothing`, [league.split("/").pop()]);
     await open(`${league}/draft`);
+    // Draft-Board des Reports: passt in die Karte (nichts rechts abgeschnitten)
+    await page.click('.seg button:has-text("Draft-Board")');
+    await expect.poll(() => page.locator(".card .tbl tbody tr").count()).toBeGreaterThan(0);
+    expect(await page.evaluate(() => Array.from(document.querySelectorAll(".card .tbl")).every((t) => t.scrollWidth <= t.parentElement!.clientWidth + 1))).toBe(true);
+    if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/draft-report-board.png` });
     await page.click('.seg button:has-text("Kader")');
     await page.locator(".cards .list .linkish").first().click();
     await page.waitForTimeout(800);
