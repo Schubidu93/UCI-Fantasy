@@ -59,7 +59,7 @@
   (öffnet alle Seiten in der iPhone-Ansicht und scheitert bei jedem Fehler; dazu Abläufe per Klick mit Prüfung in der Datenbank:
   Wechsel-/Waiver-Antrag, Tausch anbieten, Snake-Pick mit Ja/Nein – neue Abläufe dort ergänzen; beide Apps gleich).
 
-- Draft (Snake): Filter wie bei freien Personen (`usePeopleFilter`); Hinweis vor dem Pick, wenn die Person auf keine offene Position mehr passt und am Ende eine leer bliebe (`draftGap` in `sport/index.js`), die Uhr wählt trotzdem. Aufstellung: Abgegebene fallen sofort heraus (`sport/lineup.js`).
+- Draft (Snake): Filter wie bei freien Personen (`usePeopleFilter`); Hinweis vor dem Pick, wenn die Person auf keine offene Position mehr passt und am Ende eine leer bliebe (`draftGap` in `sport/index.js`), die Uhr wählt trotzdem (aus der Vormerkliste nur, wer die Aufstellung besetzbar lässt: `_draft_pick_ok` in `02_sportart.sql`). Aufstellung: Abgegebene fallen sofort heraus (`sport/lineup.js`).
 
 ## Ablauf einer Änderung
 

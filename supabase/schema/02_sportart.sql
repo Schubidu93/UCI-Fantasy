@@ -77,6 +77,8 @@ create or replace function _draft_open_slots(l leagues, p_manager uuid) returns 
 language sql stable as $$ select null::text[] $$;
 create or replace function _draft_fits(p_open text[], p_athlete text) returns boolean
 language sql stable as $$ select true $$;
+create or replace function _draft_pick_ok(l leagues, p_manager uuid, p_athlete text) returns boolean
+language sql stable as $$ select true $$;
 
 -- Höhepunkt eines Ergebnisses für eine eigene Sofort-Nachricht (Athletics Fantasy: Rekorde, Bestleistungen) – im Radsport keiner
 create or replace function _point_highlight(p_athlete text, p_competition text, p_label text) returns text
