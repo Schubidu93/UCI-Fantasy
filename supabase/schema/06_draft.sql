@@ -102,6 +102,26 @@ begin
   if p_at is not null and p_at < now() - interval '1 minute' then raise exception 'Der Zeitpunkt liegt in der Vergangenheit.'; end if;
   update leagues set draft_at = p_at where id = p_league;
   perform _log(p_league, 'schedule_draft', jsonb_build_object('at', p_at));
+  perform _notify_draft_date(p_league, p_at);
+end $$;
+
+-- Mitteilung an alle Mitspieler (außer dem Admin selbst): Draft-Termin festgelegt, geändert oder gelöscht
+create or replace function _notify_draft_date(p_league uuid, p_at timestamptz) returns void
+language plpgsql security definer set search_path = public as $$
+declare l leagues; v_nl boolean; v_when text;
+begin
+  select * into l from leagues where id = p_league;
+  v_nl := _league_lang(p_league) = 'nl';
+  v_when := to_char(p_at at time zone 'Europe/Berlin', 'DD.MM.YYYY, HH24:MI');
+  perform _notify(m.id,
+    case when p_at is null and v_nl then '📅 Drafttermijn geschrapt' when p_at is null then '📅 Draft-Termin gelöscht'
+         when v_nl then '📅 Drafttermijn' else '📅 Draft-Termin' end,
+    case when p_at is null and v_nl then l.name || ': de admin legt een nieuwe termijn vast.'
+         when p_at is null then l.name || ': Der Admin legt einen neuen Termin fest.'
+         when v_nl then l.name || ': de draft begint op ' || v_when || ' uur.'
+         else l.name || ': Der Draft startet am ' || v_when || ' Uhr.' end,
+    '#/league/' || p_league || '/draft')
+    from managers m where m.league_id = p_league and m.user_id is distinct from auth.uid();
 end $$;
 
 create or replace function _start_draft(p_league uuid) returns void
@@ -154,6 +174,43 @@ begin
            paused_remaining = null, updated_at = now()
      where league_id = p_league;
   end if;
+end $$;
+
+-- Draft zurücksetzen (Admin, in der App mit doppelter Rückfrage): alle Picks, Gebote und Kader weg, Liga wieder vor dem Draft.
+-- Nur solange noch nichts gezählt hat: kein Stichtag vorbei, kein Tausch und kein Waiver-/Wechselantrag ausgewertet.
+-- Keeper und Vormerklisten bleiben; neuer Termin danach wie gewohnt.
+create or replace function reset_draft(p_league uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare l leagues;
+begin
+  perform _require_admin(p_league);
+  select * into l from leagues where id = p_league for update;
+  if l.status = 'setup' then raise exception 'Der Draft wurde noch nicht gestartet.'; end if;
+  if l.status = 'finished'
+     or exists (select 1 from matchdays where league_id = p_league and deadline <= now())
+     or exists (select 1 from trades where league_id = p_league and status in ('accepted', 'done', 'vetoed'))
+     or exists (select 1 from waiver_claims where league_id = p_league and status in ('won', 'lost'))
+     or exists (select 1 from roster_entries where league_id = p_league and source not in ('draft', 'offline')) then
+    raise exception 'Die Saison läuft schon – der Draft lässt sich nicht mehr zurücksetzen.';
+  end if;
+  delete from lineups where manager_id in (select id from managers where league_id = p_league);
+  delete from waiver_claims where league_id = p_league;
+  delete from trades where league_id = p_league;
+  delete from score_snapshot where league_id = p_league;
+  delete from roster_entries where league_id = p_league;
+  delete from draft_bids where league_id = p_league;
+  delete from draft_sealed where league_id = p_league;
+  delete from draft_lots where league_id = p_league;
+  delete from draft_state where league_id = p_league;
+  update managers set budget_left = l.budget, draft_position = null where league_id = p_league;
+  update leagues set status = 'setup', draft_at = null where id = p_league;
+  perform _log(p_league, 'reset_draft', null);
+  perform _notify(m.id,
+    case when _league_lang(p_league) = 'nl' then '↩️ Draft opnieuw' else '↩️ Draft zurückgesetzt' end,
+    case when _league_lang(p_league) = 'nl' then l.name || ': de admin heeft de draft opnieuw gestart. Een nieuwe termijn volgt.'
+         else l.name || ': Der Admin hat den Draft zurückgesetzt. Ein neuer Termin folgt.' end,
+    '#/league/' || p_league || '/draft')
+    from managers m where m.league_id = p_league and m.user_id is distinct from auth.uid();
 end $$;
 
 create or replace function draft_bid(p_league uuid, p_amount int) returns void

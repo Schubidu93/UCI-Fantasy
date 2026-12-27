@@ -61,7 +61,8 @@ export function Rules({ c }) {
           <li>Bietet niemand, ist der Fahrer danach frei.</li>`
         : html`<li>Offline – der Admin trägt die Kader samt Preisen ein.</li>`}
         ${auction && html`<li>Höchstgebot = Restbudget − (offene Plätze − 1), damit jeder Kader voll wird.</li>`}
-        <li>Mit Draft-Termin startet der Draft automatisch${l.draft_mode !== 'offline' ? '; wer dran ist, bekommt eine Push-Nachricht' : ''}.</li>
+        <li>Mit Draft-Termin startet der Draft automatisch${l.draft_mode !== 'offline' ? '; wer dran ist, bekommt eine Push-Nachricht' : ''}. Den Termin erfahren alle per Mitteilung.</li>
+        <li>Der Admin kann den Draft zurücksetzen, solange noch kein Stichtag vorbei ist – dann beginnt er von vorn.</li>
       </ul>
     </details>
 

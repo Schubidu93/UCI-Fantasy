@@ -1,9 +1,9 @@
-// Admin → Einstellungen: Liga-Einstellungen, neue Saison, Liga löschen
+// Admin → Einstellungen: Liga-Einstellungen, neue Saison, Draft zurücksetzen, Liga löschen
 import { html, useState } from '../../vendor/preact-htm.js';
 import { LeagueSettingsFields } from '../home.js';
 import { SEASON_END, settingsInit, settingsPayload } from '../../sport/settings.js';
 import { SettingsExtra } from '../../sport/admin.js';
-import { Msg, rpc, useAction } from '../../lib.js';
+import { ask, Msg, rpc, useAction } from '../../lib.js';
 import { SPORT } from '../../sport/index.js';
 
 export function Settings({ c }) {
@@ -34,6 +34,7 @@ export function Settings({ c }) {
     </form>
     <${SettingsExtra} c=${c} />
     <${NewSeason} c=${c} />
+    ${c.league.status !== 'setup' && html`<${ResetDraft} c=${c} />`}
     <${DeleteLeague} c=${c} />
   </section>`;
 }
@@ -60,6 +61,19 @@ function NewSeason({ c }) {
           p_keeper_count: +f.keepers, p_keeper_surcharge: +f.surcharge });
         location.hash = `#/league/${id}/admin`;
       })}>Neue Saison anlegen</button></div>
+    <${Msg} msg=${a.msg} /></details>`;
+}
+
+// Draft zurücksetzen: doppelte Rückfrage; die Datenbank lässt es nur zu, solange noch nichts gezählt hat
+function ResetDraft({ c }) {
+  const a = useAction();
+  const reset = () => ask('Draft wirklich zurücksetzen? Alle Picks und Kader werden gelöscht.')
+    && ask('Ganz sicher? Das lässt sich nicht rückgängig machen.')
+    && a.run(async () => { await rpc('reset_draft', { p_league: c.league.id }); c.reload(); location.hash = `#/league/${c.league.id}/draft`; });
+  return html`<details class="danger-zone"><summary>Draft zurücksetzen</summary>
+    <p class="small">Löscht alle Picks, Gebote und Kader. Die Liga steht danach wieder vor dem Draft, du legst einen neuen Termin fest.
+      Alle Mitspieler bekommen eine Mitteilung. Nur möglich, solange noch kein Stichtag vorbei ist und kein Tausch oder ${SPORT.waiver}-Antrag ausgewertet wurde.</p>
+    <button class="danger" disabled=${a.busy} onClick=${reset}>Draft zurücksetzen</button>
     <${Msg} msg=${a.msg} /></details>`;
 }
 
