@@ -53,6 +53,7 @@ begin
      where m.id = s.id;
     insert into draft_state (league_id) values (p_league) on conflict (league_id) do nothing;
     update draft_state set status = 'done' where league_id = p_league;
+    perform _fit_deadlines(p_league, now());
     update leagues set status = 'active', last_waiver_run = now() where id = p_league;
     perform _log(p_league, 'offline_import', jsonb_build_object('rows', jsonb_array_length(p_rows)));
   end if;

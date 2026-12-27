@@ -16,6 +16,7 @@ begin
     update draft_state set status = 'done', current_athlete = null, current_bid = 0, current_bidder = null,
                            deadline = null, nominator = null, updated_at = now()
      where league_id = p_league;
+    perform _fit_deadlines(p_league, now());     -- Fristen, die schon vor dem Draft-Ende lagen, rücken nach
     update leagues set status = 'active', last_waiver_run = now() where id = p_league;
     perform _notify(m.id, '🏁 Draft beendet!', l.name || ': Dein Draft-Report mit Note ist da.', '#/league/' || p_league || '/draft')
        from managers m where m.league_id = p_league;
@@ -101,6 +102,7 @@ begin
   if (select status from leagues where id = p_league) <> 'setup' then raise exception 'Der Draft wurde schon gestartet.'; end if;
   if p_at is not null and p_at < now() - interval '1 minute' then raise exception 'Der Zeitpunkt liegt in der Vergangenheit.'; end if;
   update leagues set draft_at = p_at where id = p_league;
+  perform _fit_deadlines(p_league);
   perform _log(p_league, 'schedule_draft', jsonb_build_object('at', p_at));
   perform _notify_draft_date(p_league, p_at);
 end $$;

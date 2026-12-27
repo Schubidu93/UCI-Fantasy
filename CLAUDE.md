@@ -38,6 +38,8 @@
   `_word()` (Begriffe in Meldungen wie `SPORT`), `_fmt_pts()`, `_pts_digits()`, `_eligible(liga, athlet)` (darf geholt werden), `_app()` (Repository, Kurzname),
   `_sport_tick()` (Datenabruf-Zeiten), `_draft_open_slots()`/`_draft_fits()` (Snake-Draft: automatischer Pick füllt offene Positionen;
   vorher gilt die Vormerkliste `draft_queue`, `set_draft_queue`), `_league_lang()` (Sprache der Push-Texte je Liga), ggf. Positionen/Gruppen.
+  Fristen nie vor dem Draft: `_fit_deadlines` (`08_spieltage.sql`) schiebt Waiver-Runde/Stichtag offener Spieltage hinter den Draft (+1/+2 Tage) –
+  bei Spieltag anlegen, Draft-Termin, Draft-Ende und im Zeitplaner, solange die Liga im Aufbau ist. Ganzer Saisonablauf mit Prüfungen: `tests/sql/24_saisonablauf.sql`.
   Erinnerung 24 Stunden vor Waiver-Runde und Stichtag: `remind_deadlines()` (`14_stichtage.sql`, aus `scheduler_tick`).
   Hinfällige Tauschangebote/Anträge beendet `_check_offers()` (`13_tausch.sql`, gleiche Prüfung wie bei der Ausführung: `_trade_problem`/`_claim_valid`)
   sofort mit Push – nach jeder Kaderänderung und im Zeitplaner; unbeantwortete Tauschangebote verfallen dort nach 14 Tagen.

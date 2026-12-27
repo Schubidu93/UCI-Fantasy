@@ -62,6 +62,7 @@ export function Rules({ c }) {
         : html`<li>Offline – der Admin trägt die Kader samt Preisen ein.</li>`}
         ${auction && html`<li>Höchstgebot = Restbudget − (offene Plätze − 1), damit jeder Kader voll wird.</li>`}
         <li>Mit Draft-Termin startet der Draft automatisch${l.draft_mode !== 'offline' ? '; wer dran ist, bekommt eine Push-Nachricht' : ''}. Den Termin erfahren alle per Mitteilung.</li>
+        <li>Fristen liegen nie vor dem Draft: Waiver-Runde und Stichtag rücken bei Bedarf automatisch nach – frühestens einen Tag nach dem Draft.</li>
         <li>Der Admin kann den Draft zurücksetzen, solange noch kein Stichtag vorbei ist – dann beginnt er von vorn.</li>
       </ul>
     </details>
