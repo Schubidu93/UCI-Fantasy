@@ -4,6 +4,7 @@
 import { html } from '../vendor/preact-htm.js';
 import { rpc, useLoad } from '../lib.js';
 import { SPORT } from '../sport/index.js';
+import { Ico } from './ui.js';
 
 export const teamHref = (league, managerId) => `#/league/${league}/team/${managerId}`;
 export const claimHref = (league, athleteId) => `#/league/${league}/waiver/${athleteId}`;
@@ -18,7 +19,7 @@ export function OwnerLine({ league, athleteId, onGo }) {
   return html`<div class="stack-sm">
     ${m.owner && html`<div class="small owner-line">Im Kader von <a href=${teamHref(league, m.owner)} onClick=${onGo}><strong>${m.owner_team}</strong></a></div>`}
     ${m.active && (other || (m.free && m.phase)) && html`<div class="row">
-      ${other && html`<button class="small" onClick=${go(tradeHref(league, athleteId))}>🔁 Tausch vorschlagen</button>`}
+      ${other && html`<button class="small" onClick=${go(tradeHref(league, athleteId))}><${Ico} name="swap" /> Tausch vorschlagen</button>`}
       ${!other && html`<button class="small primary" onClick=${go(claimHref(league, athleteId))}>${m.phase === 'free' ? 'Holen' : `${SPORT.waiver}-Antrag`}</button>`}
     </div>`}
   </div>`;
