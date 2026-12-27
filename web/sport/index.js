@@ -60,6 +60,8 @@ export function RiderCell({ r }) {
 
 /** Hinweis bei unbesetzbaren Positionen der Aufstellung (Athletics Fantasy) – im Radsport passt jeder Fahrer überall */
 export const LineupGapHint = () => '';
+/** Draft: ohne Positionen nie ein Hinweis (siehe Athletics Fantasy) */
+export const draftGap = () => null;
 
 /** Suchtext für die Personenauswahl (Name plus Disziplingruppe bzw. Team) */
 export const searchText = (r) => normName(r.name + ' ' + (r.team || ''));

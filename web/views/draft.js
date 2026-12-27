@@ -1,7 +1,7 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { DraftReport } from './report.js';
 import { ask, Msg, q, rpc, sb, useAction, useLoad } from '../lib.js';
-import { pid, rank, RiderCell, selectable, SPORT } from '../sport/index.js';
+import { draftGap, pid, rank, RiderCell, selectable, SPORT, usePeopleFilter } from '../sport/index.js';
 import { DraftRoster } from '../sport/lineup.js';
 import { RiderPicker } from './picker.js';
 
@@ -438,11 +438,15 @@ function SnakeRoom({ c, d, lots, remaining, load }) {
   const myTurn = me && d.nominator === me.id;
   const picker = c.managerMap[d.nominator];
   const free = c.people.filter((r) => !c.owner[pid(r)] && !r.inactive && rank(r) && selectable(r, c.league));
+  const [filters, matches] = usePeopleFilter(c, free, { draft: true });
+  const shown = free.filter(matches);
   const next = [];
   for (let p = d.lot_no + 1; p <= Math.min(total, d.lot_no + 6); p++) next.push([p, snakeManager(order, p)]);
   // Pick erst nach „Ja“ (Vertippen auf dem Handy); bei einem neuen Pick (z. B. Uhr abgelaufen) verfällt die Frage
   const [pending, setPending] = useState(null);
   useEffect(() => setPending(null), [d.lot_no]);
+  // Hinweis vor dem Pick: Person passt auf keine offene Position mehr (die Uhr wählt trotzdem, siehe Regeln)
+  const gap = pending && draftGap(c, d.nominator, pending);
   const pick = (r) => { setPending(null); a.run(async () => { await rpc('draft_snake_pick', { p_league: L, p_rider: pid(r) }); await load(); }); };
   const qu = useQueue(c, d.lot_no);
   const { queued, mark } = qu;
@@ -471,13 +475,17 @@ function SnakeRoom({ c, d, lots, remaining, load }) {
           ${pending
             ? html`<div class="confirm-pick">
                 <p>${myTurn ? '' : html`<strong>Admin-Modus:</strong> `}<strong>${pending.name}</strong>${myTurn ? ' draften?' : ` für ${picker?.team_name} draften?`}</p>
-                <div class="row"><button class="primary" disabled=${a.busy} onClick=${() => pick(pending)}>Ja, draften</button>
+                ${gap && html`<p class="small"><span class="tag warn">Achtung</span> Passt auf keine offene Position mehr (offen: ${gap.join(', ')}).
+                  Am Ende bliebe in der Aufstellung eine Position leer.</p>`}
+                <div class="row"><button class="primary" disabled=${a.busy} onClick=${() => pick(pending)}>${gap ? 'Trotzdem draften' : 'Ja, draften'}</button>
                   <button class="ghost" onClick=${() => setPending(null)}>Nein</button></div>
               </div>`
-            : html`<${RiderPicker} people=${free} limit=${40} action="Wählen" onPick=${setPending} marked=${queued} onMark=${me && mark} />`}`
+            : html`<div class="filters">${filters}</div>
+              <${RiderPicker} people=${shown} limit=${40} action="Wählen" onPick=${setPending} marked=${queued} onMark=${me && mark} />`}`
         : html`<p class="muted">Warte auf den Pick von ${picker?.team_name} …</p>
           ${me && html`<p class="muted small">Bis du dran bist, kannst du ${SPORT.many} vormerken (☆). Läuft deine Uhr ab, wird der oberste noch freie gewählt.</p>
-            <${RiderPicker} people=${free} limit=${40} marked=${queued} onMark=${mark} />`}`}
+            <div class="filters">${filters}</div>
+            <${RiderPicker} people=${shown} limit=${40} marked=${queued} onMark=${mark} />`}`}
       <${Msg} msg=${a.msg} />
     </section>
 

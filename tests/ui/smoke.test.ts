@@ -355,6 +355,9 @@ describe("Abläufe per Klick (iPhone)", () => {
     await open(`/league/${L}/draft`);
     await expect.poll(() => page.locator(".queue li").count()).toBe(1);
     expect(await page.locator(".board").count()).toBe(1);
+    expect(await page.locator(".draft .filters select").count()).toBeGreaterThan(0);   // Filter wie bei freien Personen
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/snake-draft.png` });
     const choose = page.locator(".picker button", { hasText: "Wählen" }).first();
     await choose.click();
     await expect.poll(() => page.locator(".confirm-pick").innerText()).toContain("draften?");
