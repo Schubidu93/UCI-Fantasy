@@ -11,7 +11,7 @@
   "scripts/shared.mjs": "7798cb1ff59885cc",
   "supabase/schema/03_hilfsfunktionen.sql": "72803acacce693fb",
   "supabase/schema/05_neue_saison.sql": "3fea6882dbb8fde3",
-  "supabase/schema/06_draft.sql": "2cb291eacd490726",
+  "supabase/schema/06_draft.sql": "ed839f0cc74e2101",
   "supabase/schema/07_offline_draft.sql": "c731059bd1dafb8a",
   "supabase/schema/08_spieltage.sql": "589d939f1b13909d",
   "supabase/schema/12_waiver.sql": "acd8f8cc078728fd",

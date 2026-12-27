@@ -371,7 +371,7 @@ begin
 end $$;
 
 -- Snake-Draft: Pick ausführen. p_rider null (Zeit abgelaufen) = automatisch: zuerst der oberste noch freie Eintrag der
--- Vormerkliste, sonst der beste freie (Pool-Rang), der eine offene Position füllt (_draft_open_slots/_draft_fits, Sportart-Schicht),
+-- Vormerkliste, mit dem die Aufstellung noch besetzbar bleibt (_draft_pick_ok), sonst der beste freie (Pool-Rang), der eine offene Position füllt (_draft_open_slots/_draft_fits, Sportart-Schicht),
 -- notfalls der beste freie überhaupt (der Draft bleibt nie stehen)
 create or replace function _snake_pick(p_league uuid, p_rider text) returns void
 language plpgsql security definer set search_path = public as $$
@@ -382,6 +382,7 @@ begin
   if v_rider is null then
     select q.athlete_id into v_rider from draft_queue q
      where q.manager_id = d.nominator and _athlete_free(p_league, q.athlete_id, 'infinity') and _team_limit_ok(d.nominator, q.athlete_id)
+       and _draft_pick_ok(l, d.nominator, q.athlete_id)
      order by q.pos limit 1;
   end if;
   if v_rider is null then
