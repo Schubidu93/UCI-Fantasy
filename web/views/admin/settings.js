@@ -1,19 +1,18 @@
-// Admin → Einstellungen: Liga-Einstellungen, neue Saison, Draft zurücksetzen, Liga löschen
+// Admin → Einstellungen (je Abschnitt eine Seite: Allgemein, Kader, Draft, Wechsel) und Saison: neue Saison, Draft zurücksetzen, Liga löschen
 import { html, useState } from '../../vendor/preact-htm.js';
 import { LeagueSettingsFields } from '../home.js';
-import { SEASON_END, settingsInit, settingsPayload } from '../../sport/settings.js';
-import { SettingsExtra } from '../../sport/admin.js';
+import { adjustSettings, SEASON_END, settingsInit, settingsPayload } from '../../sport/settings.js';
 import { ask, Msg, rpc, useAction } from '../../lib.js';
 import { SPORT } from '../../sport/index.js';
 
-export function Settings({ c }) {
+export function Settings({ c, part }) {
   const l = c.league;
   const locked = l.status !== 'setup';
   // Kadergröße und Positionen: nach dem Draft noch bis zum ersten Stichtag (vorher hat nichts gezählt)
   const started = c.matchdays.some((m) => m.locked || new Date(m.deadline) <= new Date());
   const squadLocked = locked && (l.status !== 'active' || started);
   const [f, setF] = useState({ table_mode: l.table_mode, ...settingsInit(l) });
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const set = (k) => (e) => setF(adjustSettings(f, k, e.target.value));
   const a = useAction();
   const save = (e) => {
     e.preventDefault();
@@ -28,22 +27,26 @@ export function Settings({ c }) {
   };
   return html`<section class="card">
     <form class="stack" onSubmit=${save}>
-      <label>Name der Liga<input value=${f.name} onInput=${set('name')} /></label>
-      <${LeagueSettingsFields} f=${f} set=${set} locked=${locked} squadLocked=${squadLocked} />
-      ${locked && !squadLocked && html`<p class="muted small">Bis zum ersten Stichtag kannst du noch Kadergröße und Aufstellung ändern. Kein Team darf dabei zu viele ${SPORT.many} haben;
+      ${part === 'general' && html`<label>Name der Liga<input value=${f.name} onInput=${set('name')} /></label>`}
+      <${LeagueSettingsFields} f=${f} set=${set} locked=${locked} squadLocked=${squadLocked} parts=${[part]} />
+      ${part === 'squad' && locked && !squadLocked && html`<p class="muted small">Bis zum ersten Stichtag kannst du noch Kadergröße und Aufstellung ändern. Kein Team darf dabei zu viele ${SPORT.many} haben;
         gesetzte Aufstellungen werden zurückgesetzt.</p>`}
       ${locked && html`<p class="muted small">Nach dem Draft sind nur noch Wertungsmodus (gilt ab dem nächsten Stichtag), Transfers, ${SPORT.waiver}-Modus, Saisonende und – bis zum ersten Spieltag – die Tabelle änderbar.
         Beim Wechsel der Transfers werden die Standardfristen künftiger Spieltage neu gesetzt.</p>`}
       <div class="row"><button class="primary" disabled=${a.busy}>Speichern</button></div>
       <${Msg} msg=${a.msg} />
     </form>
-    <${SettingsExtra} c=${c} />
+  </section>`;
+}
+
+/** Admin → Saison: neue Saison anlegen, Draft zurücksetzen, Liga löschen */
+export function Season({ c }) {
+  return html`<section class="card stack">
     <${NewSeason} c=${c} />
     ${c.league.status !== 'setup' && html`<${ResetDraft} c=${c} />`}
     <${DeleteLeague} c=${c} />
   </section>`;
 }
-
 
 function NewSeason({ c }) {
   const y = +c.league.season_end.slice(0, 4) + 1;

@@ -135,9 +135,13 @@ button.small { padding: 4px 10px; font-size: .85rem; }
   :root { --nav-bottom: max(4px, calc(env(safe-area-inset-bottom, 0px) - 18px)); }
   /* schwebende Leiste mit runden Ecken über dem Inhalt */
   .mainnav { position: fixed; left: 10px; right: 10px; bottom: calc(6px + var(--nav-bottom)); z-index: 40; border-radius: 22px;
-    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
     -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
     border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  /* unter und kurz über der Leiste blendet der Inhalt aus, statt am Rand durchzuscheinen */
+  .mainnav::before { content: ''; position: absolute; z-index: -1; pointer-events: none; left: -10px; right: -10px; top: -28px;
+    bottom: calc(-7px - var(--nav-bottom) - env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(to bottom, transparent, var(--bg) 40%); }
   .mainnav-inner { justify-content: space-around; padding: 0 4px; gap: 0; }
   .mainnav a { flex: 1; flex-direction: column; gap: 2px; padding: 8px 0 7px; font-size: .68rem; font-weight: 600; color: var(--faint);
     border-bottom: 0; -webkit-tap-highlight-color: transparent; }
@@ -577,3 +581,39 @@ img.team-badge { object-fit: cover; padding: 0; background: var(--surface-2); }
 .logo-colors { display: flex; flex-wrap: wrap; gap: 8px; }
 .logo-colors button { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
 .logo-colors button.active { border-color: var(--text); box-shadow: inset 0 0 0 2px var(--surface); }
+
+/* Menü (Admin): Zeilen mit Symbol, Titel, Beschreibung und Pfeil */
+.menu { display: flex; flex-direction: column; padding: 4px 0 !important; overflow: hidden; }
+.menu-group { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 14px 4px 6px; }
+.menu-item { display: flex; align-items: center; gap: 12px; padding: 11px 14px; color: var(--text); text-decoration: none; min-width: 0; }
+.menu-item + .menu-item { border-top: 1px solid var(--border); }
+.menu-item:active { background: var(--surface-2); }
+.menu-ico { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.menu-ico .ico { width: 20px; height: 20px; }
+.danger-item .menu-ico { background: color-mix(in srgb, var(--err) 14%, transparent); color: var(--err); }
+.menu-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.menu-text strong { font-weight: 650; }
+.menu-text small { color: var(--muted); font-size: .8rem; line-height: 1.3; }
+.menu-chev { flex: none; color: var(--faint); font-size: 1.4rem; line-height: 1; }
+.back-link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; text-decoration: none; }
+.admin-title { margin: 2px 0 0; }
+
+/* Auswahl als Karten und Zahlen-Knöpfe */
+.choice { display: flex; flex-direction: column; gap: 8px; }
+.choice-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; width: 100%;
+  padding: 11px 14px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); }
+.choice-card strong { font-weight: 650; }
+.choice-card small { color: var(--muted); font-size: .8rem; line-height: 1.35; font-weight: 400; }
+.choice-card.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.choice-card:disabled { opacity: .55; }
+.num-chips { display: flex; flex-direction: column; gap: 8px; }
+.num-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.num-chip { min-width: 44px; padding: 7px 12px; border-radius: 99px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font-weight: 650; }
+.num-chip.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+/* Einladen: großer Link mit Teilen-Knopf */
+.invite-card { text-align: center; align-items: center; }
+.invite-card .menu-ico { width: 56px; height: 56px; border-radius: 16px; }
+.invite-card .menu-ico .ico { width: 30px; height: 30px; }
+.invite-link { width: 100%; font-size: .85rem; text-align: center; }
+.invite-card .row { justify-content: center; }
