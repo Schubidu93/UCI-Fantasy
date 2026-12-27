@@ -43,6 +43,10 @@ export const labelText = (l) => {
 // Punkte im Jahr rechts neben dem Namen: ganze Zahl, darunter klein das Jahr
 export const RosterNote = ({ pts, year }) => html`<span class="roster-pts"><strong>${Math.round(pts || 0).toLocaleString('de-DE')}</strong><small>${year}</small></span>`;
 
+// Radsport zeigt in Listen den Weltranglistenplatz, keinen eigenen Platz nach Punkten (Gegenstück zu Athletics Fantasy)
+export const ranksByPoints = () => ({});
+export const pointsRankTitle = () => '';
+
 export function RiderCell({ r }) {
   if (!r) return html`<span class="muted">unbekannt</span>`;
   const meta = [r.nation && withFlag(r.nation), r.birth_date && r.birth_date.slice(0, 4)].filter(Boolean).join(' · ');

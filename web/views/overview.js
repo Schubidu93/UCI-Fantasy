@@ -124,7 +124,7 @@ function Ticker({ c, rows }) {
   return html`<section class="card">
     <h3>Liga-Ticker</h3>
     <ul class="list compact ticker">${list.map((r, i) => html`<li key=${i}>
-      <span class=${`tick-ico ${r.kind}`}><${Ico} name=${TICK_ICON[r.kind] || 'up'} /></span>
+      <span class=${`tick-ico tick-${r.kind}`}><${Ico} name=${TICK_ICON[r.kind] || 'up'} /></span>
       <span class="tick-text">${line(r)}</span><span class="muted small">${fmtDate(r.at)}</span></li>`)}</ul>
   </section>`;
 }
