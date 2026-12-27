@@ -40,7 +40,7 @@ beforeAll(async () => {
   // lokal (z. B. Cloud-Sitzung mit fest installiertem Browser anderer Version): Pfad über PW_CHROMIUM vorgeben
   browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   // SMOKE_DIR=…: Bildschirmfoto jeder Seite (dunkel wie auf dem iPhone des Nutzers) zum Anschauen
-  const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: process.env.SMOKE_DIR ? "dark" : "light" });
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: process.env.SMOKE_DIR && !process.env.SMOKE_LIGHT ? "dark" : "light" });
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const session = { access_token: `${b64({ alg: "none" })}.${b64({ sub: userId, role: "authenticated", exp: 9999999999 })}.x`,
     refresh_token: "r", token_type: "bearer", expires_in: 9e9, expires_at: 9999999999, user: { id: userId, aud: "authenticated", role: "authenticated" } };

@@ -123,20 +123,14 @@ function LeagueShell({ id, tab, sub, sub2, sub3, session }) {
   const href = (k) => `#/league/${id}/${k}`;
   return html`
     <header class="league-head">
-      <div class="wrap row between">
+      <div class="wrap">
         <div class="league-title">
           <a href="#/" aria-label="Meine Ligen"><img src="logo.svg" alt="" class="head-logo" /></a>
-          <div>
-            <a href="#/" class="muted small-link">Meine Ligen</a>
+          <div class="league-title-text">
+            <div class="eyebrow"><a href="#/">Meine Ligen</a>${c.me ? html` · <span>${c.me.team_name}</span>` : ''}</div>
             <h1>${c.league.name}</h1>
           </div>
           <${Bell} league=${id} />
-        </div>
-        <div class="muted small right">
-          ${c.me ? html`<div><strong>${c.me.team_name}</strong></div>` : ''}
-          <div title=${`Letzter Abruf der Ergebnisse von ${SPORT.source}`}>
-            Ergebnisse vom ${fmtDateTime(c.sync?.last_run)}${c.sync && c.sync.ok === false ? ' ⚠︎' : ''}
-          </div>
         </div>
       </div>
       <nav class="mainnav" aria-label="Bereiche">
@@ -145,9 +139,12 @@ function LeagueShell({ id, tab, sub, sub2, sub3, session }) {
             <${Icon} name=${x.key} /><span>${x.label}</span></a>`)}
         </div>
       </nav>
-      ${current.tabs.length > 1 && html`<nav class="subnav wrap" aria-label="Unterbereiche">
+      ${current.tabs.length > 1 && html`<div class="wrap subnav-wrap"><nav class="subnav" aria-label="Unterbereiche">
         ${current.tabs.map(([k, label]) => html`<a href=${href(k)} class=${k === t ? 'active' : ''}>${label}</a>`)}
-      </nav>`}
+      </nav></div>`}
+      <div class="wrap sync-stamp" title=${`Letzter Abruf der Ergebnisse von ${SPORT.source}`}>
+        <i class=${c.sync && c.sync.ok === false ? 'bad' : ''}></i>Ergebnisse vom ${fmtDateTime(c.sync?.last_run)}${c.sync && c.sync.ok === false ? ' – letzter Abruf mit Fehler' : ''}
+      </div>
     </header>
     <div class="scroll" key=${t}><main class="wrap"><${View} c=${c} sub=${sub} sub2=${sub2} sub3=${sub3} /></main></div>`;
 }

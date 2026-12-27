@@ -1,9 +1,9 @@
 /* UCI Fantasy: Farben und Gestaltung, die es nur in dieser App gibt (gemeinsame Gestaltung: style.css) */
-:root { --accent: #2a6fdb; --accent-text: #ffffff; --accent-soft: #e5eefc; }
+:root { --accent: #2a6fdb; --accent-text: #ffffff; --accent-soft: #e5eefc; --hero-1: #5fa8ff; --hero-2: #2a6fdb; --hero-3: #173f8f; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --accent: #5b9bff; --accent-text: #0b1220; --accent-soft: #1d2a40; }
+  :root:not([data-theme="light"]) { --accent: #5b9bff; --accent-text: #0b1220; --accent-soft: rgba(91,155,255,.15); }
 }
-:root[data-theme="dark"] { --accent: #5b9bff; --accent-text: #0b1220; --accent-soft: #1d2a40; }
+:root[data-theme="dark"] { --accent: #5b9bff; --accent-text: #0b1220; --accent-soft: rgba(91,155,255,.15); }
 
 /* Mein Kader (Übersicht): Punkte rechts, Jahr klein darunter */
 .roster-pts { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; flex-shrink: 0; font-variant-numeric: tabular-nums; }

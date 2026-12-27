@@ -1,6 +1,7 @@
 // Teilen-Bild: Tabelle, Spieltag oder Draft-Noten als Bild (PNG) – über das Teilen-Menü des iPhones direkt in WhatsApp & Co.,
 // sonst als Download. Alles synchron bis navigator.share (Safari erlaubt Teilen nur unmittelbar nach dem Tippen).
 import { html } from '../vendor/preact-htm.js';
+import { Ico } from './ui.js';
 import { tr } from '../i18n.js';
 import { fmtDate } from '../lib.js';
 
@@ -76,4 +77,4 @@ export async function shareCard(card, name) {
 
 /** Knopf „Als Bild teilen“; card() liefert die Daten erst beim Tippen */
 export const ShareButton = ({ card, name }) =>
-  html`<button class="small share-btn" type="button" onClick=${() => shareCard(card(), name)}>📤 Als Bild teilen</button>`;
+  html`<button class="small share-btn" type="button" onClick=${() => shareCard(card(), name)}><${Ico} name="share" /> Als Bild teilen</button>`;
