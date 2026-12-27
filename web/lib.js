@@ -231,7 +231,7 @@ export function SlotTiles({ rows }) {
   const open = rows.filter((x) => !x.name).length;
   return html`<p class="muted small">${open > 0 ? `Noch ${open} von ${rows.length} Plätzen offen.` : 'Kader komplett.'}</p>
     <ul class="list draft-roster">${rows.map((x) => html`<li key=${x.key} class=${x.name ? '' : 'slot-open'}>
-      <span class="slot-name">${x.label}</span><span>${x.name || 'offen'}${x.extra ? html` <span class="muted">${x.extra}</span>` : ''}</span></li>`)}</ul>`;
+      <span class="slot-name">${x.label}</span><span>${x.name && x.id ? html`<button type="button" class="linkish" title="Ergebnisse anzeigen" onClick=${() => openRider(x.id)}>${x.name}</button>` : x.name || 'offen'}${x.extra ? html` <span class="muted">${x.extra}</span>` : ''}</span></li>`)}</ul>`;
 }
 
 

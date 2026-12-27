@@ -61,6 +61,7 @@ export function Rules({ c }) {
           <li>Bietet niemand, ist der Fahrer danach frei.</li>`
         : html`<li>Offline – der Admin trägt die Kader samt Preisen ein.</li>`}
         ${auction && html`<li>Höchstgebot = Restbudget − (offene Plätze − 1), damit jeder Kader voll wird.</li>`}
+        ${l.draft_mode !== 'offline' && html`<li>Die Uhr läuft weiter, auch wenn gerade niemand die App geöffnet hat.</li>`}
         <li>Mit Draft-Termin startet der Draft automatisch${l.draft_mode !== 'offline' ? '; wer dran ist, bekommt eine Push-Nachricht' : ''}. Den Termin erfahren alle per Mitteilung.</li>
         <li>Fristen liegen nie vor dem Draft: Waiver-Runde und Stichtag rücken bei Bedarf automatisch nach – frühestens einen Tag nach dem Draft.</li>
         <li>Bis zum ersten Stichtag kann der Admin auch nach dem Draft die Kadergröße ändern; gesetzte Aufstellungen werden dann zurückgesetzt.</li>
