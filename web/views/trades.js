@@ -1,0 +1,162 @@
+// Reiter Team → Tausch: offene und vergangene Angebote, neues Angebot, Zahl offener Angebote am Reiter.
+// Die Regeln prüft die Datenbank (propose_trade, respond_trade, veto_trade …).
+import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
+
+import { NextDeadline } from './deadline.js';
+import { fmtDate, fmtPts, Msg, openRider, q, rpc, sb, useAction, useLoad, useRiderPoints12m } from '../lib.js';
+import { LineupGapHint, SPORT } from '../sport/index.js';
+import { Ico } from './ui.js';
+
+
+const TRADE_STATUS = { proposed: 'offen', declined: 'abgelehnt',
+  cancelled: 'zurückgezogen', vetoed: 'vom Admin rückgängig gemacht', done: 'ausgeführt', failed: 'gescheitert' };
+const TRADE_TAG = { proposed: 'warn', done: 'ok' };
+
+// Reiter Team → Tausch (#/league/<id>/trade[/<Person>]): Angebote und neues Angebot
+export function TradesPage({ c, sub }) {
+  if (c.league.status !== 'active' || !c.me) return html`<p class="muted">Tauschen ist möglich, solange die Saison läuft.</p>`;
+  return html`<div class="stack"><${NextDeadline} c=${c} compact /><${Trades} c=${c} preset=${sub || null} /></div>`;
+}
+
+// Zahl der Tauschangebote, die auf meine Antwort warten (am Reiter Tausch)
+export function OpenTrades({ c }) {
+  const n = useLoad(() => (c.me ? q(sb.from('trades').select('id').eq('league_id', c.league.id).eq('to_manager', c.me.id)
+    .eq('status', 'proposed')) : Promise.resolve([])), [c.league, c.me?.id]);   // neu nach jedem Neuladen der Liga
+  const k = n.data?.length || 0;
+  return k ? html`<span class="tab-count" aria-label=${`${k} offen`}>${k}</span>` : null;
+}
+
+// preset: Person eines anderen Teams aus dem Profil (#/league/<id>/trade/<Person>) – öffnet ein Angebot an ihren Besitzer
+function Trades({ c, preset }) {
+  const trades = useLoad(() => q(sb.from('trades').select('*').eq('league_id', c.league.id).order('created_at', { ascending: false }).limit(50)), [c.league.id]);
+  const claims = useLoad(() => q(sb.from('waiver_claims').select('drop_athlete').eq('manager_id', c.me.id).eq('status', 'pending')), [c.me.id]);
+  const [partner, setPartner] = useState('');
+  const [give, setGive] = useState([]);
+  const [take, setTake] = useState([]);
+  const [drop, setDrop] = useState([]);          // Entlass-Kandidaten, falls ich mehr bekomme (in Reihenfolge)
+  const [accept, setAccept] = useState(null);    // Angebot, das ich gerade annehme (mit Entlassungen)
+  const presetOwner = preset && c.owner[preset] !== c.me.id ? c.owner[preset] : null;
+  const offerRef = useRef(null);
+  useEffect(() => {
+    if (!presetOwner) return;
+    setPartner(presetOwner); setGive([]); setTake([preset]); setDrop([]);
+    offerRef.current?.scrollIntoView({ block: 'start' });
+  }, [preset]);
+  const a = useAction();
+  const pts = useRiderPoints12m(c.league.gender);   // Bewertung nach den Punkten der letzten 12 Monate
+  const name = (s) => c.riderMap[s]?.name || s;
+  // Namen antippbar: öffnet das Profil
+  const people = (ids) => ids.map((s, i) => html`${i ? ', ' : ''}<button class="linkish" onClick=${() => openRider(s)}>${name(s)}</button>`);
+  const withPts = (s) => html`${name(s)} <span class="muted small">${fmtPts(pts[s] || 0)}</span>`;
+  const sumPts = (list) => list.reduce((x, s) => x + (pts[s] || 0), 0);
+  // eine Seite des Tauschs: Team, was es abgibt (je Zeile eine Person) und deren Punkte der letzten 12 Monate
+  const TradeSide = ({ team, ids }) => html`<div class="trade-side">
+    <div class="trade-team"><strong>${team}</strong></div>
+    <ul>${ids.map((s) => html`<li key=${s}><button class="linkish" onClick=${() => openRider(s)}>${name(s)}</button></li>`)}</ul>
+    <div class="muted small">${fmtPts(sumPts(ids))} Pkt.</div></div>`;
+  const mine = c.active.filter((r) => r.manager_id === c.me.id);
+  const myIds = mine.map((r) => r.athlete_id);
+  const theirs = c.active.filter((r) => r.manager_id === partner);
+  const openSlots = c.league.roster_size - mine.length;
+  const pendingDrops = new Set((claims.data || []).map((x) => x.drop_athlete).filter(Boolean));
+  const flip = (list, set, slug) => set(list.includes(slug) ? list.filter((x) => x !== slug) : [...list, slug]);
+  const act = (fn, args) => a.run(async () => { await rpc(fn, args); trades.reload(); c.reload(); });
+  // Bei der Annahme: so viele entlassen, wie der Kader jetzt über die Größe käme. Beim Angebot: für jeden zusätzlichen
+  // Zugang einen Kandidaten nennen – entlassen wird nur, falls der Kader beim Zustandekommen voll ist.
+  const needDrop = (getN, giveN) => Math.max(0, getN - giveN - openSlots);
+  const myNeed = Math.max(0, take.length - give.length);
+  // mein Kader nach dem Tausch (für den Hinweis auf unbesetzbare Positionen); entlassen wird nur, was über die Größe geht
+  const after = (out, inn, drops) => {
+    const ids = [...myIds.filter((x) => !out.includes(x)), ...inn];
+    const cut = drops.slice(0, Math.max(0, ids.length - c.league.roster_size));
+    return ids.filter((x) => !cut.includes(x));
+  };
+  // Bewertung aus meiner Sicht: Punkte der letzten 12 Monate, die ich abgebe bzw. bekomme, und der Saldo
+  const Balance = ({ give: g, take: k }) => {
+    const diff = sumPts(k) - sumPts(g);
+    return html`<p class="small trade-sum">Punkte der letzten 12 Monate: du gibst <strong>${fmtPts(sumPts(g))}</strong>,
+      du bekommst <strong>${fmtPts(sumPts(k))}</strong> · <strong class=${diff > 0 ? 'good' : diff < 0 ? 'bad' : ''}>${diff > 0 ? '+' : ''}${fmtPts(diff)} für dich</strong></p>`;
+  };
+  // offer: beim Angebot (Kandidaten, nur falls nötig), sonst bei der Annahme
+  const DropPicker = ({ exclude, need, sel, set, offer }) => html`<div class="drop-pick">
+    ${offer ? html`<h4>Falls nötig entlassen (${sel.length}/${need})</h4>
+      <p class="muted small">Du bekommst mehr ${SPORT.many} als du abgibst. Ist dein Kader beim Zustandekommen voll, werden diese in der gewählten Reihenfolge entlassen – sonst niemand. ${SPORT.many} aus offenen ${SPORT.waiver}-Anträgen sind ausgenommen.</p>`
+    : html`<h4>Zusätzlich entlassen (${sel.length}/${need})</h4>
+      <p class="muted small">Du bekommst mehr ${SPORT.many} als du abgibst – damit der Kader nicht zu groß wird. ${SPORT.many} aus offenen ${SPORT.waiver}-Anträgen sind ausgenommen.</p>`}
+    ${mine.filter((r) => !exclude.includes(r.athlete_id)).map((r) => html`<label class="check" key=${r.id}>
+      <input type="checkbox" disabled=${pendingDrops.has(r.athlete_id)} checked=${sel.includes(r.athlete_id)} onChange=${() => flip(sel, set, r.athlete_id)} />
+      ${name(r.athlete_id)}${pendingDrops.has(r.athlete_id) ? html` <span class="muted small">(${SPORT.waiver}-Antrag)</span>` : html` <span class="muted small">${fmtPts(pts[r.athlete_id] || 0)}</span>`}</label>`)}
+  </div>`;
+
+  return html`<section class="card stack">
+    <h2>Tausch</h2>
+    <details class="help"><summary>So funktioniert der Tausch</summary><p class="muted small">Auch ungleich möglich (z. B. 1 gegen 2): Wer mehr ${SPORT.many} bekommt, entlässt dafür eigene. Beide müssen zustimmen;
+      ausgeführt wird sofort mit der Zusage, die ${SPORT.many} zählen ab dem nächsten Spieltag für das neue Team.
+      Der Admin kann den Tausch 24 Stunden lang rückgängig machen, längstens bis zum Stichtag.</p></details>
+    ${trades.data?.length === 0 && html`<p class="muted">Noch keine Angebote. Schlag einem anderen Team einen Tausch vor.</p>`}
+    ${trades.data && trades.data.length > 0 && html`<ul class="list">${trades.data.map((t) => {
+      const incoming = t.to_manager === c.me.id;
+      // Veto: 24 Stunden, längstens bis zum Stichtag des Spieltags, ab dem der Tausch zählt
+      const effMd = c.matchdays.find((m) => m.starts_on === t.effective_on);
+      const vetoOpen = t.status === 'done' && Date.now() < new Date(t.accepted_at).getTime() + 864e5
+        && (!effMd || Date.now() < new Date(effMd.deadline).getTime());
+      const need = needDrop(t.give_athletes.length, t.take_athletes.length);
+      const mineT = t.from_manager === c.me.id || incoming;
+      return html`<li key=${t.id} class="stack-sm">
+        <div class="trade">
+          <${TradeSide} team=${c.managerMap[t.from_manager]?.team_name} ids=${t.give_athletes} />
+          <span class="trade-arrow" aria-hidden="true">⇄</span>
+          <${TradeSide} team=${c.managerMap[t.to_manager]?.team_name} ids=${t.take_athletes} />
+        </div>
+        <div>
+          ${(t.from_drop?.length || t.to_drop?.length) ? html`<div class="muted small">entlassen: ${people([...(t.from_drop || []), ...(t.to_drop || [])])}</div>` : ''}
+          ${t.status === 'proposed' && t.from_drop_options?.length ? html`<div class="muted small">entlässt falls nötig: ${people(t.from_drop_options)}</div>` : ''}
+          ${mineT && t.status === 'proposed' && html`<${Balance}
+            give=${incoming ? t.take_athletes : t.give_athletes} take=${incoming ? t.give_athletes : t.take_athletes} />`}</div>
+        <div class="row"><span class=${`tag ${TRADE_TAG[t.status] || ''}`}>${TRADE_STATUS[t.status]}</span>
+          ${t.status === 'failed' && t.note ? html`<span class="muted small">${t.note}</span>` : ''}
+          ${incoming && t.status === 'proposed' && html`
+            <button class="small primary" onClick=${() => (need ? setAccept({ id: t.id, need, drop: [], exclude: t.take_athletes })
+              : act('respond_trade', { p_trade: t.id, p_accept: true }))}>Annehmen</button>
+            <button class="small" onClick=${() => act('respond_trade', { p_trade: t.id, p_accept: false })}>Ablehnen</button>`}
+          ${t.status === 'done' && t.effective_on && html`<span class="muted small">zählt ab ${fmtDate(t.effective_on)}</span>`}
+          ${t.status === 'proposed' && html`<span class="muted small">verfällt am ${fmtDate(new Date(new Date(t.created_at).getTime() + 14 * 864e5).toISOString())}</span>`}
+          ${t.from_manager === c.me.id && t.status === 'proposed' && html`
+            <button class="small ghost" onClick=${() => act('cancel_trade', { p_trade: t.id })}>Zurückziehen</button>`}
+          ${c.isAdmin && vetoOpen && html`<button class="small danger" onClick=${() => act('veto_trade', { p_trade: t.id })}>Rückgängig (Veto)</button>`}
+        </div>
+        ${incoming && t.status === 'proposed' && html`<${LineupGapHint} c=${c} before=${myIds}
+          after=${after(t.take_athletes, t.give_athletes, accept?.id === t.id ? accept.drop : [])} />`}
+        ${accept?.id === t.id && html`<div class="stack">
+          <${DropPicker} exclude=${accept.exclude} need=${accept.need} sel=${accept.drop} set=${(d) => setAccept({ ...accept, drop: d })} />
+          <div class="row"><button class="primary" disabled=${a.busy || accept.drop.length !== accept.need}
+            onClick=${() => act('respond_trade', { p_trade: t.id, p_accept: true, p_drop: accept.drop }).then(() => setAccept(null))}>Annehmen und entlassen</button>
+            <button class="ghost" onClick=${() => setAccept(null)}>Abbrechen</button></div></div>`}
+      </li>`;
+    })}</ul>`}
+    <details class="cta cta-btn" ref=${offerRef} open=${!!presetOwner}><summary><${Ico} name="swap" /> Neues Angebot</summary>
+      <div class="stack">
+        <label>Tauschpartner
+          <select value=${partner} onChange=${(e) => { setPartner(e.target.value); setTake([]); }}>
+            <option value="">– wählen –</option>
+            ${c.managers.filter((m) => m.id !== c.me.id).map((m) => html`<option value=${m.id}>${m.team_name}</option>`)}
+          </select></label>
+        ${partner && html`<div class="grid2">
+          <div><h4>Ich gebe</h4>${mine.map((r) => html`<label class="check" key=${r.id}>
+            <input type="checkbox" checked=${give.includes(r.athlete_id)} onChange=${() => { flip(give, setGive, r.athlete_id); setDrop(drop.filter((x) => x !== r.athlete_id)); }} /> ${withPts(r.athlete_id)}</label>`)}</div>
+          <div><h4>Ich bekomme</h4>${theirs.map((r) => html`<label class="check" key=${r.id}>
+            <input type="checkbox" checked=${take.includes(r.athlete_id)} onChange=${() => flip(take, setTake, r.athlete_id)} /> ${withPts(r.athlete_id)}</label>`)}</div>
+        </div>
+        ${(give.length > 0 || take.length > 0) && html`<${Balance} give=${give} take=${take} />`}
+        ${take.length > 0 && html`<${LineupGapHint} c=${c} before=${myIds} after=${after(give, take, drop)} />`}
+        ${myNeed > 0 && html`<${DropPicker} offer exclude=${give} need=${myNeed} sel=${drop} set=${setDrop} />`}
+        ${give.length > take.length && take.length > 0 && html`<p class="muted small">Du gibst mehr ${SPORT.many} ab – ${c.managerMap[partner]?.team_name} wählt bei der Annahme, wen er dafür entlässt.</p>`}
+        <button class="primary" disabled=${a.busy || !give.length || !take.length || drop.length !== myNeed}
+          onClick=${() => act('propose_trade', { p_league: c.league.id, p_to: partner, p_give: give, p_take: take, p_drop: myNeed ? drop : [] })
+            .then(() => { setGive([]); setTake([]); setDrop([]); if (preset) location.hash = `#/league/${c.league.id}/trade`; })}>
+          Angebot senden</button>`}
+      </div>
+    </details>
+    <${Msg} msg=${a.msg} />
+  </section>`;
+}
