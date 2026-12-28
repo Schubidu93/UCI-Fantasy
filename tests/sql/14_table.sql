@@ -17,15 +17,28 @@ select is((select manager_id from _waiver_order(league()) where waiver_pos = 1),
 insert into results (athlete_id, competition_id, label, result_date, points) values (rider(2), 'r2', 'e', current_date - 8, 1);
 select is((select "position" from _league_table(league()) where manager_id = manager(1)), 1, 'Ein Punkt mehr: A führt allein');
 select is((select array_agg(matchday_wins order by manager_id) from _league_table(league())), array[1, 1], 'Spieltagssiege unverändert');
--- Duelle je Spieltag: A gegen B; Tabelle nach Duell-Punkten (Sieg 3, Unentschieden 1), dann Gesamtpunkte
+-- Duelle je Spieltag: A gegen B; Tabelle nach Siegen (1 Punkt je Sieg), dann Gesamtpunkte
 update leagues set table_mode = 'duel' where id = league();
 select is((select count(*)::int from _duel_pairs(league())), 4, 'Zwei Spieltage × zwei Manager: je ein Duell');
 select is((select opponent_id from _duel_pairs(league()) where matchday_id = matchday(1) and manager_id = manager(1)), manager(2), 'A spielt gegen B');
 select is((select array_agg(result order by matchday_id) from _duel_results(league()) where manager_id = manager(1)), array['W', 'L'], 'A gewinnt S1 (30:10) und verliert S2 (1:20)');
-select is((select array[duel_wins, duel_draws, duel_losses, duel_points] from _league_table(league()) where manager_id = manager(1)), array[1, 0, 1, 3], 'Bilanz A: 1-0-1, 3 Duell-Punkte');
+select is((select array[duel_wins, duel_draws, duel_losses, duel_points] from _league_table(league()) where manager_id = manager(1)), array[1, 0, 1, 1], 'Bilanz A: 1-1, 1 Duell-Punkt');
 insert into results (athlete_id, competition_id, label, result_date, points) values (rider(2), 'r2', 'f', current_date - 8, 19);
-select is((select array_agg(result order by matchday_id) from _duel_results(league()) where manager_id = manager(1)), array['W', 'D'], 'S2 jetzt 20:20 – Unentschieden');
-select is((select "position" from _league_table(league()) where manager_id = manager(1)), 1, 'A vorn: 4 Duell-Punkte gegen 1');
+select is((select array_agg(result order by matchday_id) from _duel_results(league()) where manager_id = manager(1)), array['W', 'W'],
+  'S2 jetzt 20:20 – Stechen: A hat den besten Einzelnen (20 gegen 12)');
+select is((select array[duel_wins, duel_losses, duel_points] from _league_table(league()) where manager_id = manager(2)), array[0, 2, 0], 'B: 0-2, keine Duell-Punkte');
+-- Stechen Athlet für Athlet: A 20 + 8, B 20 + 8 (gleiche Reihe) → kein Sieger
+insert into results (athlete_id, competition_id, label, result_date, points) values (rider(3), 'r2', 'g', current_date - 8, 8), (rider(1), 'r2', 'h', current_date - 8, 8);
+select is((select array[points, opp_points] from _duel_results(league()) where matchday_id = matchday(2) and manager_id = manager(1)), array[28, 28]::numeric[], 'S2 jetzt 28:28');
+select is((select result from _duel_results(league()) where matchday_id = matchday(2) and manager_id = manager(1)), 'D', 'Beste 20 = 20, Zweitbeste 8 = 8 → kein Sieger');
+delete from results where label in ('g', 'h');
+-- ganz gleich (0:0): kein Sieger, keiner bekommt einen Punkt
+insert into matchdays (id, league_id, name, starts_on, ends_on, deadline, status, waivers_done, locked)
+values (matchday(4), league(), 'S0', current_date - 40, current_date - 35, now() - interval '41 days', 'closed', true, true);
+select is((select array_agg(result order by manager_id) from _duel_results(league()) where matchday_id = matchday(4)), array['D', 'D'], '0:0 – Gleichstand ohne Sieger');
+select is((select array[duel_wins, duel_draws, duel_points] from _league_table(league()) where manager_id = manager(1)), array[2, 1, 2], '0:0 bringt keinem einen Punkt');
+delete from matchdays where id = matchday(4);
+select is((select "position" from _league_table(league()) where manager_id = manager(1)), 1, 'A vorn: 2 Siege gegen 0');
 -- laufender Spieltag zählt noch nicht
 insert into matchdays (id, league_id, name, starts_on, ends_on, deadline, status, waivers_done, locked)
 values (matchday(3), league(), 'S3', current_date - 2, current_date + 3, now() - interval '3 days', 'running', true, true);
@@ -35,7 +48,7 @@ insert into push_subscriptions (endpoint, user_id, p256dh, auth) values ('e1', u
 update matchdays set status = 'running' where id = matchday(2);
 select run_maintenance();
 select ok(exists (select 1 from notifications where user_id = user_id(1) and title = '🏁 S2 abgeschlossen'
-  and body = 'Unentschieden ' || _fmt_pts(20) || ':' || _fmt_pts(20) || ' gegen Manager B · ' || _fmt_pts(20) || ' Punkte · Gesamt Platz 1'),
+  and body = 'Sieg im Stechen ' || _fmt_pts(20) || ':' || _fmt_pts(20) || ' gegen Manager B · ' || _fmt_pts(20) || ' Punkte · Gesamt Platz 1'),
   'Push „Spieltag abgeschlossen“ mit Duell-Ergebnis');
 select is(weekly_summary(), 2, 'Wochen-Zusammenfassung (für beide; ohne Push nur in der App)');
 select ok(exists (select 1 from notifications where title like '📊%' and body like '% · nächster Gegner: Manager B'), 'Nächster Gegner (S3) steht drin');

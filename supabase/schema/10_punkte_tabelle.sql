@@ -62,14 +62,20 @@ begin
   end loop;
 end $$;
 
--- Ergebnis je Duell: Punkte beider Seiten; W/D/L erst, wenn der Spieltag vorbei ist (vorher null = läuft bzw. kommt noch)
+-- Ergebnis je Duell: Punkte beider Seiten; W/L erst, wenn der Spieltag vorbei ist (vorher null = läuft bzw. kommt noch).
+-- Gleichstand (Stechen): bester Athlet des Spieltags, dann zweitbester usw. (Punkte je Athlet absteigend, Vergleich der Reihen).
+-- Ist auch das gleich (z. B. 0:0), heißt es 'D': kein Sieger, keiner bekommt einen Punkt.
 create or replace function _duel_results(p_league uuid)
 returns table (matchday_id uuid, manager_id uuid, opponent_id uuid, points numeric, opp_points numeric, result text)
 language sql stable security definer set search_path = public as $$
-  with md as (select lp.matchday_id, lp.manager_id, sum(lp.points) p from _league_points(p_league) lp group by 1, 2)
+  with md as (select lp.matchday_id, lp.manager_id, sum(lp.points) p,
+                     coalesce(array_agg(lp.points order by lp.points desc) filter (where lp.points > 0), '{}') tops
+                from _league_points(p_league) lp group by 1, 2)
   select dp.matchday_id, dp.manager_id, dp.opponent_id, coalesce(a.p, 0), coalesce(b.p, 0),
          case when m.ends_on >= current_date then null
-              when coalesce(a.p, 0) > coalesce(b.p, 0) then 'W' when coalesce(a.p, 0) < coalesce(b.p, 0) then 'L' else 'D' end
+              when coalesce(a.p, 0) > coalesce(b.p, 0) then 'W' when coalesce(a.p, 0) < coalesce(b.p, 0) then 'L'
+              when coalesce(a.tops, '{}') > coalesce(b.tops, '{}') then 'W' when coalesce(a.tops, '{}') < coalesce(b.tops, '{}') then 'L'
+              else 'D' end
     from _duel_pairs(p_league) dp join matchdays m on m.id = dp.matchday_id
     left join md a on a.matchday_id = dp.matchday_id and a.manager_id = dp.manager_id
     left join md b on b.matchday_id = dp.matchday_id and b.manager_id = dp.opponent_id;
@@ -84,7 +90,7 @@ begin
 end $$;
 
 -- Liga-Tabelle mit Tiebreakern: Punkte, Spieltagssiege, bester Spieltag, weniger Budget ausgegeben.
--- Duell-Modus: zuerst Duell-Punkte (Sieg 3, Unentschieden 1), dann wie oben.
+-- Duell-Modus: zuerst Duell-Punkte (Sieg 1, Niederlage und Gleichstand 0), dann wie oben.
 drop function if exists league_table(uuid);
 drop function if exists _league_table(uuid);
 create or replace function _league_table(p_league uuid)
@@ -106,7 +112,7 @@ language sql stable security definer set search_path = public as $$
     select m.id, m.team_name, coalesce((select sum(md.p) from md where md.manager_id = m.id), 0) tot,
            coalesce(w.n, 0) wins, coalesce((select max(md.p) from md where md.manager_id = m.id), 0) best,
            coalesce(sp.s, 0) spent, coalesce(du.dw, 0) dw, coalesce(du.dd, 0) dd, coalesce(du.dl, 0) dl,
-           coalesce(3 * du.dw + du.dd, 0) dpts
+           coalesce(du.dw, 0) dpts
       from managers m left join w on w.manager_id = m.id left join sp on sp.manager_id = m.id left join du on du.manager_id = m.id
      where m.league_id = p_league)
   select t.id, t.team_name, t.tot, t.wins, t.best, t.spent,

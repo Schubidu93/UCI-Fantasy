@@ -22,8 +22,8 @@ const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
 const hash = (s) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7);
 
 // Berechnet Board und Report aus den Draft-Picks und den Vorjahrespunkten
-// Duell-Bilanz „8-4“ (mit Unentschieden „8-1-3“)
-export const recordText = (r) => (r.d ? `${r.w}-${r.d}-${r.l}` : `${r.w}-${r.l}`);
+// Duell-Bilanz „8-4“ (Siege-Niederlagen; Gleichstand ohne Sieger zählt nicht)
+export const recordText = (r) => `${r.w}-${r.l}`;
 
 // records (Duell-Modus): je Manager die prognostizierte Bilanz { w, d, l } – Rangfolge dann nach Duell-Punkten
 export function buildReport(c, lots, pts, proj = null, records = null) {
@@ -48,7 +48,7 @@ export function buildReport(c, lots, pts, proj = null, records = null) {
     return { m, picks: mine, total: proj ? Number(proj[m.id] || 0) : sum, sum, spent: mine.reduce((s, p) => s + (p.price || 0), 0) };
   });
   const avg = teams.reduce((s, t) => s + t.total, 0) / Math.max(1, teams.length) || 1;
-  const duelPts = (t) => (records?.[t.m.id] ? 3 * records[t.m.id].w + records[t.m.id].d : 0);
+  const duelPts = (t) => records?.[t.m.id]?.w || 0;
   teams.sort((a, b) => duelPts(b) - duelPts(a) || b.total - a.total);
   teams.forEach((t, i) => {
     t.rank = i + 1;
@@ -68,9 +68,7 @@ export function buildReport(c, lots, pts, proj = null, records = null) {
       ? `Mit der besten Aufstellung hätte dieser Kader im Vorjahr ${fmtPts(t.total)} Punkte geholt – Prognose-Platz ${t.rank} von ${teams.length}.`
       : `Mit ${fmtPts(t.total)} Punkten aus dem Vorjahr reicht es für Prognose-Platz ${t.rank} von ${teams.length}.`);
     t.record = records?.[t.m.id] || null;
-    if (t.record) parts.push(t.record.d
-      ? `In den Duellen ergibt das eine Bilanz von ${recordText(t.record)} (Siege-Unentschieden-Niederlagen).`
-      : `In den Duellen ergibt das eine Bilanz von ${recordText(t.record)} (Siege-Niederlagen).`);
+    if (t.record) parts.push(`In den Duellen ergibt das eine Bilanz von ${recordText(t.record)} (Siege-Niederlagen).`);
     if (t.steal && t.steal.value > 0) {
       parts.push(auction
         ? `Bester Einkauf: ${name(t.steal)} für ${t.steal.price} – ${fmtPts(t.steal.value)} Vorjahrespunkte.`
