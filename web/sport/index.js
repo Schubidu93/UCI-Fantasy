@@ -17,7 +17,9 @@ export function usePeopleFilter(c, list) {
   const nations = [...new Set(list.map((r) => r.nation).filter(Boolean))].sort();
   const ui = html`<${SearchSelect} value=${team} onChange=${setTeam} options=${teams} label=${teamName} placeholder="Team (z. B. UAE)" />
       <select value=${nation} onChange=${(e) => setNation(e.target.value)}><option value="">Alle Nationen</option>${nations.map((x) => html`<option value=${x}>${withFlag(x)}</option>`)}</select>`;
-  return [ui, (r) => (!team || normName(team).split(' ').every((w) => normName(r.team || '').includes(w))) && (!nation || r.nation === nation)];
+  // dazu: Zahl aktiver Filter und Zurücksetzen (für FilterBar)
+  return [ui, (r) => (!team || normName(team).split(' ').every((w) => normName(r.team || '').includes(w))) && (!nation || r.nation === nation),
+    [team, nation].filter(Boolean).length, () => { setTeam(''); setNation(''); }];
 }
 
 // Bezeichnung eines gewerteten Ergebnisses: Etappe, Gesamt-, Berg-, Punktewertung …

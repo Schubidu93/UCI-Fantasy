@@ -1,6 +1,7 @@
 // Top-Ergebnisse: einzelne Ergebnisse mit den meisten Punkten in einem Zeitraum (Standard: laufender Spieltag, sonst letzte 30 Tage);
 // Filter: freie bzw. vergebene Fahrer, ab dem ersten Spieltag auch nur die Ergebnisse, die einem Team der Liga Punkte gebracht haben
 import { html, useState } from '../vendor/preact-htm.js';
+import { FilterBar } from '../views/ui.js';
 import { flag, fmtDate, fmtPts, Loading, openRider, rpc, useLoad, useResultOwners } from '../lib.js';
 import { labelText } from './index.js';
 
@@ -42,14 +43,13 @@ export function TopResults({ c }) {
   return html`<section class="card">
     <h2>Top-Ergebnisse</h2>
     <p class="muted small">Die einzelnen Ergebnisse mit den meisten Punkten.${team ? ' Nur Ergebnisse, die diesem Team in der Liga Punkte gebracht haben.' : ''}</p>
-    <div class="filters">
-      <select value=${period} onChange=${(e) => setPeriod(e.target.value)} aria-label="Zeitraum">
-        ${PERIODS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}
-        ${started.length > 0 && html`<optgroup label="Spieltage">${[...started].reverse().map((m) => html`<option value=${`md:${m.id}`}>${m.name}</option>`)}</optgroup>`}</select>
+    <${FilterBar} count=${[team || who].filter(Boolean).length} onReset=${() => { setTeam(''); }}
+      chips=${[...[...started].reverse().map((m) => ({ key: m.id, label: m.name, on: period === `md:${m.id}`, onClick: () => setPeriod(`md:${m.id}`) })),
+        ...PERIODS.map(([k, l]) => ({ key: k, label: l, on: period === k, onClick: () => setPeriod(k) }))]}>
       <select value=${team || who} onChange=${(e) => setTeam(e.target.value)} aria-label="Team">
         <option value="">Alle Fahrer</option><option value="free">Freie Fahrer</option><option value="taken">In einem Kader</option>
         ${started.length > 0 && html`<optgroup label="Gezählt für">${c.managers.map((m) => html`<option value=${m.id}>${m.team_name}</option>`)}</optgroup>`}</select>
-    </div>
+    <//>
     ${period === 'custom' && html`<div class="date-range">
       <label>von<input type="date" value=${from} max=${to} onChange=${(e) => setFrom(e.target.value)} /></label>
       <label>bis<input type="date" value=${to} min=${from} onChange=${(e) => setTo(e.target.value)} /></label></div>`}
