@@ -120,12 +120,13 @@ export const NumberChips = ({ label, value, chips, min, max, onChange, disabled 
  *  search = Suchfeld (daneben der Knopf), chips = [{ key, label, on, onClick }], count = Zahl der aktiven Filter im aufklappbaren Teil */
 export function FilterBar({ search, chips, count, onReset, children }) {
   const [open, setOpen] = useState(false);
+  const button = html`<button type="button" class=${`filter-more ${count ? 'on' : ''}`} aria-expanded=${open} onClick=${() => setOpen(!open)}>
+    <${Ico} name="filter" /> ${count ? `Filter · ${count}` : 'Filter'}</button>`;
+  const tabs = chips.length > 0 && html`<div class="md-tabs" role="group" aria-label="Schnellfilter">${chips.map((x) => html`<button type="button" key=${x.key}
+    class=${x.on ? 'on' : ''} aria-pressed=${!!x.on} onClick=${x.onClick}>${x.label}</button>`)}</div>`;
+  // ohne Suchfeld: „Filter“ vorn in derselben Zeile wie die Knöpfe
   return html`<div class="filter-bar">
-    <div class="filter-top">${search}
-      <button type="button" class=${`filter-more ${count ? 'on' : ''}`} aria-expanded=${open} onClick=${() => setOpen(!open)}>
-        <${Ico} name="filter" /> ${count ? `Filter · ${count}` : 'Filter'}</button></div>
-    ${chips.length > 0 && html`<div class="md-tabs" role="group" aria-label="Schnellfilter">${chips.map((x) => html`<button type="button" key=${x.key}
-        class=${x.on ? 'on' : ''} aria-pressed=${!!x.on} onClick=${x.onClick}>${x.label}</button>`)}</div>`}
+    ${search ? html`<div class="filter-top">${search}${button}</div>${tabs}` : html`<div class="filter-top filter-row">${button}${tabs}</div>`}
     ${open && html`<div class="filter-panel">${children}
       ${count > 0 && html`<button type="button" class="ghost small" onClick=${onReset}>Filter zurücksetzen</button>`}</div>`}
   </div>`;

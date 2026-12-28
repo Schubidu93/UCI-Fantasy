@@ -2,6 +2,7 @@ import { html, useEffect, useState, useMemo } from '../vendor/preact-htm.js';
 import { NextDeadline, transferPhase, fmtDeadline } from './deadline.js';
 import { fmtPts, Msg, normName, q, rpc, sb, useAction, useLoad, useRiderPoints, useSaved } from '../lib.js';
 import { LineupGapHint, pid, pointsRankTitle, rank, ranksByPoints, RiderCell, selectable, SPORT, usePeopleFilter } from '../sport/index.js';
+import { FilterBar } from './ui.js';
 
 const STATUS = { pending: 'offen', won: 'Zuschlag', lost: 'kein Zuschlag', cancelled: 'zurückgezogen' };
 
@@ -84,17 +85,15 @@ function FreeAgents({ c, onPick, free: freePhase }) {
   const free = c.people.filter((r) => !c.owner[pid(r)] && selectable(r, c.league))
     .sort((a, b) => (pts[pid(b)] || 0) - (pts[pid(a)] || 0) || (rank(a) ?? 1e9) - (rank(b) ?? 1e9));
   const places = useMemo(() => ranksByPoints(c.people, c.league, pts), [c.people, pts]);
-  const [filters, matches] = usePeopleFilter(c, free);
+  const [filters, matches, nFilters, resetFilters] = usePeopleFilter(c, free);
   const t = normName(term);
   const list = free.filter((r) => matches(r)
     && (!t || t.split(' ').every((w) => normName(r.name).includes(w)))).slice(0, 100);
 
   return html`<section class="card">
     <h3>Freie ${SPORT.many}</h3>
-    <div class="filters">
-      <input type="search" placeholder="Name" value=${term} onInput=${(e) => setTerm(e.target.value)} />
-      ${filters}
-    </div>
+    <${FilterBar} search=${html`<input type="search" placeholder="Name" value=${term} onInput=${(e) => setTerm(e.target.value)} />`}
+      chips=${[]} count=${nFilters} onReset=${resetFilters}>${filters}<//>
     <ul class="list fa-list">${list.map((r) => html`<li key=${pid(r)}>
       <${RiderCell} r=${{ ...r, ...places[r.id] }} rankTitle=${pointsRankTitle()} />
       <span class="fa-side">

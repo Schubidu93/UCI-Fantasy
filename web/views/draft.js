@@ -4,6 +4,7 @@ import { ask, Msg, openRider, q, rpc, sb, useAction, useLoad } from '../lib.js';
 import { draftGap, pid, rank, RiderCell, selectable, SPORT, usePeopleFilter } from '../sport/index.js';
 import { DraftRoster } from '../sport/lineup.js';
 import { RiderPicker } from './picker.js';
+import { FilterBar } from './ui.js';
 
 // Abstand zwischen Server- und Geräteuhr, damit der Countdown überall gleich läuft
 let clockOffset = 0;
@@ -448,7 +449,7 @@ function SnakeRoom({ c, d, lots, remaining, load }) {
   const myTurn = me && d.nominator === me.id;
   const picker = c.managerMap[d.nominator];
   const free = c.people.filter((r) => !c.owner[pid(r)] && !r.inactive && rank(r) && selectable(r, c.league));
-  const [filters, matches] = usePeopleFilter(c, free, { draft: true });
+  const [filters, matches, nFilters, resetFilters] = usePeopleFilter(c, free, { draft: true });
   const shown = free.filter(matches);
   const next = [];
   for (let p = d.lot_no + 1; p <= Math.min(total, d.lot_no + 6); p++) next.push([p, snakeManager(order, p)]);
@@ -501,7 +502,7 @@ function SnakeRoom({ c, d, lots, remaining, load }) {
 
     <${Tabs} tabs=${tabs} value=${tab} onChange=${setTab} />
     ${tab === 'pick' && html`<section class="card">
-      <div class="filters">${filters}</div>
+      <${FilterBar} chips=${[]} count=${nFilters} onReset=${resetFilters}>${filters}<//>
       <${RiderPicker} people=${shown} limit=${40} action=${canPick ? 'Wählen' : null} onPick=${canPick ? (r) => { setPending(r); window.scrollTo?.(0, 0); } : null}
         marked=${queued} onMark=${me && mark} />
     </section>`}

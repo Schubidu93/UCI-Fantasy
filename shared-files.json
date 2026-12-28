@@ -50,7 +50,7 @@
   "tests/sql/_tap.sql": "bf82c6e041cf0545",
   "tests/supabase-stub.sql": "fd01d58c3044bcb4",
   "tests/ui/mock-api.ts": "db245d1d3863fd64",
-  "tests/ui/smoke.test.ts": "44e6bb5808c35fec",
+  "tests/ui/smoke.test.ts": "bd8ae8f5e231c7de",
   "tests/upgrade.test.ts": "137f73fb975b1fa7",
   "tests/workflows.test.ts": "ddb6de0966fc3c57",
   "tsconfig.json": "7eae5139019e7d40",
@@ -58,7 +58,7 @@
   "web/app.js": "9646e0a5b7562675",
   "web/i18n.js": "9d4df37ca00ede1d",
   "web/lib.js": "f15ca8967cc0b339",
-  "web/style.css": "eb139f6af4fb8a56",
+  "web/style.css": "9fba71806d8f985a",
   "web/vendor/preact-htm.js": "72284e8e9079c878",
   "web/vendor/supabase.js": "a867edbcfb029370",
   "web/views/admin/fixes.js": "2cc5ad71a5e5fa15",
@@ -71,7 +71,7 @@
   "web/views/admin/settings.js": "dfe677f6a1e1c741",
   "web/views/best-lineup.js": "921fbbc3a54a6447",
   "web/views/deadline.js": "135a39dcdc2420ca",
-  "web/views/draft.js": "09eb7ed673ed1344",
+  "web/views/draft.js": "dc890e1fa647df76",
   "web/views/draftactions.js": "737a85ce0d140c1f",
   "web/views/feedback.js": "365c03b4ff5208a1",
   "web/views/home.js": "5e92133266425660",
@@ -88,6 +88,6 @@
   "web/views/table.js": "58074b519466eddf",
   "web/views/team.js": "5d31942e141cde69",
   "web/views/teampoints.js": "890068699af53dc6",
-  "web/views/ui.js": "978d9c50a280e819",
-  "web/views/waiver.js": "a85dceaed0087442"
+  "web/views/ui.js": "9718c12cf01e5aad",
+  "web/views/waiver.js": "aa8631126ac68314"
 }
