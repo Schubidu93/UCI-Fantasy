@@ -1,7 +1,7 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { draftCosts, fmtDate, fmtPts, Loading, rpc, useLoad } from '../lib.js';
 import { ShareButton } from './share.js';
-import { RankList, rankTrend, teamColor } from './ui.js';
+import { RankList, rankTrend, teamColor, TeamBadge } from './ui.js';
 
 export function Table({ c }) {
   const table = useLoad(() => rpc('league_table', { p_league: c.league.id }), [c.league.id]);
@@ -19,7 +19,6 @@ export function Table({ c }) {
 
   const cupTag = (r) => (r.manager_id === champ.data?.champion ? html` <span title="Meister">🏆</span>`
     : r.manager_id === champ.data?.defender ? html` <span title="Titelverteidiger">🏆</span>` : '');
-  const Team = ({ r }) => html`${r.team_name}${cupTag(r)}`;
   const trend = rankTrend(table.data, pts.data, c.matchdays);
   const empty = !c.matchdays.some((m) => m.starts_on <= new Date().toISOString().slice(0, 10));
   // Teilen-Bild: Gesamttabelle bzw. letzter laufender oder abgeschlossener Spieltag
@@ -47,14 +46,10 @@ export function Table({ c }) {
           ${duel && html`<button class=${view === 'duel' ? 'active' : ''} onClick=${() => setView('duel')}>Duelle</button>`}
           <button class=${view === 'md' ? 'active' : ''} onClick=${() => setView('md')}>Pro Spieltag</button>
         </div></div>
-      ${view === 'total' && duel ? html`<table class="tbl">
-        <thead><tr><th>#</th><th>Team</th><th class="num" title="Duell-Punkte: Sieg 3, Unentschieden 1">Pkt.</th>
-          <th class="num" title="Siege – Unentschieden – Niederlagen">S-U-N</th><th class="num">Punkte</th></tr></thead>
-        <tbody>${table.data.map((r) => html`<tr key=${r.manager_id} class=${r.manager_id === c.me?.id ? 'me' : ''}>
-          <td>${r.position}</td><td><${Team} r=${r} /></td><td class="num"><strong>${r.duel_points}</strong></td>
-          <td class="num">${r.duel_wins}-${r.duel_draws}-${r.duel_losses}</td><td class="num">${fmtPts(r.total)}</td></tr>`)}</tbody>
-      </table>
-      <p class="muted small">Duelle je Spieltag: Sieg 3, Unentschieden 1 Punkt. Gleichstand: zuerst mehr Gesamtpunkte, dann Spieltagssiege.</p>`
+      ${view === 'total' && duel ? html`<${RankList} c=${c} rows=${table.data} trend=${trend} extra=${cupTag}
+        value=${(r) => `${r.duel_points} Pkt.`}
+        sub=${(r) => `Bilanz ${r.duel_wins}-${r.duel_draws}-${r.duel_losses} · ${fmtPts(r.total)} Punkte`} />
+      <p class="muted small">Bilanz = Siege-Unentschieden-Niederlagen. Duelle je Spieltag: Sieg 3, Unentschieden 1 Punkt. Gleichstand: zuerst mehr Gesamtpunkte, dann Spieltagssiege.</p>`
       : view === 'duel' ? html`<${Duels} c=${c} duels=${duels.data} />`
       : view === 'total' ? html`<${RankList} c=${c} rows=${table.data} trend=${trend} extra=${cupTag}
         sub=${(r) => `${r.matchday_wins} ${r.matchday_wins === 1 ? 'Sieg' : 'Siege'} · bester ${fmtPts(r.best_matchday)}${faab ? ` · Budget ${c.managerMap[r.manager_id]?.budget_left}` : ''}`} />
@@ -62,7 +57,7 @@ export function Table({ c }) {
       : html`<div class="scroll-x"><table class="tbl">
         <thead><tr><th>Team</th>${mds.map((m) => html`<th class="num">${m.name}</th>`)}</tr></thead>
         <tbody>${table.data.map((r) => {
-          return html`<tr key=${r.manager_id} class=${r.manager_id === c.me?.id ? 'me' : ''}><td>${r.team_name}</td>
+          return html`<tr key=${r.manager_id} class=${r.manager_id === c.me?.id ? 'me' : ''}><td><span class="team-cell"><${TeamBadge} c=${c} id=${r.manager_id} name=${r.team_name} />${r.team_name}</span></td>
             ${mds.map((m) => {
               const v = sum(r.manager_id, m.id);
               const best = Math.max(...table.data.map((x) => sum(x.manager_id, m.id)));

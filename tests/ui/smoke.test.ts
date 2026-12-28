@@ -165,6 +165,20 @@ describe("Oberfläche (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Duell-Tabelle: Rangliste mit Logos wie im Gesamtmodus", async () => {
+    await open("/");
+    const league = (await links('a[href^="#/league/"]'))[0];
+    const id = league.split("/").pop();
+    await sql("update leagues set table_mode = 'duel' where id = $1", [id]);
+    try {
+      await open(`${league}/table`);
+      await expect.poll(() => page.locator(".rank-list li .team-badge").count()).toBeGreaterThan(1);
+      expect(await page.locator(".rank-list li").first().innerText()).toMatch(/Pkt\./);
+      if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/tabelle-duelle.png` });
+    } finally { await sql("update leagues set table_mode = 'total' where id = $1", [id]); }
+    expect(errors).toEqual([]);
+  });
+
   it("Filter der Personenliste bleiben beim Zurückspringen erhalten", async () => {
     await open("/");
     const league = (await links('a[href^="#/league/"]'))[0];
