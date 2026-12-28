@@ -4,7 +4,7 @@ import { FixedSlot, Lineup, loadFixedLineup } from '../sport/lineup.js';
 import { NextDeadline } from './deadline.js';
 import { ask, budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
 import { LineupGapHint, RiderCell, SPORT } from '../sport/index.js';
-import { defaultColor, LOGO_SYMBOLS, parseLogo, squareImage, StatTiles, TEAM_COLORS, TeamBadge, TeamSelect } from './ui.js';
+import { defaultColor, LOGO_SYMBOLS, parseLogo, squareImage, Ico, StatTiles, TEAM_COLORS, TeamBadge, TeamSelect } from './ui.js';
 
 export function Team({ c, sub, sub2 }) {
   // alte Links #/league/<id>/team/trade/<Person> führen zum Reiter Tausch
@@ -272,10 +272,11 @@ function Trades({ c, preset }) {
   </div>`;
 
   return html`<section class="card stack">
-    <h3>Tausch</h3>
-    <p class="muted small">Auch ungleich möglich (z. B. 1 gegen 2): Wer mehr ${SPORT.many} bekommt, entlässt dafür eigene. Beide müssen zustimmen;
+    <h2>Tausch</h2>
+    <details class="help"><summary>So funktioniert der Tausch</summary><p class="muted small">Auch ungleich möglich (z. B. 1 gegen 2): Wer mehr ${SPORT.many} bekommt, entlässt dafür eigene. Beide müssen zustimmen;
       ausgeführt wird sofort mit der Zusage, die ${SPORT.many} zählen ab dem nächsten Spieltag für das neue Team.
-      Der Admin kann den Tausch 24 Stunden lang rückgängig machen, längstens bis zum Stichtag.</p>
+      Der Admin kann den Tausch 24 Stunden lang rückgängig machen, längstens bis zum Stichtag.</p></details>
+    ${trades.data?.length === 0 && html`<p class="muted">Noch keine Angebote. Schlag einem anderen Team einen Tausch vor.</p>`}
     ${trades.data && trades.data.length > 0 && html`<ul class="list">${trades.data.map((t) => {
       const incoming = t.to_manager === c.me.id;
       // Veto: 24 Stunden, längstens bis zum Stichtag des Spieltags, ab dem der Tausch zählt
@@ -316,7 +317,7 @@ function Trades({ c, preset }) {
             <button class="ghost" onClick=${() => setAccept(null)}>Abbrechen</button></div></div>`}
       </li>`;
     })}</ul>`}
-    <details class="cta" ref=${offerRef} open=${!!presetOwner}><summary>Neues Angebot</summary>
+    <details class="cta cta-btn" ref=${offerRef} open=${!!presetOwner}><summary><${Ico} name="swap" /> Neues Angebot</summary>
       <div class="stack">
         <label>Tauschpartner
           <select value=${partner} onChange=${(e) => { setPartner(e.target.value); setTake([]); }}>

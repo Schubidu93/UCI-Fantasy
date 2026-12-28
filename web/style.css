@@ -650,3 +650,7 @@ img.team-badge { object-fit: cover; padding: 0; background: var(--surface-2); }
 .md-tabs + .filters { margin-top: 10px; }
 .modal .res-title { margin: 14px 0 8px; }
 .modal .md-tabs { margin-bottom: 10px; }
+/* aufklappbarer Hauptknopf (z. B. Tausch → Neues Angebot): zu wie ein Knopf, offen als Überschrift */
+details.cta-btn > summary { justify-content: center; gap: 8px; padding: 11px 16px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 700; }
+details.cta-btn > summary::after { display: none; }
+details.cta-btn[open] > summary { background: var(--accent-soft); color: var(--accent); }
