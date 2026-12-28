@@ -4,7 +4,7 @@ import os
 import sys
 import types
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from unittest import mock
 
 from helpers import FakeDb
@@ -47,7 +47,7 @@ def push_stubs():
 
 class SendPush(unittest.TestCase):
     def run_push(self, pending, subs, fail=None):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         for n in pending:
             n.setdefault("created_at", now.isoformat())
         db = FakeDb({"notifications": pending, "push_subscriptions": subs})
@@ -68,7 +68,7 @@ class SendPush(unittest.TestCase):
         return db, sent
 
     def test_versand_und_aufraeumen(self):
-        old = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
+        old = (datetime.now(UTC) - timedelta(days=4)).isoformat()
         pending = [
             {"id": 1, "user_id": "u1", "title": "Hallo", "body": None, "url": "#/x"},
             {"id": 2, "user_id": "u1", "title": "Abgelaufen", "expires_at": "2020-01-01T00:00:00Z"},

@@ -1,0 +1,18 @@
+# Prüfregeln für die Python-Skripte (Datenabruf, Push, Feedback, Werkzeuge); in beiden Apps gleich.
+# Läuft im Testablauf (ci.yml) und lokal mit `ruff check`.
+target-version = "py312"
+line-length = 140
+extend-exclude = ["node_modules"]
+
+[lint]
+# Fehler (F), Stil (E, W), typische Fallen (B), moderne Schreibweise (UP), Vereinfachungen (SIM, C4, RET), Pylint (PL)
+select = ["E", "F", "W", "B", "UP", "SIM", "C4", "RET", "PL"]
+ignore = [
+  "E501",                                       # lange Zeilen (Daten, SQL)
+  "PLR2004",                                    # Zahlen im Code (Grenzwerte stehen mit Kommentar)
+  "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917",   # Größe von Funktionen: prüft die Durchsicht
+  "PLC0415",                                    # Import in Funktionen (optionale Abhängigkeiten)
+]
+
+[lint.per-file-ignores]
+"tests/**" = ["PLC2701"]

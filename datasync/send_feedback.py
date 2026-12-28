@@ -11,7 +11,7 @@ Nach dem Versand werden die Bilder aus der Datenbank gelöscht (der Text bleibt)
 import os
 import smtplib
 import ssl
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from email.message import EmailMessage
 from email.utils import formataddr
 
@@ -88,7 +88,7 @@ def main():
                 print(f"Feedback {fb['id']}: Versand fehlgeschlagen ({e})")
                 db.update("feedback", {"id": f"eq.{fb['id']}"}, {"attempts": fb["attempts"] + 1})
                 continue
-            db.update("feedback", {"id": f"eq.{fb['id']}"}, {"sent_at": datetime.now(timezone.utc).isoformat()})
+            db.update("feedback", {"id": f"eq.{fb['id']}"}, {"sent_at": datetime.now(UTC).isoformat()})
             db.delete("feedback_images", {"feedback_id": f"eq.{fb['id']}"})
             print(f"Feedback {fb['id']} verschickt ({len(images)} Bilder)")
 

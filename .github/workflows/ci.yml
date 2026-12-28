@@ -28,7 +28,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Python-Pakete für die Tests der Skripte (Push, Feedback, Datenabruf)
-        run: pip install -q requests
+        run: pip install -q requests ruff==0.16.9
+      - name: Python-Skripte prüfen (ruff.toml)
+        run: ruff check .
       - name: Browser für den Oberflächentest
         # Zusatzpakete kommen von Ubuntu; ist deren Server gestört, reicht der Browser allein (Grundpakete hat der Runner)
         run: npx playwright install --with-deps chromium || npx playwright install chromium

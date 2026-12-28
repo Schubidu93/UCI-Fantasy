@@ -5,7 +5,7 @@
 // (Ergebnis wird in der Datenbank geprüft).
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { createServer, type Server } from "node:http";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import pg from "pg";
 import { chromium, devices, type Browser, type Page } from "playwright";
@@ -28,9 +28,9 @@ beforeAll(async () => {
   // App ausliefern; config.js zeigt auf den Nachbau (die echte config.js wird nie eingecheckt)
   web = createServer((req, res) => {
     const path = decodeURIComponent((req.url ?? "/").split("?")[0]);
-    if (path === "/config.js") { res.setHeader("content-type", TYPES[".js"]); return res.end(`export default { url: "http://localhost:${API_PORT}", anonKey: "test" };`); }
+    if (path === "/config.js") { res.setHeader("content-type", TYPES[".js"]); res.end(`export default { url: "http://localhost:${API_PORT}", anonKey: "test" };`); return; }
     const file = join(ROOT, "web", path === "/" ? "index.html" : path);
-    if (!file.startsWith(join(ROOT, "web")) || !existsSync(file)) { res.statusCode = 404; return res.end(); }
+    if (!file.startsWith(join(ROOT, "web")) || !existsSync(file)) { res.statusCode = 404; res.end(); return; }
     res.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream");
     res.end(readFileSync(file));
   }).listen(WEB_PORT);

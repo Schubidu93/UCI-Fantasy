@@ -23,7 +23,7 @@ import os
 import re
 import time
 from collections import defaultdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, UTC
 
 from dataride import DataRide, ms_date, normalize_name, competition_id
 import uci_calendar
@@ -325,7 +325,7 @@ def main():
             print(label)
             if LIVE:   # wann erscheint das Ergebnis? (Protokoll, um die Abruf-Zeiten anzupassen)
                 done = {e["id"] for e in events if e["event_date"] == today.isoformat()} & {r["event_id"] for r in results}
-                print(f"      Renntag {today}: {len(done)} Wertungen mit Ergebnis um {datetime.now(timezone.utc):%H:%M} UTC")
+                print(f"      Renntag {today}: {len(done)} Wertungen mit Ergebnis um {datetime.now(UTC):%H:%M} UTC")
             if DRY_RUN:
                 for row in results[:3]:
                     print(f"      {row['rank_text']:>4} {row['athlete_name']:<26} {row['team'] or '':<28} {row['result'] or '':>10} {row['points']}")
@@ -343,7 +343,7 @@ def main():
                 uniq = list({(r["event_id"], r["sort_order"]): r for r in results}.values())
                 db.upsert("event_results", uniq, "event_id,sort_order")
                 save_points(slug, events, uniq)
-            db.update("competitions", {"id": f"eq.{slug}"}, {"loaded_at": datetime.now(timezone.utc).isoformat()})
+            db.update("competitions", {"id": f"eq.{slug}"}, {"loaded_at": datetime.now(UTC).isoformat()})
 
     errors = []
     if not DRY_RUN:
@@ -362,7 +362,7 @@ def main():
             if y >= FIRST_YEAR:
                 step(f"Saisonwertung {y}", lambda y=y: db.rpc("refresh_season_stats", {"p_year": y}))
         step("Wartung", lambda: db.rpc("run_maintenance"))     # Stichtage, Spieltage abschließen, Stand aktualisieren
-        db.update("sync_status", {"id": "eq.1"}, {"last_run": datetime.now(timezone.utc).isoformat(), "ok": not errors,
+        db.update("sync_status", {"id": "eq.1"}, {"last_run": datetime.now(UTC).isoformat(), "ok": not errors,
                                                   "message": ("Fehler: " + ", ".join(errors)) if errors else None})
     print(f"\nFertig nach {int(time.time() - started) // 60} Minuten.")
     if errors:
