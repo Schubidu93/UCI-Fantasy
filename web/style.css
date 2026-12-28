@@ -500,10 +500,10 @@ details.help li.chosen { background: var(--accent-soft); border-radius: 6px; pad
 .tab-count { display: inline-block; min-width: 17px; height: 17px; margin-left: 6px; padding: 0 4px; border-radius: 99px; box-sizing: border-box;
   background: var(--err); color: #fff; font-size: .7rem; font-weight: 700; line-height: 17px; text-align: center; vertical-align: 1px; }
 
-/* Reiter im Draft-Raum (gleiche Gestaltung wie die Unterbereiche oben) */
-.draft .draft-tabs { grid-column: 1 / -1; min-width: 0; flex-wrap: wrap; padding: 0; border: 0; background: none; }
+/* Reiter im Draft-Raum: gleicher Umschalter wie überall (.seg), über die ganze Breite */
+.draft .draft-tabs { grid-column: 1 / -1; display: flex; min-width: 0; }
+.draft .draft-tabs button { flex: 1 1 auto; padding: 7px 8px; font-size: .88rem; white-space: nowrap; }
 .draft > section:not(.auction) { grid-column: 1 / -1; }
-.draft .draft-tabs a { padding: 5px 10px; font-size: .85rem; }
 
 /* ---- Gestaltungs-Bausteine (views/ui.js) ---------------------------------------------------- */
 .ico { width: 1.05em; height: 1.05em; vertical-align: -.15em; flex: none; }

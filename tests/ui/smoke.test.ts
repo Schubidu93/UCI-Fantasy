@@ -463,7 +463,7 @@ describe("Abläufe per Klick (iPhone)", () => {
     // im Draft-Raum: Reiter Auswahl (Filter wie bei freien Personen), Vormerkliste, Kader, Board
     await page.goto("about:blank");
     await open(`/league/${L}/draft`);
-    const tab = (name: string) => page.locator(".draft-tabs a", { hasText: name }).click();
+    const tab = (name: string) => page.locator(".draft-tabs button", { hasText: name }).click();
     await page.locator(".draft .filter-bar .filter-more").click();   // Filter klappen auf
     await expect.poll(() => page.locator(".draft .filter-panel select").count()).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

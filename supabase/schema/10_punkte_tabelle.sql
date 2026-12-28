@@ -116,7 +116,8 @@ language sql stable security definer set search_path = public as $$
       from managers m left join w on w.manager_id = m.id left join sp on sp.manager_id = m.id left join du on du.manager_id = m.id
      where m.league_id = p_league)
   select t.id, t.team_name, t.tot, t.wins, t.best, t.spent,
-         (rank() over (order by t.dpts desc, t.tot desc, t.wins desc, t.best desc, t.spent asc))::int,
+         -- Budget entscheidet nur zwischen Teams mit Punkten: vor dem ersten Ergebnis stehen alle auf Platz 1
+         (rank() over (order by t.dpts desc, t.tot desc, t.wins desc, t.best desc, case when t.tot > 0 then t.spent end asc nulls last))::int,
          t.dw, t.dd, t.dl, t.dpts
     from t order by 7, 2;
 $$;
