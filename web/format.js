@@ -25,6 +25,21 @@ export function fmtUntil(ts, { weekday = false } = {}) {
   return midnight ? date : `${date}, ${time} Uhr`;
 }
 
+export const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+// 'JJJJ-MM' → „Dezember 2026“
+export const monthTitle = (key) => `${MONTHS[+key.slice(5, 7) - 1]} ${key.slice(0, 4)}`;
+
+// Liste (schon sortiert) nach dem Monat des Startdatums gruppieren: [{ key: 'JJJJ-MM', items }]
+export function byMonth(list) {
+  const out = [];
+  for (const r of list) {
+    const key = (r.start_date || '').slice(0, 7);
+    if (out.at(-1)?.key !== key) out.push({ key, items: [] });
+    out.at(-1).items.push(r);
+  }
+  return out;
+}
+
 // Namen vergleichbar machen: "POGAČAR Tadej" == "tadej pogacar"
 export function normName(s) {
   return (s || '')

@@ -1,6 +1,6 @@
 // Rennen der Saison mit Ergebnislisten (Rang, Fahrer, Team, Zeit, UCI-Punkte)
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
-import { all, flag, fmtDate, fmtPts, Loading, nationCode, normName, openRider, q, sb, today, useLoad, useResultOwners, withFlag } from '../lib.js';
+import { all, byMonth, flag, fmtDate, fmtPts, Loading, monthTitle, nationCode, normName, openRider, q, sb, today, useLoad, useResultOwners, withFlag } from '../lib.js';
 import { labelText } from './index.js';
 import { FilterBar } from '../views/ui.js';
 import { byPlace, resultText } from './times.js';
@@ -27,7 +27,7 @@ const latestDay = (r, heute) => { const e = r.end_date || r.start_date; return e
 // Rennen läuft (zumindest teilweise) im Monat ym = 'JJJJ-MM'
 const overlapsMonth = (r, ym) => (r.start_date || '').slice(0, 7) <= ym && (r.end_date || r.start_date || '').slice(0, 7) >= ym;
 
-const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
 export function Races({ c, sub, sub2 }) {
   // Ergebnisse gibt es ab der Saison 2025
@@ -99,15 +99,21 @@ function RaceList({ c, races }) {
       <select value=${country} onChange=${(e) => setCountry(e.target.value)} aria-label="Land"><option value="">Alle Länder</option>${countries.map((x) => html`<option value=${x}>${withFlag(x)}</option>`)}</select>
       <select class="span2" value=${month ? `${year}-${month}` : year} onChange=${(e) => setPeriod(e.target.value)} aria-label="Zeitraum">
         <option value="">Alle Jahre</option>${years.map((y) => html`<optgroup label=${y}><option value=${y}>${y}</option>
-          ${MONTHS.map((m, i) => html`<option value=${`${y}-${String(i + 1).padStart(2, '0')}`}>${m} ${y}</option>`)}</optgroup>`)}</select>
+          ${MONTHS_SHORT.map((m, i) => html`<option value=${`${y}-${String(i + 1).padStart(2, '0')}`}>${m} ${y}</option>`)}</optgroup>`)}</select>
     <//>
     ${races.length === 0 ? html`<p class="muted">Noch keine Rennen geladen – der Abruf läuft täglich um 20 Uhr.</p>` : html`
-    <ul class="list race-list">${list.map((r) => html`<li key=${r.id} class=${r.start_date <= heute && (r.end_date || r.start_date) >= heute ? 'live' : ''}>
-      <a class="race-link" href=${`#/league/${c.league.id}/races/${encodeURIComponent(r.id)}`}>
-        <strong>${r.name}</strong>
-        <span class="muted small">${fmtDate(r.start_date)}${r.end_date && r.end_date !== r.start_date ? ` – ${fmtDate(r.end_date)}` : ''}${r.country ? ` · ${withFlag(r.country)}` : ''}</span>
-      </a>
-      <span class="race-tags">${r.start_date <= heute && (r.end_date || r.start_date) >= heute ? html`<span class="tag ok">läuft</span>` : ''}${r.provisional ? html`<span class="tag warn" title="Termin aus dem UCI-Wettkampfverzeichnis – wird ersetzt, sobald die UCI das Rennen in DataRide einträgt">vorläufig</span>` : ''}<span class="tag">${r.category}</span></span></li>`)}</ul>`}
+    ${byMonth(list.slice(0, 300)).map((m) => html`
+      <h3 class="cal-month" key=${m.key}>${monthTitle(m.key)}</h3>
+      <ul class="list race-list">${m.items.map((r) => {
+        const live = r.start_date <= heute && (r.end_date || r.start_date) >= heute;
+        return html`<li key=${r.id} class=${live ? 'race-mark' : ''}>
+        <a class="race-link cal-item" href=${`#/league/${c.league.id}/races/${encodeURIComponent(r.id)}`}>
+          <span class="cal-text"><span class="race-date">${fmtDate(r.start_date)}${r.end_date && r.end_date !== r.start_date ? ` – ${fmtDate(r.end_date)}` : ''}</span>
+            <span class="race-name"><strong>${r.name}</strong>${r.country && html`<small>${withFlag(r.country)}</small>`}</span></span>
+          <span class="race-tags">${live ? html`<span class="tag ok">läuft</span>` : ''}${r.provisional ? html`<span class="tag warn" title="Termin aus dem UCI-Wettkampfverzeichnis – wird ersetzt, sobald die UCI das Rennen in DataRide einträgt">vorläufig</span>` : ''}<span class="tag">${r.category}</span></span>
+        </a></li>`;
+      })}</ul>`)}
+    ${list.length > 300 && html`<p class="muted small">Die ersten 300 – Filter oder Suche grenzen die Liste ein.</p>`}`}
   </section>`;
 }
 
