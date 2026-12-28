@@ -173,7 +173,7 @@ describe("Oberfläche (iPhone)", () => {
     try {
       await open(`${league}/table`);
       await expect.poll(() => page.locator(".rank-list li .team-badge").count()).toBeGreaterThan(1);
-      expect(await page.locator(".rank-list li").first().innerText()).toMatch(/Pkt\./);
+      expect(await page.locator(".rank-list li").first().innerText()).toMatch(/Bilanz \d+-\d+ · [\s\S]*Siege?/);
       if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/tabelle-duelle.png` });
     } finally { await sql("update leagues set table_mode = 'total' where id = $1", [id]); }
     expect(errors).toEqual([]);

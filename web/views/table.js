@@ -27,7 +27,7 @@ export function Table({ c }) {
   const tableCard = () => ({
     title: c.league.name, subtitle: mds.length ? `Tabelle nach ${mds[mds.length - 1].name}` : 'Tabelle',
     rows: table.data.map((r) => ({ rank: r.position, text: r.team_name + cup(r), me: r.manager_id === c.me?.id,
-      ...(duel ? { extra: `${r.duel_wins}-${r.duel_draws}-${r.duel_losses}`, value: String(r.duel_points) } : { value: fmtPts(r.total) }) })),
+      ...(duel ? { extra: `${r.duel_wins}-${r.duel_losses}`, value: String(r.duel_points) } : { value: fmtPts(r.total) }) })),
   });
   const last = mds[mds.length - 1];
   const mdCard = () => {
@@ -48,9 +48,9 @@ export function Table({ c }) {
           <button class=${view === 'md' ? 'active' : ''} onClick=${() => setView('md')}>Pro Spieltag</button>
         </div></div>
       ${view === 'total' && duel ? html`<${RankList} c=${c} rows=${table.data} trend=${trend} extra=${cupTag}
-        value=${(r) => `${r.duel_points} Pkt.`}
-        sub=${(r) => `Bilanz ${r.duel_wins}-${r.duel_draws}-${r.duel_losses} · ${fmtPts(r.total)} Punkte`} />
-      <p class="muted small">Bilanz = Siege-Unentschieden-Niederlagen. Duelle je Spieltag: Sieg 3, Unentschieden 1 Punkt. Gleichstand: zuerst mehr Gesamtpunkte, dann Spieltagssiege.</p>`
+        value=${(r) => `${r.duel_wins} ${r.duel_wins === 1 ? 'Sieg' : 'Siege'}`}
+        sub=${(r) => `Bilanz ${r.duel_wins}-${r.duel_losses} · ${fmtPts(r.total)} Punkte`} />
+      <p class="muted small">Bilanz = Siege-Niederlagen. Bei Punktgleichheit im Duell entscheidet das beste Einzelergebnis des Spieltags (dann das zweitbeste usw.). Gleichstand in der Tabelle: zuerst mehr Gesamtpunkte, dann Spieltagssiege.</p>`
       : view === 'duel' ? html`<${Duels} c=${c} duels=${duels.data} />`
       : view === 'total' ? html`<${RankList} c=${c} rows=${table.data} trend=${trend} extra=${cupTag}
         sub=${(r) => `${r.matchday_wins} ${r.matchday_wins === 1 ? 'Sieg' : 'Siege'} · bester ${fmtPts(r.best_matchday)}${faab ? ` · Budget ${c.managerMap[r.manager_id]?.budget_left}` : ''}`} />
@@ -85,11 +85,12 @@ function Duels({ c, duels }) {
       <div class="row between split"><strong>${m.name}</strong><span class="muted small">${upcoming ? `ab ${fmtDate(m.starts_on)}` : live ? 'läuft' : fmtDate(m.ends_on)}</span></div>
       <ul class="list compact">${games.map((g) => {
         const mine = [g.manager_id, g.opponent_id].includes(c.me?.id);
-        const win = (a, b) => !upcoming && !live && Number(a) > Number(b);
+        // Sieger laut Datenbank (auch im Stechen über das beste Einzelergebnis)
+        const tie = g.result && Number(g.points) === Number(g.opp_points);
         return html`<li key=${g.manager_id} class=${mine ? 'me' : ''}>
-          <span class=${win(g.points, g.opp_points) ? 'strong' : ''}>${team(g.manager_id)}</span>
-          <span class="num">${upcoming ? '–' : `${fmtPts(g.points)} : ${fmtPts(g.opp_points)}`}</span>
-          <span class=${win(g.opp_points, g.points) ? 'strong' : ''}>${team(g.opponent_id)}</span></li>`;
+          <span class=${g.result === 'W' ? 'strong' : ''}>${team(g.manager_id)}</span>
+          <span class="num">${upcoming ? '–' : `${fmtPts(g.points)} : ${fmtPts(g.opp_points)}`}${tie ? html`<small class="muted"> ${g.result === 'D' ? 'kein Sieger' : 'Stechen'}</small>` : ''}</span>
+          <span class=${g.result === 'L' ? 'strong' : ''}>${team(g.opponent_id)}</span></li>`;
       })}</ul>
       ${(() => { const free = c.managers.filter((x) => !duels.some((d) => d.matchday_id === m.id && d.manager_id === x.id));
         return free.length ? html`<p class="muted small">Spielfrei: ${free.map((x) => x.team_name).join(', ')}</p>` : ''; })()}

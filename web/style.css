@@ -614,7 +614,9 @@ img.team-badge { object-fit: cover; padding: 0; background: var(--surface-2); }
 .choice-card:disabled { opacity: .55; }
 .num-chips { display: flex; flex-direction: column; gap: 8px; }
 .num-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.num-chip { min-width: 44px; padding: 7px 12px; border-radius: 99px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font-weight: 650; }
+/* Zahl genau mittig: feste Höhe, Flex-Zentrierung, gleich breite Ziffern */
+.num-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; height: 40px; padding: 0 14px; line-height: 1;
+  text-align: center; font-variant-numeric: tabular-nums; border-radius: 99px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font-weight: 650; }
 .num-chip.on { border-color: var(--accent); background: var(--accent); color: #fff; }
 
 /* Einladen: großer Link mit Teilen-Knopf */

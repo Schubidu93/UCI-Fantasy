@@ -59,7 +59,7 @@ export function Overview({ c }) {
       ${table.length === 0 ? html`<p class="muted small">Noch keine Punkte – die Tabelle füllt sich ab dem ersten Spieltag.</p>`
         : html`<${RankList} c=${c} rows=${table.slice(0, 3).concat(myRow && myRow.position > 3 ? [myRow] : [])} trend=${trend} extra=${cupTag}
             value=${(r) => (duelMode ? `${r.duel_points} Pkt.` : fmtPts(r.total))}
-            sub=${(r) => (duelMode ? `${r.duel_wins}-${r.duel_draws}-${r.duel_losses}` : `${r.matchday_wins} ${r.matchday_wins === 1 ? 'Sieg' : 'Siege'}`)} />`}
+            sub=${(r) => (duelMode ? `Bilanz ${r.duel_wins}-${r.duel_losses}` : `${r.matchday_wins} ${r.matchday_wins === 1 ? 'Sieg' : 'Siege'}`)} />`}
     </section>`}
 
     ${ticker.length > 0 && html`<${Ticker} c=${c} rows=${ticker} />`}

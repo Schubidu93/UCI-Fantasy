@@ -150,7 +150,10 @@ begin
         case when not v_duel then ''
              else coalesce((select case d.result when 'W' then case when v_nl then 'Winst' else 'Sieg' end
                                                  when 'L' then case when v_nl then 'Verlies' else 'Niederlage' end
-                                                 else case when v_nl then 'Gelijkspel' else 'Unentschieden' end end
+                                                 else case when v_nl then 'Gelijkspel zonder winnaar' else 'Gleichstand ohne Sieger' end end
+                                   -- gleich viele Punkte, entschieden über das beste Einzelergebnis
+                                   || case when d.result in ('W', 'L') and d.points = d.opp_points
+                                           then case when v_nl then ' na tiebreak' else ' im Stechen' end else '' end
                                    || ' ' || _fmt_pts(d.points) || ':' || _fmt_pts(d.opp_points)
                                    || case when v_nl then ' tegen ' else ' gegen ' end || o.team_name
                               from _duel_results(md.league_id) d join managers o on o.id = d.opponent_id

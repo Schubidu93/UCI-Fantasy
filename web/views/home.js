@@ -149,7 +149,7 @@ export const PART_TITLE = { general: 'Allgemein', squad: 'Kader und Wertung', dr
 function GeneralFields({ f, set, locked }) {
   return html`<${Choice} label="Tabelle" value=${f.table_mode || 'total'} onChange=${pick(set, 'table_mode')} options=${[
       ['total', 'Gesamtpunkte', 'Wer über die Saison die meisten Punkte sammelt, gewinnt.'],
-      ['duel', 'Duelle je Spieltag', 'Jeden Spieltag tritt jedes Team gegen ein anderes an (reihum, jeder gegen jeden). Mehr Punkte am Spieltag = Sieg (3 Punkte), gleich = Unentschieden (1). Die Tabelle zählt zuerst diese Punkte, dann die Gesamtpunkte.'],
+      ['duel', 'Duelle je Spieltag', 'Jeden Spieltag tritt jedes Team gegen ein anderes an (reihum, jeder gegen jeden). Mehr Punkte am Spieltag = Sieg, bei Gleichstand entscheidet das beste Einzelergebnis. Die Tabelle zählt zuerst die Siege, dann die Gesamtpunkte.'],
     ]} />
     <label>Saisonstart<input type="date" value=${f.season_start} onInput=${set('season_start')} disabled=${locked} /></label>
     <label>Saisonende<input type="date" value=${f.season_end} onInput=${set('season_end')} /></label>`;
