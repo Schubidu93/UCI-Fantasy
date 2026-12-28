@@ -654,3 +654,7 @@ img.team-badge { object-fit: cover; padding: 0; background: var(--surface-2); }
 details.cta-btn > summary { justify-content: center; gap: 8px; padding: 11px 16px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 700; }
 details.cta-btn > summary::after { display: none; }
 details.cta-btn[open] > summary { background: var(--accent-soft); color: var(--accent); }
+/* in Stapeln sorgt der Abstand des Stapels für Luft – Ränder von Absätzen und Überschriften kämen sonst noch dazu */
+.stack > p, .stack > h2, .stack > h3, .stack > .row > h3, .stack > .row.between > h3 { margin-top: 0; margin-bottom: 0; }
+.team-cell { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.team-cell .team-badge { width: 24px; height: 24px; font-size: .62rem; }
