@@ -207,166 +207,205 @@ def main():
     today = date.today()
     started = time.time()
     print(f"Saison {season['Name']} (ID {season['Id']})")
-
-    if not DRY_RUN:
-        import db
-    # Künftige Rennen aus dem UCI-Wettkampfverzeichnis (Monate früher als in DataRide) – nicht im Renntag-Abruf
-    future = None
+    future = None if LIVE else fetch_future(today)
     if LIVE:
         print("Renntag-Abruf: nur heute laufende WorldTour-Rennen und WM, nur der heutige Renntag")
-    else:
-        try:
-            future = uci_calendar.fetch(today)
-            print(f"UCI-Wettkampfverzeichnis: {len(future)} künftige Straßenrennen")
-        except Exception as e:
-            print(f"UCI-Wettkampfverzeichnis nicht erreichbar ({e}) – vorläufige Termine bleiben unverändert")
     for gender in GENDERS:
-        # Fahrernamen → unsere Fahrer-IDs (für Klick auf Fahrer in der App)
-        name_to_slug = {}
-        if not DRY_RUN:
-            offset = 0
-            while True:
-                rows = db.select("athletes", {"select": "id,name", "gender": f"eq.{gender}",
-                                            "order": "id", "limit": 1000, "offset": offset})
-                for r in rows:
-                    name_to_slug.setdefault(normalize_name(r["name"]), r["id"])
-                offset += len(rows)
-                if len(rows) < 1000:
-                    break
-            loaded = {r["dataride_id"]: r for r in db.select("competitions", {
-                "select": "id,dataride_id,end_date,loaded_at", "gender": f"eq.{gender}",
-                "dataride_id": "not.is.null", "limit": 5000})}
-        else:
-            loaded = {}
-
-        comps = dr.competitions(gender, season["Id"])
-        for c in comps:
-            c["_season"] = season["Year"]
-        # Kalender: kommende Rennen dieser und der nächsten Saison (ohne Ergebnisse) speichern
-        upcoming = [] if LIVE else [c for c in comps if (ms_date(c.get("EndDate")) or today) > today]
-        nxt = season if LIVE else dr.season(season["Year"] + 1)
-        if nxt["Id"] != season["Id"]:
-            nxt_comps = dr.competitions(gender, nxt["Id"])
-            for c in nxt_comps:
-                c["_season"] = nxt["Year"]
-            upcoming += nxt_comps
-            comps += nxt_comps   # die UCI-Saison beginnt im Herbst – schon gefahrene Rennen gleich mitladen
-        cal = []
-        for c in upcoming:
-            start, end = ms_date(c.get("StartDate")), ms_date(c.get("EndDate"))
-            if not start:
-                continue
-            cal.append({"id": competition_id(c["CompetitionName"], start.year, gender), "name": c["CompetitionName"].strip(),
-                        "gender": gender, "category": c.get("ClassCode"), "country": c.get("CountryIsoCode3"),
-                        "dataride_id": c["CompetitionId"], "start_date": start.isoformat(),
-                        "end_date": end.isoformat() if end else None, "season": c["_season"]})
-        cal = list({r["id"]: r for r in cal}.values())
-        print(f"\n{gender}: {len(cal)} kommende Rennen im Kalender")
-        if cal and not DRY_RUN:
-            db.upsert("competitions", cal, "id")
-        if not DRY_RUN and not LIMIT and not CLASSES and not LIVE:
-            if future is not None:
-                uci_calendar.sync(gender, cal, today, future)
-            else:
-                replace_provisional(gender, cal, today)
-        if not DRY_RUN and not LIVE:
-            set_seasons(gender, comps)
-        if not DRY_RUN and not LIMIT and not CLASSES and not LIVE:
-            remove_unlisted(gender, {c["CompetitionId"] for c in comps}, season["Year"])
-        # bereits gestartete Rennen – laufende Rundfahrten mit den Etappen, die schon gefahren sind
-        comps = [c for c in comps if (ms_date(c.get("StartDate")) or today) <= today
-                 and (ms_date(c.get("EndDate")) or today).year >= FIRST_YEAR]
-        print(f"{gender}: {len(comps)} gestartete Rennen")
-        todo, final_pass = select_todo(comps, loaded, today)
-        if CLASSES:
-            todo = [c for c in todo if c.get("ClassCode") in CLASSES]
-        if LIMIT:
-            todo = todo[:LIMIT]
-        print(f"  davon zu laden: {len(todo)} (Fenster {FENSTER} Tage)")
-
-        for n, c in enumerate(todo, 1):
-            start, end = ms_date(c.get("StartDate")), ms_date(c.get("EndDate"))
-            slug = competition_id(c["CompetitionName"], (start or today).year, gender)
-            race_row = {"id": slug, "name": c["CompetitionName"].strip(), "gender": gender,
-                        "category": c.get("ClassCode"), "country": c.get("CountryIsoCode3"),
-                        "dataride_id": c["CompetitionId"], "season": c["_season"],
-                        "start_date": start.isoformat() if start else None, "end_date": end.isoformat() if end else None}
-            events, results = [], []
-            # Rundfahrten: ältere, schon gespeicherte Etappen nicht jedes Mal neu abfragen
-            full = DRY_RUN or c["CompetitionId"] in final_pass
-            have = set() if full else {e["stage_name"] for e in db.select(
-                "race_events", {"select": "stage_name", "competition_id": f"eq.{slug}", "limit": 2000})}
-            cutoff = today - timedelta(days=FENSTER)
-            skipped = 0
-            try:
-                for race in dr.races(c["CompetitionId"]):
-                    # Meisterschaften enthalten alle Kategorien (Elite, U23, Junioren, Frauen) – nur die passende
-                    cat = (race.get("CategoryCode") or "").strip()
-                    if cat and cat != CATEGORY_NAME[gender]:
-                        continue
-                    day = ms_date(race.get("StartDate"))
-                    if skip_stage(day, race.get("RaceName"), have, full, cutoff, today):
-                        skipped += 1
-                        continue
-                    for ev in dr.events(race["Id"]):
-                        events.append({"id": ev["EventId"], "competition_id": slug, "stage_name": race.get("RaceName"),
-                                       "stage_no": stage_order(race), "event_name": ev.get("EventName") or "",
-                                       "event_date": day.isoformat() if day else None,
-                                       "winner": ev.get("WinnerName") or ev.get("IndividualWinner")})
-                        for r in dr.results(ev["EventId"], keep_top=None if full_list(c, ev) else 25):
-                            row = result_row(ev["EventId"], r, name_to_slug)
-                            if row:
-                                results.append(row)
-            except Exception as e:
-                print(f"  ! {c['CompetitionName']}: {e}")
-                continue
-
-            label = f"  [{n}/{len(todo)}] {c['CompetitionName'][:40]:<40} {c.get('ClassCode') or '':<6} {len(events):>3} Wertungen {len(results):>5} Zeilen" + (f" ({skipped} ältere Etappen übersprungen)" if skipped else "")
-            print(label)
-            if LIVE:   # wann erscheint das Ergebnis? (Protokoll, um die Abruf-Zeiten anzupassen)
-                done = {e["id"] for e in events if e["event_date"] == today.isoformat()} & {r["event_id"] for r in results}
-                print(f"      Renntag {today}: {len(done)} Wertungen mit Ergebnis um {datetime.now(UTC):%H:%M} UTC")
-            if DRY_RUN:
-                for row in results[:3]:
-                    print(f"      {row['rank_text']:>4} {row['athlete_name']:<26} {row['team'] or '':<28} {row['result'] or '':>10} {row['points']}")
-                continue
-            db.upsert("competitions", [race_row], "id")
-            # alte Wertungen dieses Rennens entfernen (auch fälschlich zugeordnete anderer Kategorien) –
-            # bei nur teilweise geladenen Rundfahrten bleiben die übersprungenen Etappen stehen
-            if not skipped:
-                db.delete("race_events", {"competition_id": f"eq.{slug}"})
-            if events:
-                db.upsert("race_events", events, "id")
-                ids = ",".join(str(e["id"]) for e in events)
-                db.delete("event_results", {"event_id": f"in.({ids})"})
-                # gleiche Sortierposition zweimal (sollte nicht vorkommen) → letzte gewinnt
-                uniq = list({(r["event_id"], r["sort_order"]): r for r in results}.values())
-                db.upsert("event_results", uniq, "event_id,sort_order")
-                save_points(slug, events, uniq)
-            db.update("competitions", {"id": f"eq.{slug}"}, {"loaded_at": datetime.now(UTC).isoformat()})
-
-    errors = []
-    if not DRY_RUN:
-        # Nacharbeiten: jeder Schritt für sich, damit ein Fehler die übrigen (und den Zeitstempel) nicht verhindert
-        def step(name, fn):
-            try:
-                return fn()
-            except Exception as e:
-                print(f"::warning::{name} fehlgeschlagen: {e}")
-                errors.append(name)
-        n = step("Fahrer verknüpfen", lambda: db.rpc("relink_event_riders"))
-        print(f"{n} Ergebniszeilen neu mit Fahrern verknüpft.")
-        n = step("Punkte nachtragen", lambda: db.rpc("results_from_events"))
-        print(f"{n} fehlende Punkte-Ergebnisse nachgetragen.")
-        for y in sorted({today.year, today.year - 1, season["Year"]}):
-            if y >= FIRST_YEAR:
-                step(f"Saisonwertung {y}", lambda y=y: db.rpc("refresh_season_stats", {"p_year": y}))
-        step("Wartung", lambda: db.rpc("run_maintenance"))     # Stichtage, Spieltage abschließen, Stand aktualisieren
-        db.update("sync_status", {"id": "eq.1"}, {"last_run": datetime.now(UTC).isoformat(), "ok": not errors,
-                                                  "message": ("Fehler: " + ", ".join(errors)) if errors else None})
+        sync_gender(dr, season, gender, today, future)
+    errors = [] if DRY_RUN else finish(season, today)
     print(f"\nFertig nach {int(time.time() - started) // 60} Minuten.")
     if errors:
         raise SystemExit(f"Nacharbeiten mit Fehlern: {', '.join(errors)}")
+
+
+def fetch_future(today):
+    """Künftige Rennen aus dem UCI-Wettkampfverzeichnis (Monate früher als in DataRide); None, wenn nicht erreichbar."""
+    try:
+        future = uci_calendar.fetch(today)
+        print(f"UCI-Wettkampfverzeichnis: {len(future)} künftige Straßenrennen")
+        return future
+    except Exception as e:
+        print(f"UCI-Wettkampfverzeichnis nicht erreichbar ({e}) – vorläufige Termine bleiben unverändert")
+        return None
+
+
+def sync_gender(dr, season, gender, today, future):
+    """Eine Wertung (Männer oder Frauen): Kalender speichern, dann die fälligen gestarteten Rennen laden."""
+    name_to_slug, loaded = ({}, {}) if DRY_RUN else known_riders_and_races(gender)
+    comps = dr.competitions(gender, season["Id"])
+    for c in comps:
+        c["_season"] = season["Year"]
+    # Kalender: kommende Rennen dieser und der nächsten Saison (ohne Ergebnisse) speichern
+    upcoming = [] if LIVE else [c for c in comps if (ms_date(c.get("EndDate")) or today) > today]
+    nxt = season if LIVE else dr.season(season["Year"] + 1)
+    if nxt["Id"] != season["Id"]:
+        nxt_comps = dr.competitions(gender, nxt["Id"])
+        for c in nxt_comps:
+            c["_season"] = nxt["Year"]
+        upcoming += nxt_comps
+        comps += nxt_comps   # die UCI-Saison beginnt im Herbst – schon gefahrene Rennen gleich mitladen
+    save_calendar(gender, comps, upcoming, season, today, future)
+    # bereits gestartete Rennen – laufende Rundfahrten mit den Etappen, die schon gefahren sind
+    comps = [c for c in comps if (ms_date(c.get("StartDate")) or today) <= today
+             and (ms_date(c.get("EndDate")) or today).year >= FIRST_YEAR]
+    print(f"{gender}: {len(comps)} gestartete Rennen")
+    todo, final_pass = select_todo(comps, loaded, today)
+    if CLASSES:
+        todo = [c for c in todo if c.get("ClassCode") in CLASSES]
+    if LIMIT:
+        todo = todo[:LIMIT]
+    print(f"  davon zu laden: {len(todo)} (Fenster {FENSTER} Tage)")
+    for n, c in enumerate(todo, 1):
+        sync_competition(dr, c, gender, today, name_to_slug, DRY_RUN or c["CompetitionId"] in final_pass, f"[{n}/{len(todo)}]")
+
+
+def known_riders_and_races(gender):
+    """Fahrernamen → unsere Fahrer-IDs (für Klick auf Fahrer in der App) und schon gespeicherte Rennen je DataRide-ID."""
+    import db
+    name_to_slug, offset = {}, 0
+    while True:
+        rows = db.select("athletes", {"select": "id,name", "gender": f"eq.{gender}",
+                                    "order": "id", "limit": 1000, "offset": offset})
+        for r in rows:
+            name_to_slug.setdefault(normalize_name(r["name"]), r["id"])
+        offset += len(rows)
+        if len(rows) < 1000:
+            break
+    loaded = {r["dataride_id"]: r for r in db.select("competitions", {
+        "select": "id,dataride_id,end_date,loaded_at", "gender": f"eq.{gender}",
+        "dataride_id": "not.is.null", "limit": 5000})}
+    return name_to_slug, loaded
+
+
+def race_row(c, gender, today):
+    """Rennen aus DataRide → Zeile in competitions."""
+    start, end = ms_date(c.get("StartDate")), ms_date(c.get("EndDate"))
+    return {"id": competition_id(c["CompetitionName"], (start or today).year, gender), "name": c["CompetitionName"].strip(),
+            "gender": gender, "category": c.get("ClassCode"), "country": c.get("CountryIsoCode3"),
+            "dataride_id": c["CompetitionId"], "season": c["_season"],
+            "start_date": start.isoformat() if start else None, "end_date": end.isoformat() if end else None}
+
+
+def save_calendar(gender, comps, upcoming, season, today, future):
+    """Kommende Rennen speichern, vorläufige Termine abgleichen, Saisons setzen und nicht mehr gelistete Rennen entfernen."""
+    cal = [race_row(c, gender, today) for c in upcoming if ms_date(c.get("StartDate"))]
+    cal = list({r["id"]: r for r in cal}.values())
+    print(f"\n{gender}: {len(cal)} kommende Rennen im Kalender")
+    if DRY_RUN:
+        return
+    import db
+    if cal:
+        db.upsert("competitions", cal, "id")
+    if LIVE:
+        return
+    complete = not LIMIT and not CLASSES      # nur ein vollständiger Lauf darf Termine ersetzen und Rennen entfernen
+    if complete:
+        if future is not None:
+            uci_calendar.sync(gender, cal, today, future)
+        else:
+            replace_provisional(gender, cal, today)
+    set_seasons(gender, comps)
+    if complete:
+        remove_unlisted(gender, {c["CompetitionId"] for c in comps}, season["Year"])
+
+
+def sync_competition(dr, c, gender, today, name_to_slug, full, counter):
+    """Ein gestartetes Rennen: Etappen, Wertungen und Ergebnislisten laden und speichern (full: auch ältere Etappen)."""
+    row = race_row(c, gender, today)
+    slug = row["id"]
+    loaded = load_competition(dr, c, slug, gender, today, name_to_slug, full)
+    if loaded is None:
+        return
+    events, results, skipped = loaded
+    print(f"  {counter} {c['CompetitionName'][:40]:<40} {c.get('ClassCode') or '':<6} {len(events):>3} Wertungen {len(results):>5} Zeilen"
+          + (f" ({skipped} ältere Etappen übersprungen)" if skipped else ""))
+    if LIVE:   # wann erscheint das Ergebnis? (Protokoll, um die Abruf-Zeiten anzupassen)
+        done = {e["id"] for e in events if e["event_date"] == today.isoformat()} & {r["event_id"] for r in results}
+        print(f"      Renntag {today}: {len(done)} Wertungen mit Ergebnis um {datetime.now(UTC):%H:%M} UTC")
+    if DRY_RUN:
+        for r in results[:3]:
+            print(f"      {r['rank_text']:>4} {r['athlete_name']:<26} {r['team'] or '':<28} {r['result'] or '':>10} {r['points']}")
+        return
+    save_competition(row, events, results, skipped)
+
+
+def load_competition(dr, c, slug, gender, today, name_to_slug, full):
+    """(Wertungen, Ergebniszeilen, übersprungene Etappen) aus DataRide; None bei einem Fehler (Rennen bleibt unverändert)."""
+    # Rundfahrten: ältere, schon gespeicherte Etappen nicht jedes Mal neu abfragen (Probelauf: immer alles, ohne Datenbank)
+    have = set()
+    if not full:
+        import db
+        have = {e["stage_name"] for e in db.select("race_events", {"select": "stage_name", "competition_id": f"eq.{slug}", "limit": 2000})}
+    cutoff = today - timedelta(days=FENSTER)
+    events, results, skipped = [], [], 0
+    try:
+        for race in dr.races(c["CompetitionId"]):
+            # Meisterschaften enthalten alle Kategorien (Elite, U23, Junioren, Frauen) – nur die passende
+            cat = (race.get("CategoryCode") or "").strip()
+            if cat and cat != CATEGORY_NAME[gender]:
+                continue
+            day = ms_date(race.get("StartDate"))
+            if skip_stage(day, race.get("RaceName"), have, full, cutoff, today):
+                skipped += 1
+                continue
+            for ev in dr.events(race["Id"]):
+                events.append({"id": ev["EventId"], "competition_id": slug, "stage_name": race.get("RaceName"),
+                               "stage_no": stage_order(race), "event_name": ev.get("EventName") or "",
+                               "event_date": day.isoformat() if day else None,
+                               "winner": ev.get("WinnerName") or ev.get("IndividualWinner")})
+                for r in dr.results(ev["EventId"], keep_top=None if full_list(c, ev) else 25):
+                    row = result_row(ev["EventId"], r, name_to_slug)
+                    if row:
+                        results.append(row)
+    except Exception as e:
+        print(f"  ! {c['CompetitionName']}: {e}")
+        return None
+    return events, results, skipped
+
+
+def save_competition(row, events, results, skipped):
+    """Rennen, Wertungen, Ergebnislisten und Punkte speichern."""
+    import db
+    slug = row["id"]
+    db.upsert("competitions", [row], "id")
+    # alte Wertungen dieses Rennens entfernen (auch fälschlich zugeordnete anderer Kategorien) –
+    # bei nur teilweise geladenen Rundfahrten bleiben die übersprungenen Etappen stehen
+    if not skipped:
+        db.delete("race_events", {"competition_id": f"eq.{slug}"})
+    if events:
+        db.upsert("race_events", events, "id")
+        ids = ",".join(str(e["id"]) for e in events)
+        db.delete("event_results", {"event_id": f"in.({ids})"})
+        # gleiche Sortierposition zweimal (sollte nicht vorkommen) → letzte gewinnt
+        uniq = list({(r["event_id"], r["sort_order"]): r for r in results}.values())
+        db.upsert("event_results", uniq, "event_id,sort_order")
+        save_points(slug, events, uniq)
+    db.update("competitions", {"id": f"eq.{slug}"}, {"loaded_at": datetime.now(UTC).isoformat()})
+
+
+def finish(season, today):
+    """Nacharbeiten: jeder Schritt für sich, damit ein Fehler die übrigen (und den Zeitstempel) nicht verhindert."""
+    import db
+    errors = []
+
+    def step(name, fn):
+        try:
+            return fn()
+        except Exception as e:
+            print(f"::warning::{name} fehlgeschlagen: {e}")
+            errors.append(name)
+            return None
+    n = step("Fahrer verknüpfen", lambda: db.rpc("relink_event_riders"))
+    print(f"{n} Ergebniszeilen neu mit Fahrern verknüpft.")
+    n = step("Punkte nachtragen", lambda: db.rpc("results_from_events"))
+    print(f"{n} fehlende Punkte-Ergebnisse nachgetragen.")
+    for y in sorted({today.year, today.year - 1, season["Year"]}):
+        if y >= FIRST_YEAR:
+            step(f"Saisonwertung {y}", lambda y=y: db.rpc("refresh_season_stats", {"p_year": y}))
+    step("Wartung", lambda: db.rpc("run_maintenance"))     # Stichtage, Spieltage abschließen, Stand aktualisieren
+    db.update("sync_status", {"id": "eq.1"}, {"last_run": datetime.now(UTC).isoformat(), "ok": not errors,
+                                              "message": ("Fehler: " + ", ".join(errors)) if errors else None})
+    return errors
 
 
 if __name__ == "__main__":
