@@ -3,15 +3,16 @@
 import { html } from '../vendor/preact-htm.js';
 import { Ico } from './ui.js';
 import { tr } from '../i18n.js';
-import { fmtDate } from '../lib.js';
+import { fmtDate, today } from '../lib.js';
 
 const W = 1080, PAD = 64, ROW = 84, FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
 /** Text auf Breite kürzen (nur im Bild) */
 function fit(ctx, s, max) {
   if (ctx.measureText(s).width <= max) return s;
-  while (s.length > 1 && ctx.measureText(s + '…').width > max) s = s.slice(0, -1);
-  return s.trimEnd() + '…';
+  let t = s;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
 }
 
 /** Bild zeichnen: { title, subtitle, rows: [{ rank, badge: { text, color }, text, extra, value, me }], note } → Canvas */
@@ -58,7 +59,7 @@ export function drawCard({ title, subtitle, rows, note }) {
   let y = head + rows.length * ROW + 50;
   ctx.fillStyle = '#a8abb3'; ctx.font = `500 26px ${FONT}`;
   if (note) { ctx.fillText(fit(ctx, tr(note), W - 2 * PAD), PAD, y); y += 46; }
-  ctx.fillText(fmtDate(new Date().toISOString().slice(0, 10)), PAD, y);
+  ctx.fillText(fmtDate(today()), PAD, y);
   return c;
 }
 

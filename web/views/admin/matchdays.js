@@ -1,13 +1,13 @@
 // Admin → Spieltage: anlegen, ändern, löschen und automatisch vorschlagen (Vorschläge je Sportart)
 import { html, useState } from '../../vendor/preact-htm.js';
 import { MatchdayProposals, EMPTY_HINT, NAME_PLACEHOLDER } from '../../sport/matchdays.js';
-import { ask, fmtDate, fmtUntil, Msg, rpc, useAction } from '../../lib.js';
+import { ask, fmtDate, fmtUntil, Msg, rpc, today, useAction } from '../../lib.js';
 import { SPORT } from '../../sport/index.js';
 
 /** Vorgeschlagene Spieltage anlegen (Spieltage in der Vergangenheit werden übersprungen) */
 export async function createMatchdays(league, list) {
-  const today = new Date().toISOString().slice(0, 10);
-  for (const m of list.filter((x) => x.starts_on > today)) {
+  const heute = today();
+  for (const m of list.filter((x) => x.starts_on > heute)) {
     await rpc('upsert_matchday', { p_league: league, p_id: null, p_name: m.name, p_start: m.starts_on, p_end: m.ends_on });
   }
 }

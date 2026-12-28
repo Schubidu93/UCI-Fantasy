@@ -1,6 +1,6 @@
 // Team → Punkte: wer hat dem Team in der Saison bzw. an einem Spieltag wie viele Punkte gebracht
 import { html, useState } from '../vendor/preact-htm.js';
-import { fmtDate, fmtPts, Loading, openRider, rpc, useLoad } from '../lib.js';
+import { fmtDate, fmtPts, Loading, openRider, rpc, today, useLoad } from '../lib.js';
 import { PersonLine, SPORT } from '../sport/index.js';
 import { TeamSelect } from './ui.js';
 
@@ -10,8 +10,8 @@ export function TeamPoints({ c }) {
   const [mid, setMid] = useState(c.me?.id || c.managers[0]?.id);
   const [view, setView] = useState('season');
   const pts = useLoad(() => rpc('league_points', { p_league: c.league.id }), [c.league.id]);
-  const today = new Date().toISOString().slice(0, 10);
-  const started = c.matchdays.filter((md) => md.starts_on <= today);
+  const heute = today();
+  const started = c.matchdays.filter((md) => md.starts_on <= heute);
   const [mdId, setMdId] = useState(null);
   const md = started.find((m) => m.id === mdId) || started[started.length - 1];
 
@@ -45,7 +45,7 @@ export function TeamPoints({ c }) {
       if (Number(x.points) > 0) by[x.athlete_id].mds.add(x.matchday_id);
     }
     // auch Kadermitglieder ohne Punkte zeigen (unten)
-    for (const r of c.active.filter((r) => r.manager_id === mid)) by[r.athlete_id] ??= { pts: 0, mds: new Set() };
+    for (const r of c.active.filter((x) => x.manager_id === mid)) by[r.athlete_id] ??= { pts: 0, mds: new Set() };
     const list = Object.entries(by).sort((a, b) => b[1].pts - a[1].pts);
     body = html`<div class="row between"><span class="muted small">Saison bis heute · ${started.length} Spieltag${started.length === 1 ? '' : 'e'}</span>
         <span><span class="big">${fmtPts(total)}</span> <span class="muted small">Punkte</span></span></div>

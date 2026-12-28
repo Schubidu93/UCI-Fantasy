@@ -1,13 +1,14 @@
+// Reiter Liga → Spieltage: Spieltage als Knöpfe, Rangliste je Spieltag mit Punkten der Athleten, Spielplan.
 import { html, useState } from '../vendor/preact-htm.js';
 import { NextDeadline } from './deadline.js';
-import { fmtDate, fmtPts, fmtUntil, Loading, openRider, rpc, useLoad } from '../lib.js';
+import { fmtDate, fmtPts, fmtUntil, Loading, openRider, rpc, today, useLoad } from '../lib.js';
 import { labelText, SPORT } from '../sport/index.js';
 import { Medal, TeamBadge } from './ui.js';
 
 const MD_STATUS = (md) => (md.frozen ? 'eingefroren' : md.status === 'closed' ? 'abgeschlossen (Korrekturen 7 Tage)' : md.status === 'running' ? 'läuft' : 'geplant');
 
 export function Results({ c }) {
-  const started = c.matchdays.filter((m) => m.status !== 'planned' || m.starts_on <= new Date().toISOString().slice(0, 10));
+  const started = c.matchdays.filter((m) => m.status !== 'planned' || m.starts_on <= today());
   const [mdId, setMdId] = useState(started[started.length - 1]?.id || '');
   const details = useLoad(() => (mdId ? rpc('league_point_details', { p_league: c.league.id, p_matchday: mdId }) : Promise.resolve([])), [mdId]);
   const pts = useLoad(() => rpc('league_points', { p_league: c.league.id }), [c.league.id]);
@@ -48,13 +49,13 @@ export function Results({ c }) {
 
 // Spielplan: alle Spieltage mit Zeitraum, Stichtag und Status – auch künftige
 function Schedule({ c, current }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const heute = today();
   if (!c.matchdays.length) return html`<section class="card"><h3>Spielplan</h3>
     <p class="muted small">${c.isAdmin ? `Lege die Spieltage unter Mehr → Admin an (z. B. ${SPORT.matchdayExamples}).` : 'Der Admin hat noch keine Spieltage festgelegt.'}</p></section>`;
-  const next = c.matchdays.find((m) => m.ends_on >= today);
+  const next = c.matchdays.find((m) => m.ends_on >= heute);
   const tag = (m) => m.frozen ? html`<span class="tag">eingefroren</span>`
     : m.status === 'closed' ? html`<span class="tag">abgeschlossen</span>`
-    : m.starts_on <= today && m.ends_on >= today ? html`<span class="tag ok">läuft</span>`
+    : m.starts_on <= heute && m.ends_on >= heute ? html`<span class="tag ok">läuft</span>`
     : m === next ? html`<span class="tag warn">als Nächstes</span>` : html`<span class="tag">geplant</span>`;
   return html`<section class="card"><h3>Spielplan</h3>
     <ul class="list md-plan">${c.matchdays.map((m, i) => html`<li key=${m.id} class=${m.id === current ? 'me' : ''}>

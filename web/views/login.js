@@ -1,3 +1,4 @@
+// Anmeldung per E-Mail-Link oder Passwort (Supabase Auth).
 import { html, useState } from '../vendor/preact-htm.js';
 import { Msg, sb, useAction } from '../lib.js';
 import { SPORT } from '../sport/index.js';

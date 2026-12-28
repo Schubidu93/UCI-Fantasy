@@ -1,3 +1,5 @@
+// Draft-Seite: Live-Auktion, Snake-Draft (Uhr, Vormerkliste, Board) und Offline-Draft; danach der Draft-Report.
+// Erwartet die Liga im Kontext c (app.js); die Regeln prüft die Datenbank (start_draft, draft_pick …).
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { DraftReport } from './report.js';
 import { ask, Msg, openRider, q, rpc, sb, useAction, useLoad } from '../lib.js';
@@ -219,8 +221,8 @@ function DraftRoom({ c }) {
   useEffect(() => {
     if (!myTurnNow) return;
     const title = document.title;
-    document.title = '⏰ Du bist dran! – ' + title;
-    try { navigator.vibrate?.([200, 100, 200]); } catch (_) {}
+    document.title = `⏰ Du bist dran! – ${title}`;
+    try { navigator.vibrate?.([200, 100, 200]); } catch (_) { /* ohne Vibration weiter */ }
     if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
       navigator.serviceWorker?.getRegistration().then((reg) => reg?.showNotification('⏰ Du bist dran!',
         { body: `${c.league.name}: Dein Pick im Draft.`, tag: 'draft-turn', data: { url: location.hash } })).catch(() => {});

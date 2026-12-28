@@ -70,4 +70,4 @@ export const LineupGapHint = () => '';
 export const draftGap = () => null;
 
 /** Suchtext für die Personenauswahl (Name plus Disziplingruppe bzw. Team) */
-export const searchText = (r) => normName(r.name + ' ' + (r.team || ''));
+export const searchText = (r) => normName(`${r.name} ${r.team || ''}`);

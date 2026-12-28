@@ -1,7 +1,7 @@
 // Liga-Übersicht (Startseite einer Liga): Fristen, mein Duell, Tabelle kurz, Liga-Ticker, mein Kader, letzte Punkte, offene Tausche
 import { html } from '../vendor/preact-htm.js';
 import { fmtDeadline, NextDeadline, transferPhase } from './deadline.js';
-import { flag, fmtDate, fmtPts, Loading, openRider, q, rpc, rpcAll, sb, today, useLoad } from '../lib.js';
+import { daysAgo, flag, fmtDate, fmtPts, Loading, openRider, q, rpc, rpcAll, sb, today, useLoad } from '../lib.js';
 import { labelText, RosterNote, SPORT } from '../sport/index.js';
 import { Ico, RankList, rankTrend, TeamBadge } from './ui.js';
 
@@ -13,7 +13,7 @@ export function Overview({ c }) {
   const started = c.league.status === 'active' || c.league.status === 'finished';
   const duelMode = c.league.table_mode === 'duel' && started;
   const data = useLoad(async () => {
-    const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+    const since = daysAgo(14);
     const slugs = mine.map((r) => r.athlete_id);
     const [table, mdPts, pts, recent, trades, duels, ticker, champs, claims] = await Promise.all([
       started ? rpc('league_table', { p_league: L }) : [],

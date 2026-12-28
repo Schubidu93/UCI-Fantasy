@@ -1,6 +1,6 @@
 // Rennen der Saison mit Ergebnislisten (Rang, Fahrer, Team, Zeit, UCI-Punkte)
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
-import { all, flag, fmtDate, fmtPts, Loading, nationCode, normName, openRider, q, sb, useLoad, useResultOwners, withFlag } from '../lib.js';
+import { all, flag, fmtDate, fmtPts, Loading, nationCode, normName, openRider, q, sb, today, useLoad, useResultOwners, withFlag } from '../lib.js';
 import { labelText } from './index.js';
 import { FilterBar } from '../views/ui.js';
 import { byPlace, resultText } from './times.js';
@@ -16,13 +16,13 @@ const CLASS_GROUPS = [
 ];
 const matchClass = (r, g) => g === 'all' ? true : g === 'top' ? isDefault(r) : g === 'wt' ? WT.includes(r.category)
   : g === 'champ' ? ['CM', 'CC', 'NC'].includes(r.category) || /champ/i.test(r.name)
-  : g === 'pro' ? /\.Pro$/i.test(r.category || '') : (r.category || '').endsWith('.' + g);
+  : g === 'pro' ? /\.Pro$/i.test(r.category || '') : (r.category || '').endsWith(`.${g}`);
 
 // Rennklassen mit vollständigen Ergebnislisten (siehe datasync/race_results.py)
 const FULL = ['1.UWT', '2.UWT', '1.WWT', '2.WWT', '1.Pro', '2.Pro', 'CM'];
 
 // Letzter bereits gefahrener Tag eines Rennens (laufende Rundfahrt: heute)
-const latestDay = (r, today) => { const e = r.end_date || r.start_date; return e > today ? today : e; };
+const latestDay = (r, heute) => { const e = r.end_date || r.start_date; return e > heute ? heute : e; };
 
 // Rennen läuft (zumindest teilweise) im Monat ym = 'JJJJ-MM'
 const overlapsMonth = (r, ym) => (r.start_date || '').slice(0, 7) <= ym && (r.end_date || r.start_date || '').slice(0, 7) >= ym;
@@ -45,7 +45,7 @@ const saved = { mode: 'results', group: 'top', country: '', month: '', term: '',
 const keep = (key, setter) => (v) => { saved[key] = v; setter(v); };
 
 function RaceList({ c, races }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const heute = today();
   const [mode, setModeRaw] = useState(saved.mode);      // results | calendar
   const [group, setGroupRaw] = useState(saved.group);
   const [country, setCountryRaw] = useState(saved.country);
@@ -59,15 +59,15 @@ function RaceList({ c, races }) {
   // Zeitraum: „2026“ oder „2026-03“ (Jahr bzw. Monat); schließt den Spieltag aus
   const setPeriod = (v) => { setYear(v.slice(0, 4)); setMonth(v.slice(5, 7)); if (v) keep('md', setMdRaw)(''); };
   const years = useMemo(() => [...new Set(races.map((r) => (r.start_date || '').slice(0, 4)).filter(Boolean))].sort().reverse(), [races]);
-  const year = yearSel === 'auto' ? (mode === 'results' ? today.slice(0, 4) : '') : yearSel;
+  const year = yearSel === 'auto' ? (mode === 'results' ? heute.slice(0, 4) : '') : yearSel;
   const matchdays = c.matchdays || [];
   const md = matchdays.find((m) => m.id === mdId);
   const t = normName(term);
   const byMode = mode === 'calendar'
-    ? races.filter((r) => (r.end_date || r.start_date) >= today).sort((a, b) => (a.start_date > b.start_date ? 1 : -1))
+    ? races.filter((r) => (r.end_date || r.start_date) >= heute).sort((a, b) => (a.start_date > b.start_date ? 1 : -1))
     // Ergebnisse: neueste zuerst nach letztem gefahrenen Tag (laufende Rundfahrt = heute, sonst letzte Etappe)
-    : races.filter((r) => r.start_date <= today).sort((a, b) => {
-      const la = latestDay(a, today), lb = latestDay(b, today);
+    : races.filter((r) => r.start_date <= heute).sort((a, b) => {
+      const la = latestDay(a, heute), lb = latestDay(b, heute);
       return la !== lb ? (la < lb ? 1 : -1) : (a.start_date < b.start_date ? 1 : -1);
     });
   // alle Filter außer dem Land – daraus auch die Länder-Auswahl (nur Länder, die hier vorkommen)
@@ -80,7 +80,7 @@ function RaceList({ c, races }) {
   const list = base.filter((r) => !country || r.country === country);
 
   // Ergebnisse: nur begonnene Spieltage, Kalender: nur noch nicht beendete
-  const mdChips = matchdays.filter((m) => (mode === 'calendar' ? m.ends_on >= today : m.starts_on <= today));
+  const mdChips = matchdays.filter((m) => (mode === 'calendar' ? m.ends_on >= heute : m.starts_on <= heute));
   return html`<section class="card">
     <div class="row between"><h2>Rennen</h2>
       <div class="seg small">
@@ -101,12 +101,12 @@ function RaceList({ c, races }) {
           ${MONTHS.map((m, i) => html`<option value=${`${y}-${String(i + 1).padStart(2, '0')}`}>${m} ${y}</option>`)}</optgroup>`)}</select>
     <//>
     ${races.length === 0 ? html`<p class="muted">Noch keine Rennen geladen – der Abruf läuft täglich um 20 Uhr.</p>` : html`
-    <ul class="list race-list">${list.map((r) => html`<li key=${r.id} class=${r.start_date <= today && (r.end_date || r.start_date) >= today ? 'live' : ''}>
+    <ul class="list race-list">${list.map((r) => html`<li key=${r.id} class=${r.start_date <= heute && (r.end_date || r.start_date) >= heute ? 'live' : ''}>
       <a class="race-link" href=${`#/league/${c.league.id}/races/${encodeURIComponent(r.id)}`}>
         <strong>${r.name}</strong>
         <span class="muted small">${fmtDate(r.start_date)}${r.end_date && r.end_date !== r.start_date ? ` – ${fmtDate(r.end_date)}` : ''}${r.country ? ` · ${withFlag(r.country)}` : ''}</span>
       </a>
-      <span class="race-tags">${r.start_date <= today && (r.end_date || r.start_date) >= today ? html`<span class="tag ok">läuft</span>` : ''}${r.provisional ? html`<span class="tag warn" title="Termin aus dem UCI-Wettkampfverzeichnis – wird ersetzt, sobald die UCI das Rennen in DataRide einträgt">vorläufig</span>` : ''}<span class="tag">${r.category}</span></span></li>`)}</ul>`}
+      <span class="race-tags">${r.start_date <= heute && (r.end_date || r.start_date) >= heute ? html`<span class="tag ok">läuft</span>` : ''}${r.provisional ? html`<span class="tag warn" title="Termin aus dem UCI-Wettkampfverzeichnis – wird ersetzt, sobald die UCI das Rennen in DataRide einträgt">vorläufig</span>` : ''}<span class="tag">${r.category}</span></span></li>`)}</ul>`}
   </section>`;
 }
 
@@ -159,7 +159,7 @@ function RaceDetail({ c, slug, initialEvent }) {
             <td><button class="linkish" onClick=${() => openRider(p.athlete_id)}>${c.riderMap[p.athlete_id]?.name || p.athlete_id}</button></td>
             <td class="small hide-sm">${labelText(p.label)}</td><td class="num"><strong>${fmtPts(p.points)}</strong></td></tr>`)}</tbody></table>
         </section>`
-      : html`<p class="muted card">${race?.start_date > new Date().toISOString().slice(0, 10)
+      : html`<p class="muted card">${race?.start_date > today()
         ? 'Das Rennen hat noch nicht stattgefunden. Ergebnisse erscheinen nach dem Rennen beim täglichen Abruf um 20 Uhr (WorldTour und WM schon kurz nach dem Ziel).'
         : race?.loaded_at
           ? 'Die UCI hat für dieses Rennen keine Ergebnisliste veröffentlicht.'

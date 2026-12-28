@@ -50,7 +50,7 @@ export function Season({ c }) {
 
 function NewSeason({ c }) {
   const y = +c.league.season_end.slice(0, 4) + 1;
-  const [f, setF] = useState({ name: c.league.name.replace(/\b20\d\d\b/, '').trim() + ` ${y}`, start: `${y}-01-01`, end: `${y}-${SEASON_END}`, keepers: 0, surcharge: 5 });
+  const [f, setF] = useState({ name: `${c.league.name.replace(/\b20\d\d\b/, '').trim()} ${y}`, start: `${y}-01-01`, end: `${y}-${SEASON_END}`, keepers: 0, surcharge: 5 });
   const a = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return html`<details class="season-zone"><summary>Neue Saison anlegen</summary>

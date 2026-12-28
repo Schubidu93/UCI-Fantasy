@@ -1,5 +1,6 @@
+// Reiter Liga → Tabelle: Gesamt- bzw. Duell-Tabelle, Duelle, Punkte pro Spieltag, Verlauf und „Als Bild teilen“.
 import { html, useState } from '../vendor/preact-htm.js';
-import { draftCosts, fmtDate, fmtPts, Loading, rpc, useLoad } from '../lib.js';
+import { draftCosts, fmtDate, fmtPts, Loading, rpc, today, useLoad } from '../lib.js';
 import { ShareButton } from './share.js';
 import { RankList, rankTrend, teamColor, TeamBadge } from './ui.js';
 
@@ -20,7 +21,7 @@ export function Table({ c }) {
   const cupTag = (r) => (r.manager_id === champ.data?.champion ? html` <span title="Meister">🏆</span>`
     : r.manager_id === champ.data?.defender ? html` <span title="Titelverteidiger">🏆</span>` : '');
   const trend = rankTrend(table.data, pts.data, c.matchdays);
-  const empty = !c.matchdays.some((m) => m.starts_on <= new Date().toISOString().slice(0, 10));
+  const empty = !c.matchdays.some((m) => m.starts_on <= today());
   // Teilen-Bild: Gesamttabelle bzw. letzter laufender oder abgeschlossener Spieltag
   const cup = (r) => (r.manager_id === champ.data?.champion || r.manager_id === champ.data?.defender ? ' 🏆' : '');
   const tableCard = () => ({
@@ -74,12 +75,12 @@ export function Table({ c }) {
 // Duelle je Spieltag (Spielplan reihum): abgeschlossene mit Ergebnis, laufende mit Zwischenstand, kommende als Vorschau
 function Duels({ c, duels }) {
   const mds = c.matchdays;
-  const today = new Date().toISOString().slice(0, 10);
+  const heute = today();
   const team = (id) => c.managerMap[id]?.team_name || '–';
   return html`<div class="stack">${mds.map((m) => {
     const games = duels.filter((d) => d.matchday_id === m.id && d.manager_id < d.opponent_id);
     if (!games.length) return null;
-    const live = m.starts_on <= today && m.ends_on >= today, upcoming = m.starts_on > today;
+    const live = m.starts_on <= heute && m.ends_on >= heute, upcoming = m.starts_on > heute;
     return html`<div key=${m.id}>
       <div class="row between split"><strong>${m.name}</strong><span class="muted small">${upcoming ? `ab ${fmtDate(m.starts_on)}` : live ? 'läuft' : fmtDate(m.ends_on)}</span></div>
       <ul class="list compact">${games.map((g) => {
