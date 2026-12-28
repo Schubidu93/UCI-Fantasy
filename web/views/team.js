@@ -34,6 +34,7 @@ export function Team({ c, sub, sub2 }) {
       : showNow ? html`<${MatchdayRoster} c=${c} managerId=${mid} md=${running} points=${pts.data} key=${mid + running.id} />`
       : html`<${Roster} c=${c} managerId=${mid} points=${pts.data} />`}
     ${!showNow && isMe && c.league.scoring_mode === 'lineup' && html`<${Lineup} c=${c} />`}
+    ${!showNow && isMe && c.league.scoring_mode !== 'lineup' && html`<p class="muted small">In dieser Liga zählen alle ${SPORT.many} im Kader – eine Aufstellung gibt es nicht (Einstellung „Gesamtkader zählt“).</p>`}
     ${m && html`<${ManagerProfile} c=${c} managerId=${mid} key=${mid} />`}
     ${isMe && html`<${TeamName} c=${c} open=${sub === 'logo'} />`}
     ${isMe && !c.isAdmin && html`<${LeaveLeague} c=${c} />`}

@@ -131,17 +131,11 @@ export function RiderModal() {
         <button class="ghost small" onClick=${() => setSlug(null)} aria-label="Schließen">✕</button>
       </div>
       ${error ? html`<p class="note err">${error}</p>` : !data ? html`<p class="muted">Lädt …</p>` : html`
-        ${years.length > 1 && html`<div class="seg small">${years.map((yy) =>
-          html`<button class=${yy === y ? 'active' : ''} onClick=${() => setYear(yy)}>${yy}</button>`)}</div>`}
-        <div class="row between">
-          <label class="sort-select small">Sortieren:
-            <select value=${byPoints ? 'points' : 'date'} onChange=${(e) => setByPoints(e.target.value === 'points')}>
-              <option value="date">nach Datum</option>
-              <option value="points">nach Punkten</option>
-            </select>
-          </label>
-          ${!byPoints && html`<label class="check small"><input type="checkbox" checked=${allPlaces} onChange=${(e) => setAllPlaces(e.target.checked)} /> ohne Punkte</label>`}
-        </div>
+        <h3 class="res-title">Ergebnisse</h3>
+        <div class="md-tabs" role="group" aria-label="Jahr und Sortierung">${years.length > 1 && years.map((yy) =>
+          html`<button type="button" key=${yy} class=${yy === y ? 'on' : ''} onClick=${() => setYear(yy)}>${yy}</button>`)}
+          <button type="button" class=${byPoints ? 'on' : ''} aria-pressed=${byPoints} onClick=${() => setByPoints(!byPoints)}>Beste zuerst</button>
+          ${!byPoints && html`<button type="button" class=${!allPlaces ? 'on' : ''} aria-pressed=${!allPlaces} onClick=${() => setAllPlaces(!allPlaces)}>Nur mit Punkten</button>`}</div>
         ${(byPoints ? best : shown).length === 0 ? html`<p class="muted">Keine Ergebnisse${y ? ` in ${y}` : ''}.</p>` : html`<div class="modal-body">
           <div class="res-row res-head">
             <button class=${`linkish ${!byPoints ? 'sorted' : ''}`} onClick=${() => setByPoints(false)}>Datum${!byPoints ? ' ▾' : ''}</button>
