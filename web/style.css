@@ -417,7 +417,7 @@ label.sort-select select { width: auto; padding: 4px 8px; font-size: .9rem; }
   .people-tbl .col-pts { width: 7.2em; }
   /* Teamname ganz ausschreiben: lieber zweizeilig als abgeschnitten */
   .people-tbl .owner-sm { display: block; margin-top: 3px; font-size: .72rem; font-weight: 500; line-height: 1.25;
-    white-space: normal; overflow-wrap: break-word; }
+    white-space: normal; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }   /* lange Namen mit Trennstrich statt mitten im Wort */
   .people-tbl .owner-sm .tag { font-size: .68rem; padding: 0 6px; }
 }
 /* Admin-Spieltage als Liste statt breiter Tabelle */
