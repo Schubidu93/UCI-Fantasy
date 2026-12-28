@@ -4,7 +4,7 @@ import cfg from './config.js';
 import { SPORT } from './sport/config.js';
 import { tr } from './i18n.js';
 import { normName } from './format.js';
-export { daysAgo, fmtDate, fmtDateTime, fmtUntil, isoDate, normName, today } from './format.js';
+export { byMonth, daysAgo, fmtDate, fmtDateTime, fmtUntil, isoDate, monthTitle, MONTHS, normName, today } from './format.js';
 
 export const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
 

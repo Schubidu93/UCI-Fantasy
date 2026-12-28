@@ -327,6 +327,16 @@ label.sort-select select { width: auto; padding: 4px 8px; font-size: .9rem; }
 /* Rennliste: Name darf umbrechen, Schilder (läuft/vorläufig/Klasse) bleiben immer rechts */
 .race-list li { flex-wrap: nowrap; }
 .race-list .race-link { flex: 1; min-width: 0; }
+/* Wettkampf-/Rennliste nach Monaten (beide Apps): Datum, Name, Ort, rechts Kategorie; markiert = Liga-Land bzw. läuft gerade */
+.cal-month { margin: 1rem 0 .25rem; font-size: .95rem; color: var(--muted); }
+.cal-item { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; width: 100%; min-width: 0; }
+.race-list a.race-link.cal-item { flex-direction: row; }
+.cal-item > .badge, .cal-item > .race-tags { flex: none; }
+.cal-text { display: flex; flex-direction: column; min-width: 0; }
+.cal-text .race-date { font-size: .8rem; color: var(--muted); }
+.cal-text .race-name { display: flex; flex-direction: column; min-width: 0; }
+.cal-text .race-name strong { overflow-wrap: anywhere; }
+.race-list li.race-mark { box-shadow: inset 3px 0 0 var(--accent); padding-left: .7rem; }
 .race-tags { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .rules ul ul { padding-left: 18px; margin: 2px 0 4px; }
 /* Spielplan */
