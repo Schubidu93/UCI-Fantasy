@@ -119,7 +119,7 @@ export function Rules({ c }) {
         ${l.table_mode === 'duel'
           ? html`<li>Duelle je Spieltag: Jedes Team tritt reihum gegen ein anderes an (jeder gegen jeden, bei ungerader Zahl hat einer spielfrei). Mehr Punkte am Spieltag = Sieg (1 Punkt), weniger = Niederlage (0). Bei Gleichstand entscheidet das beste Einzelergebnis: wer am Spieltag die meisten Punkte mit einem Einzelnen geholt hat, dann mit dem Zweitbesten usw.; ist auch das gleich (z. B. 0:0), bekommt keiner einen Punkt. Das Ergebnis kommt nach jedem Spieltag per Push, die Wochen-Zusammenfassung nennt den nächsten Gegner.</li>
             <li>Tabelle nach Siegen; Gleichstand: mehr Gesamtpunkte, dann mehr Spieltagssiege.</li>`
-          : html`<li>Gleichstand: mehr Spieltagssiege, dann bester Einzelspieltag${draftCosts(l) ? ', dann weniger Budget ausgegeben' : ''}.</li>`}
+          : html`<li>Gleichstand: mehr Spieltagssiege, dann bester Einzelspieltag${draftCosts(l) ? ', dann weniger Budget ausgegeben' : ''}. Ganz gleich (z. B. vor dem ersten Ergebnis): gleicher Platz.</li>`}
         <li>Push: jedes neue Ergebnis eines Fahrers aus deinem Kader (mit Platz, Punkten und ob sie zählen), Wochen-Zusammenfassung (montags 9 Uhr), Erinnerung 24 Stunden vor Waiver-Runde und Stichtag, Waiver-Ergebnisse und alles rund um Tausche.</li>
       </ul>
     </details>

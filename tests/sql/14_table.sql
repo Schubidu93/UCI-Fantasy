@@ -5,6 +5,9 @@ set local search_path = public, extensions, test_support;
 insert into matchdays (id, league_id, name, starts_on, ends_on, deadline, status, waivers_done, locked)
 values (matchday(1), league(), 'S1', current_date - 20, current_date - 15, now() - interval '21 days', 'closed', true, true),
        (matchday(2), league(), 'S2', current_date - 10, current_date - 5, now() - interval '11 days', 'closed', true, true);
+-- vor dem ersten Ergebnis: alle auf Platz 1, auch wenn das Budget verschieden ist
+update roster_entries set source = 'draft', price = case when manager_id = manager(1) then 30 else 10 end where league_id = league();
+select is((select array_agg("position" order by manager_id) from _league_table(league())), array[1, 1], 'Ohne Punkte alle auf Platz 1');
 insert into results (athlete_id, competition_id, label, result_date, points)
 values (rider(1), 'r1', 'a', current_date - 18, 30),   -- S1: A 30, B 10 → Sieg A
        (rider(3), 'r1', 'b', current_date - 18, 10),

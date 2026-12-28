@@ -57,8 +57,8 @@ function SnakeBoard({ c, lots, order, upTo }) {
 
 // Reiter im Draft-Raum (unter dem aktuellen Pick bzw. Los): eine Ansicht statt alles untereinander
 export function Tabs({ tabs, value, onChange }) {
-  return html`<nav class="subnav draft-tabs" aria-label="Draft-Bereiche">${tabs.map(([k, label]) => html`<a href="#" key=${k}
-    class=${k === value ? 'active' : ''} onClick=${(e) => { e.preventDefault(); onChange(k); }}>${label}</a>`)}</nav>`;
+  return html`<div class="seg draft-tabs" role="tablist" aria-label="Draft-Bereiche">${tabs.map(([k, label]) => html`<button type="button"
+    key=${k} role="tab" aria-selected=${k === value} class=${k === value ? 'active' : ''} onClick=${() => onChange(k)}>${label}</button>`)}</div>`;
 }
 
 // Snake-Draft: Reihenfolge 1…n, dann n…1, usw.
