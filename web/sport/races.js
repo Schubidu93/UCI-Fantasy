@@ -79,6 +79,8 @@ function RaceList({ c, races }) {
   const countries = [...new Set([...base.map((r) => r.country), country].filter(Boolean))].sort();
   const list = base.filter((r) => !country || r.country === country);
 
+  // Ergebnisse: nur begonnene Spieltage, Kalender: nur noch nicht beendete
+  const mdChips = matchdays.filter((m) => (mode === 'calendar' ? m.ends_on >= today : m.starts_on <= today));
   return html`<section class="card">
     <div class="row between"><h2>Rennen</h2>
       <div class="seg small">
@@ -90,8 +92,8 @@ function RaceList({ c, races }) {
       Neue Rennen erscheinen hier automatisch (Abruf täglich um 20 Uhr).</p>`}
     <${FilterBar} search=${html`<input type="search" placeholder="Rennen suchen" value=${term} onInput=${(e) => setTerm(e.target.value)} />`} count=${[group !== 'top', country, yearSel !== 'auto'].filter(Boolean).length}
       onReset=${() => { setGroup('top'); setCountry(''); setYear('auto'); setMonth(''); }}
-      chips=${matchdays.length ? [{ key: 'all', label: 'Alle Spieltage', on: !mdId, onClick: () => setMd('') },
-        ...matchdays.map((m) => ({ key: m.id, label: m.name, on: m.id === mdId, onClick: () => setMd(m.id === mdId ? '' : m.id) }))] : []}>
+      chips=${mdChips.length ? [{ key: 'all', label: 'Alle Spieltage', on: !mdId, onClick: () => setMd('') },
+        ...mdChips.map((m) => ({ key: m.id, label: m.name, on: m.id === mdId, onClick: () => setMd(m.id === mdId ? '' : m.id) }))] : []}>
       <select value=${group} onChange=${(e) => setGroup(e.target.value)} aria-label="Rennklasse">${CLASS_GROUPS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select>
       <select value=${country} onChange=${(e) => setCountry(e.target.value)} aria-label="Land"><option value="">Alle Länder</option>${countries.map((x) => html`<option value=${x}>${withFlag(x)}</option>`)}</select>
       <select class="span2" value=${month ? `${year}-${month}` : year} onChange=${(e) => setPeriod(e.target.value)} aria-label="Zeitraum">
