@@ -96,7 +96,7 @@ export function RiderModal() {
   const rankLine = r && (r.pool_rank ? `UCI-Rang ${r.pool_rank} · ${fmtPts(r.ranking_points)} Ranking-Punkte` : 'Kein aktueller UCI-Rang');
   const groups = [];
   for (const x of shown) {
-    let g = groups.find((g) => g.slug === x.ev.competition_id);
+    let g = groups.find((grp) => grp.slug === x.ev.competition_id);
     if (!g) groups.push(g = { slug: x.ev.competition_id, race: x.race, rows: [], sum: 0 });
     g.rows.push(x); g.sum += Number(x.points) || 0;
   }
@@ -107,7 +107,7 @@ export function RiderModal() {
   const row = (x, withRace) => html`<div key=${x.event_id} class=${`res-row ${L ? 'clickable' : ''} ${isInterim(x) ? 'interim' : ''}`} onClick=${() => go(x)} title=${L ? 'Ganzes Ergebnis anzeigen' : ''}>
     <span class="res-date">${shortDate(x.ev.event_date)}</span>
     <span class="res-what">${withRace
-      ? html`<b>${x.race?.country ? flag(x.race.country) + ' ' : ''}${x.race?.name || x.ev.competition_id}</b><small>${label(x)}${x.result ? ` · ${x.result}` : ''}</small>`
+      ? html`<b>${x.race?.country ? `${flag(x.race.country)} ` : ''}${x.race?.name || x.ev.competition_id}</b><small>${label(x)}${x.result ? ` · ${x.result}` : ''}</small>`
       : html`${label(x)}${x.result ? html`<small>${x.result}</small>` : ''}`}</span>
     <span class="res-place">${placeLabel(x)}</span>
     <span class="res-pts">${Number(x.points) ? fmtPts(x.points) : ''}</span>
@@ -119,7 +119,7 @@ export function RiderModal() {
     <div class="modal card" role="dialog" aria-modal="true" aria-label="Fahrer" onClick=${(e) => e.stopPropagation()}>
       <div class="modal-head">
         <div class="modal-title">
-          <h2>${r?.nation ? flag(r.nation) + ' ' : ''}${r?.name || '…'}</h2>
+          <h2>${r?.nation ? `${flag(r.nation)} ` : ''}${r?.name || '…'}</h2>
           ${r && html`<div class="muted small">${[r.nation && r.nation.trim(),
             r.birth_date && `${r.birth_date.slice(0, 4)} (${Math.floor((Date.now() - new Date(r.birth_date)) / 31557600000)} J.)`,
             teamName(r.team)].filter(Boolean).join(' · ')}</div>`}
@@ -145,7 +145,7 @@ export function RiderModal() {
           ${byPoints
             ? html`<div class="res-table">${best.map((x) => row(x, true))}</div>`
             : groups.map((g) => html`<div class="detail-rider" key=${g.slug}>
-              <div class="row between split"><strong>${g.race?.country ? flag(g.race.country) + ' ' : ''}${g.race?.name || g.slug}${g.race?.category ? html` <span class="tag">${g.race.category}</span>` : ''}</strong>
+              <div class="row between split"><strong>${g.race?.country ? `${flag(g.race.country)} ` : ''}${g.race?.name || g.slug}${g.race?.category ? html` <span class="tag">${g.race.category}</span>` : ''}</strong>
                 <span>${g.sum ? fmtPts(g.sum) : ''}</span></div>
               <div class="res-table">${g.rows.map((x) => row(x, false))}</div>
             </div>`)}

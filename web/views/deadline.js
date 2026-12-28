@@ -1,6 +1,6 @@
 // Fristen transparent: wann ist der nächste Stichtag, was passiert dort, was muss man bis dahin tun
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { fmtDate, fmtUntil } from '../lib.js';
+import { fmtDate, fmtUntil, today } from '../lib.js';
 import { SPORT } from '../sport/index.js';
 import { Ico } from './ui.js';
 
@@ -47,8 +47,8 @@ export function NextDeadline({ c, compact }) {
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 60000); return () => clearInterval(t); }, []);
   if (c.league.status !== 'active') return null;
   const { md, two, wd, lock, phase } = transferPhase(c);
-  const today = new Date().toISOString().slice(0, 10);
-  const running = c.matchdays.find((m) => m.starts_on <= today && m.ends_on >= today);
+  const heute = today();
+  const running = c.matchdays.find((m) => m.starts_on <= heute && m.ends_on >= heute);
   if (!md) return html`<section class="card deadline"><p class="muted small">Kein kommender Spieltag angelegt – Transfers und Aufstellung sind erst wieder möglich, wenn es einen nächsten Spieltag gibt.
     ${c.isAdmin ? html` <a href=${`#/league/${c.league.id}/admin`}>Jetzt anlegen →</a>` : ' Der Admin legt sie fest.'}</p></section>`;
   const lineup = c.league.scoring_mode === 'lineup';

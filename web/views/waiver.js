@@ -1,3 +1,4 @@
+// Reiter Team → Wechsel/Waiver: Fristen, eigene Anträge, freie Personen holen bzw. beantragen.
 import { html, useEffect, useState, useMemo } from '../vendor/preact-htm.js';
 import { NextDeadline, transferPhase, fmtDeadline } from './deadline.js';
 import { fmtPts, Msg, normName, q, rpc, sb, useAction, useLoad, useRiderPoints, useSaved } from '../lib.js';

@@ -77,6 +77,15 @@ richtet `.claude/hooks/session-start.sh` Pakete und das Test-PostgreSQL ein.
 - Updates: `.github/dependabot.yml` öffnet monatlich Pull Requests für neue Versionen (Actions, npm, pip; Sicherheitsupdates sofort).
   Prüfen wie jede Änderung (Tests grün, ggf. Hinweise in den Release Notes) und mergen; `web/vendor/` wird von Hand erneuert.
 
+## Code-Regeln (App)
+
+- Bausteine wiederverwenden statt neu bauen (`web/views/ui.js`): `RankList` (Ranglisten mit Medaille und `TeamBadge`), `FilterBar`
+  (Suchfeld, Schnellfilter, „Filter“ mit Zähler), `StatTiles`, `MenuItem`, `Choice`/`NumberChips`, `TeamSelect`, `Ico`. Teams immer mit Logo (`TeamBadge`).
+- Datum und Namen nur über `web/format.js` (`today()`, `isoDate()`, `daysAgo()`, `fmtDate`, `fmtUntil`, `normName`): Kalendertage in deutscher
+  Zeit, nie `toISOString().slice(0, 10)` (UTC – ESLint verbietet es). Reine Helfer gehören in `format.js` (ohne Seite/Datenbank, Test `tests/format.test.ts`).
+- `npm run lint` prüft streng (`eslint.config.mjs`: u. a. `eqeqeq`, `no-shadow`, `no-param-reassign`, `prefer-const`, `prefer-template`, keine Konsole,
+  `confirm()` nur in `ask()`); `tests/code-rules.test.ts`: jede Datei beginnt mit einem Kommentar (Zweck, was sie erwartet), Helfer gibt es nur einmal.
+
 ## Lokal testen
 
 - `npm run lint`: TypeScript (`tsc`) und ESLint für den App-Code in `web/` (`eslint.config.mjs`, gemeinsam): unbekannte Namen

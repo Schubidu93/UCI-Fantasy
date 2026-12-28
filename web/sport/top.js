@@ -2,28 +2,26 @@
 // Filter: freie bzw. vergebene Fahrer, ab dem ersten Spieltag auch nur die Ergebnisse, die einem Team der Liga Punkte gebracht haben
 import { html, useState } from '../vendor/preact-htm.js';
 import { FilterBar } from '../views/ui.js';
-import { flag, fmtDate, fmtPts, Loading, openRider, rpc, useLoad, useResultOwners } from '../lib.js';
+import { daysAgo, flag, fmtDate, fmtPts, Loading, openRider, rpc, today, useLoad, useResultOwners } from '../lib.js';
 import { labelText } from './index.js';
 
-const iso = (d) => d.toISOString().slice(0, 10);
-const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 const PERIODS = [['7', 'Letzte 7 Tage'], ['30', 'Letzte 30 Tage'], ['year', 'Dieses Jahr'], ['custom', 'Eigener Zeitraum']];
 function range(period, from, to, matchdays) {
   const md = period.startsWith('md:') && matchdays.find((m) => `md:${m.id}` === period);
-  if (md) return [md.starts_on, md.ends_on < iso(new Date()) ? md.ends_on : iso(new Date())];
-  if (period === 'year') return [`${new Date().getFullYear()}-01-01`, iso(new Date())];
-  if (period === 'custom') return [from || '2025-01-01', to || iso(new Date())];
-  return [daysAgo(Number(period) - 1), iso(new Date())];
+  if (md) return [md.starts_on, md.ends_on < today() ? md.ends_on : today()];
+  if (period === 'year') return [`${new Date().getFullYear()}-01-01`, today()];
+  if (period === 'custom') return [from || '2025-01-01', to || today()];
+  return [daysAgo(Number(period) - 1), today()];
 }
 
 // Auswahl bleibt beim Zurückkehren aus einem Fahrerprofil erhalten
-const saved = { period: null, from: daysAgo(29), to: iso(new Date()), team: '' };
+const saved = { period: null, from: daysAgo(29), to: today(), team: '' };
 const keep = (key, setter) => (v) => { saved[key] = v; setter(v); };
 
 export function TopResults({ c }) {
-  const today = iso(new Date());
-  const started = (c.matchdays || []).filter((m) => m.starts_on <= today);
-  const running = started.find((m) => m.ends_on >= today);
+  const heute = today();
+  const started = (c.matchdays || []).filter((m) => m.starts_on <= heute);
+  const running = started.find((m) => m.ends_on >= heute);
   const [periodRaw, setPeriodRaw] = useState(saved.period || (running ? `md:${running.id}` : '30'));
   const period = periodRaw.startsWith('md:') && !started.some((m) => `md:${m.id}` === periodRaw) ? '30' : periodRaw;
   const [from, setFromRaw] = useState(saved.from);

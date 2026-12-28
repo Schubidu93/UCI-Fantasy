@@ -3,6 +3,8 @@ import { html, useState, useEffect, useCallback, useRef } from './vendor/preact-
 import cfg from './config.js';
 import { SPORT } from './sport/config.js';
 import { tr } from './i18n.js';
+import { normName } from './format.js';
+export { daysAgo, fmtDate, fmtDateTime, fmtUntil, isoDate, normName, today } from './format.js';
 
 export const sb = window.supabase.createClient(cfg.url, cfg.anonKey);
 
@@ -80,33 +82,8 @@ export function useResultOwners(c, competitions) {
 
 // ---- Formatierung --------------------------------------------------------
 
-// Einheitlich TT.MM.JJ (z. B. 04.07.26)
-export const fmtDate = (d) => (d ? new Date(d.length === 10 ? d + 'T00:00:00' : d)
-  .toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '–');
-export const fmtDateTime = (d) =>
-  d ? new Date(d).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–';
 // Punkte im Format der Sportart (Athletics Fantasy: zwei Nachkommastellen, UCI Fantasy: höchstens eine)
 export const fmtPts = (n) => (Number(n) || 0).toLocaleString('de-DE', SPORT.ptsFormat);
-// Fristende anzeigen: 0:00 Uhr heißt „bis Ende des Vortags“ → nur das Datum des Vortags; sonst Datum mit Uhrzeit
-export function fmtUntil(ts, { weekday = false } = {}) {
-  if (!ts) return '–';
-  const tz = { timeZone: 'Europe/Berlin' };                  // Fristen gelten in deutscher Zeit
-  const d = new Date(ts);
-  const time = d.toLocaleTimeString('de-DE', { ...tz, hour: '2-digit', minute: '2-digit' });
-  const midnight = time === '00:00';
-  const day = midnight ? new Date(d.getTime() - 60000) : d;
-  const date = day.toLocaleDateString('de-DE', { ...tz, day: '2-digit', month: '2-digit', year: '2-digit', ...(weekday ? { weekday: 'short' } : {}) });
-  return midnight ? date : `${date}, ${time} Uhr`;
-}
-export const today = () => new Date().toISOString().slice(0, 10);
-
-// Namen vergleichbar machen: "POGAČAR Tadej" == "tadej pogacar"
-export function normName(s) {
-  return (s || '')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .toLowerCase().replace(/[^a-z0-9 ]/g, ' ')
-    .split(/\s+/).filter(Boolean).sort().join(' ');
-}
 
 // Budget spielt nur eine Rolle, wenn Personen im Draft etwas kosten (Auktion/Offline) oder Waiver per FAAB laufen
 export const draftCosts = (l) => l.draft_mode !== 'snake';
@@ -133,9 +110,9 @@ export function flag(code) {
 export const withFlag = (code) => (code ? `${flag(code)} ${nationCode(code)}`.trim() : '');
 // Länderauswahl (IOC-Codes), Deutschland und Nachbarn zuerst
 export const COUNTRY_CODES = (() => {
-  const all = [...new Set(Object.keys(ISO2).map((c) => nationCode(c)))].filter((c) => ISO2[c]).sort();
+  const codes = [...new Set(Object.keys(ISO2).map((c) => nationCode(c)))].filter((c) => ISO2[c]).sort();
   const top = ['GER', 'AUT', 'SUI', 'NED', 'BEL', 'FRA', 'ITA', 'ESP', 'GBR', 'USA'];
-  return [...top, ...all.filter((c) => !top.includes(c))];
+  return [...top, ...codes.filter((c) => !top.includes(c))];
 })();
 
 // ---- Hooks ---------------------------------------------------------------
@@ -200,6 +177,7 @@ export const Loading = ({ error }) =>
 
 // Profil einer Person öffnen (Ergebnisse und Punkte der Saison), siehe sport/rider.js
 /** Rückfrage mit OK/Abbrechen in der Sprache der Liga (Browser-Abfragen übersetzt die Seite sonst nicht) */
+// eslint-disable-next-line no-restricted-globals -- einzige erlaubte Stelle für confirm()
 export const ask = (text) => confirm(tr(text));
 
 export const openRider = (slug) => dispatchEvent(new CustomEvent('rider:open', { detail: slug }));
@@ -216,7 +194,7 @@ export function teamName(t) {
 export function SearchSelect({ value, onChange, options, placeholder, label = (x) => x }) {
   const [open, setOpen] = useState(false);
   const t = normName(value);
-  const hits = options.filter((o) => !t || t.split(' ').every((w) => normName(label(o) + ' ' + o).includes(w))).slice(0, 30);
+  const hits = options.filter((o) => !t || t.split(' ').every((w) => normName(`${label(o)} ${o}`).includes(w))).slice(0, 30);
   return html`<div class="search-select">
     <input type="search" placeholder=${placeholder} value=${value} autocomplete="off" autocorrect="off" spellcheck="false"
       onInput=${(e) => { onChange(e.target.value); setOpen(true); }} onFocus=${() => setOpen(true)}

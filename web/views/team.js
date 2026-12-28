@@ -1,8 +1,10 @@
+// Reiter Team: Kader (eigener und fremde), Aufstellung, laufender Spieltag, Teamname und Logo, Tausch-Seite.
+// Kaderregeln und Tausch prüft die Datenbank (propose_trade, respond_trade …).
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { FixedSlot, Lineup, loadFixedLineup } from '../sport/lineup.js';
 
 import { NextDeadline } from './deadline.js';
-import { ask, budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, useAction, useLoad, useRiderPoints12m } from '../lib.js';
+import { ask, budgetRelevant, fmtDate, fmtPts, Loading, Msg, openRider, q, rpc, sb, SOURCE_LABEL, today, useAction, useLoad, useRiderPoints12m } from '../lib.js';
 import { LineupGapHint, RiderCell, SPORT } from '../sport/index.js';
 import { defaultColor, LOGO_SYMBOLS, parseLogo, squareImage, Ico, StatTiles, TEAM_COLORS, TeamBadge, TeamSelect } from './ui.js';
 
@@ -15,8 +17,8 @@ export function Team({ c, sub, sub2 }) {
   const m = c.managerMap[mid];
   const isMe = c.me && mid === c.me.id;
   // Laufender Spieltag (Stichtag vorbei, noch nicht zu Ende): Kader und Aufstellung sind dafür fest
-  const today = new Date().toISOString().slice(0, 10);
-  const running = [...c.matchdays].reverse().find((x) => new Date(x.deadline) <= new Date() && x.ends_on >= today);
+  const heute = today();
+  const running = [...c.matchdays].reverse().find((x) => new Date(x.deadline) <= new Date() && x.ends_on >= heute);
   const [view, setView] = useState('now');
   const showNow = running && view === 'now';
 
@@ -64,7 +66,7 @@ function ManagerProfile({ c, managerId }) {
 function Roster({ c, managerId, points }) {
   const entries = c.active.filter((r) => r.manager_id === managerId);
   const past = c.roster.filter((r) => r.manager_id === managerId && r.released_on);
-  const started = c.matchdays.filter((md) => md.starts_on <= new Date().toISOString().slice(0, 10));
+  const started = c.matchdays.filter((md) => md.starts_on <= today());
   const p = (slug, md) => points.filter((x) => x.manager_id === managerId && x.athlete_id === slug && (!md || x.matchday_id === md))
     .reduce((s, x) => s + Number(x.points), 0);
   const total = points.filter((x) => x.manager_id === managerId).reduce((s, x) => s + Number(x.points), 0);

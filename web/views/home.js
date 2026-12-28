@@ -1,8 +1,10 @@
+// Startseite „Meine Ligen“: Ligen mit eigenem Logo, Beitreten, neue Liga anlegen, Benachrichtigungen.
+// Dazu die Formularteile der Liga-Einstellungen (LeagueSettingsFields), die auch Admin → Einstellungen nutzt.
 import { html, useState } from '../vendor/preact-htm.js';
 import { LEAGUE_DEFAULTS, SEASON_END, GENDER_OPTIONS, genderLabel, DRAFT_MODE_ORDER, adjustSettings, settingsPayload, SquadFields } from '../sport/settings.js';
 import { PushToggle } from './push.js';
 import { BellBadge, unreadByLeague } from './inbox.js';
-import { fmtDate, fmtDateTime, Loading, Msg, q, rpc, sb, useAction, useLoad } from '../lib.js';
+import { fmtDate, fmtDateTime, Loading, Msg, q, rpc, sb, today, useAction, useLoad } from '../lib.js';
 import { SPORT } from '../sport/index.js';
 import { defaultMatchdays } from '../sport/matchdays.js';
 import { createMatchdays } from './admin/matchdays.js';
@@ -10,14 +12,14 @@ import { Choice, NumberChips, TeamBadge } from './ui.js';
 
 // Echter Stand der Liga: Draft geplant/läuft/abgeschlossen, Saison läuft mit aktuellem Spieltag, beendet
 function leagueStatus(l, mds) {
-  const today = new Date().toISOString().slice(0, 10);
+  const heute = today();
   if (l.status === 'setup') return [l.draft_at ? `Draft am ${fmtDateTime(l.draft_at)}` : 'Draft steht bevor', ''];
   if (l.status === 'drafting') return ['Draft läuft', 'ok'];
-  if (l.status === 'finished' || today > l.season_end) return ['Saison beendet', ''];
-  if (today < l.season_start) return [`Draft abgeschlossen · Saisonstart ${fmtDate(l.season_start)}`, ''];
-  const now = mds.find((m) => m.starts_on <= today && m.ends_on >= today);
+  if (l.status === 'finished' || heute > l.season_end) return ['Saison beendet', ''];
+  if (heute < l.season_start) return [`Draft abgeschlossen · Saisonstart ${fmtDate(l.season_start)}`, ''];
+  const now = mds.find((m) => m.starts_on <= heute && m.ends_on >= heute);
   if (now) return [`Saison läuft · ${now.name}`, 'ok'];
-  const next = mds.find((m) => m.starts_on > today);
+  const next = mds.find((m) => m.starts_on > heute);
   return [next ? `Saison läuft · nächster Spieltag ${next.name} ab ${fmtDate(next.starts_on)}` : 'Saison läuft', 'ok'];
 }
 
@@ -107,7 +109,7 @@ function CreateLeague({ onCancel }) {
         const [league] = await q(sb.from('leagues').select('*').eq('id', id));
         const list = await defaultMatchdays(league);
         if (list?.length) await createMatchdays(id, list);
-      } catch (err) { console.warn(err); }
+      } catch (_) { /* Spieltage lassen sich danach unter Admin → Spieltage anlegen */ }
       location.hash = `#/league/${id}/admin/invite`;   // gleich Mitspieler einladen
     });
   };
