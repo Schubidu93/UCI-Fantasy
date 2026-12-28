@@ -59,8 +59,9 @@ export function TopResults({ c }) {
           <span><span class="res-place">${i + 1}.</span>${' '}
             ${c.riderMap[r.athlete_id]?.nation ? `${flag(c.riderMap[r.athlete_id].nation)} ` : ''}<button type="button" class="linkish" onClick=${() => openRider(r.athlete_id)}>${c.riderMap[r.athlete_id]?.name || r.athlete_id}</button>
             <small class="muted"><br />${r.competition || r.competition_id}${r.category ? ` (${r.category})` : ''} · ${labelText(r.label)}${r.rank ? ` · Platz ${r.rank}` : ''}
-              <br />${fmtDate(r.result_date)}${owner ? ` · für ${owner.team_name}` : ''}${holder ? ` · Kader: ${holder.team_name}` : ''}</small></span>
-          <span><strong>${fmtPts(r.points)}</strong></span></li>`;
+              <span class="one-line">${fmtDate(r.result_date)}</span>
+              ${(owner || holder) && html`<span class="one-line">${owner ? `für ${owner.team_name}` : `Kader: ${holder.team_name}`}</span>`}</small></span>
+          <span class="top-val"><strong>${fmtPts(r.points)}</strong><small class="muted">Pkt.</small></span></li>`;
       })}</ul>`}
   </section>`;
 }

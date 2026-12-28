@@ -6,7 +6,7 @@ Filtern freier Fahrer. Neue Fahrer im Ranking sind damit automatisch frei.
 DRY_RUN=1 → nur anzeigen, nichts speichern.
 """
 import os
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from dataride import DataRide, ms_date, athlete_id
 
@@ -19,7 +19,7 @@ def main():
     dr = DataRide()
     season = dr.season()
     print(f"Saison {season['Name']} (ID {season['Id']})")
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     for gender in GENDERS:
         rk = dr.world_ranking(gender, season["Id"])
         rows = dr.ranking_riders(rk, gender, season["Id"], MAX_RIDERS)

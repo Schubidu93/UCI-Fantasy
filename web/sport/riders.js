@@ -50,8 +50,9 @@ export function Riders({ c }) {
       chips=${[{ key: 'all', label: 'Alle', on: !owner, onClick: () => { setOwner(''); if (recent) setSort(cur); } },
         ...(c.league.status === 'active' ? [{ key: 'hot', label: '🔥 Heiße freie Fahrer', on: recent && owner === 'free',
           onClick: () => { if (recent && owner === 'free') { setSort(cur); setOwner(''); } else { setSort('recent'); setOwner('free'); } setLimit(100); } }] : []),
-        { key: 'free', label: 'Nur freie', on: owner === 'free' && !recent, onClick: () => { setOwner('free'); if (recent) setSort(cur); } },
-        ...(c.me ? [{ key: 'mine', label: 'Mein Kader', on: owner === 'mine', onClick: () => setOwner(owner === 'mine' ? '' : 'mine') }] : [])]}>
+        // „Nur freie“ und „Mein Kader“ erst, wenn es Kader gibt (nach dem Draft)
+        ...(Object.keys(c.owner || {}).length ? [{ key: 'free', label: 'Nur freie', on: owner === 'free' && !recent, onClick: () => { setOwner('free'); if (recent) setSort(cur); } },
+          ...(c.me ? [{ key: 'mine', label: 'Mein Kader', on: owner === 'mine', onClick: () => setOwner(owner === 'mine' ? '' : 'mine') }] : [])] : [])]}>
       <${SearchSelect} value=${team} onChange=${setTeam} options=${teams} label=${teamName} placeholder="Team (z. B. UAE)" />
       <select value=${nation} onChange=${(e) => setNation(e.target.value)} aria-label="Nation"><option value="">Alle Nationen</option>${nations.map((x) => html`<option value=${x}>${withFlag(x)}</option>`)}</select>
       <select value=${['', 'free', 'mine'].includes(owner) ? '' : owner} onChange=${(e) => setOwner(e.target.value)} aria-label="Kader">

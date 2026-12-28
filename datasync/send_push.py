@@ -11,7 +11,7 @@ Abgelaufene Abos (HTTP 404/410) werden gelöscht. Nachrichten, die älter als
 import base64
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 from cryptography.hazmat.primitives import serialization
 from py_vapid import Vapid
@@ -62,7 +62,7 @@ def main():
         by_user.setdefault(s["user_id"], []).append(s)
 
     sent, gone, done = 0, set(), []
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for n in pending:
         expires = n.get("expires_at")
         if expires and datetime.fromisoformat(expires.replace("Z", "+00:00")) < now:

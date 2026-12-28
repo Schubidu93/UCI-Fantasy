@@ -10,7 +10,7 @@ Antworten an den Nutzer: Deutsch, kurz, ohne Fachjargon.
 
 ## 1. Wunsch prüfen
 - Ist der Wunsch sinnvoll, widerspruchsfrei und gut für die App? Wenn nicht: offen sagen, begründen, bessere Lösung vorschlagen – nicht umsetzen.
-- Passt er auch für die andere App? Wenn ja: gleich in beiden umsetzen oder dem Nutzer kurz vorschlagen.
+- Immer prüfen, ob die Änderung auch in die andere App gehört (Regel in `CLAUDE.md`), und wo sinnvoll dort mit umsetzen – Design immer; nur Sportart-Eigenes bleibt einseitig, das in der Antwort nennen.
 
 ## 2. Vorbereiten
 - Beide Apps liegen nebeneinander (`fantasyathletics/`, `uci-fantasy/`); fehlt eine, über `add_repo` holen.

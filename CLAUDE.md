@@ -7,8 +7,10 @@
 - Sprache der App und der Antworten: Deutsch. Die Nutzer sind keine Entwickler – kurz, verständlich, ohne Fachjargon antworten.
 - **Architektur:** stabil, nachhaltig, gut gegliedert, nach aktuellem Stand – nicht nur „läuft“. Jede Regel an genau einer Stelle,
   keine doppelte Logik, Änderungen mit Tests absichern, beide Apps gleich aufgebaut (ausdrücklicher Wunsch des Nutzers).
-- **Beide Apps mitdenken:** Bei jeder Änderung prüfen, ob sie auch für Athletics Fantasy (github.com/Schubidu93/FantasyAthletics) sinnvoll ist,
-  und dem Nutzer dann kurz vorschlagen, sie dort zu übernehmen (ausdrücklicher Wunsch des Nutzers).
+- **Immer beide Apps prüfen:** Bei jeder Änderung prüfen, ob sie auch in Athletics Fantasy (github.com/Schubidu93/FantasyAthletics) gehört, und wo sinnvoll ohne Rückfrage
+  im selben Durchgang dort mit umsetzen (ausdrücklicher Wunsch des Nutzers). Design, Bedienung, Spielregeln, Code-Regeln und Tests
+  immer in beiden Apps; nur Sportart-Eigenes (z. B. Disziplinen, Datenquelle, Begriffe in `web/sport/`; UCI Fantasy bleibt deutsch) bleibt einseitig.
+  In der Antwort kurz sagen, was nur in einer App geändert wurde und warum.
 - **Regeln mitziehen:** Bei jeder Änderung an Spielregeln, Wertung, Draft, Waiver, Tausch, Spieltagen,
   Datenabruf (Zeiten, Quellen, Umfang) oder Liga-Einstellungen immer auch `web/sport/rules.js`
   (Reiter „Regeln“) aktualisieren. Die Regeln sind dynamisch: Texte hängen von den Liga-Einstellungen ab

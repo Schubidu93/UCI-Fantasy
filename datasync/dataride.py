@@ -40,6 +40,7 @@ class DataRide:
                 if attempt == 2:
                     raise RuntimeError(f"DataRide {path}: {e}") from e
                 time.sleep(5 * (attempt + 1))
+        raise AssertionError("unreachable")  # die Schleife endet immer mit return oder raise
 
     # ---- Saison und Rangliste --------------------------------------------
 

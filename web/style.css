@@ -660,3 +660,7 @@ details.cta-btn[open] > summary { background: var(--accent-soft); color: var(--a
 .stack > p, .stack > h2, .stack > h3, .stack > .row > h3, .stack > .row.between > h3 { margin-top: 0; margin-bottom: 0; }
 .team-cell { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .team-cell .team-badge { width: 24px; height: 24px; font-size: .62rem; }
+/* Ranglisten-Einträge: Wert rechts mit Einheit darunter, Zusatzzeilen höchstens einzeilig */
+.top-val { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.one-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pts-right > span:first-child { min-width: 0; }
