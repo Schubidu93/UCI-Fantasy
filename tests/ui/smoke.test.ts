@@ -170,11 +170,15 @@ describe("Oberfläche (iPhone)", () => {
     const league = (await links('a[href^="#/league/"]'))[0];
     const nav = await (async () => { await open(league); return links(".mainnav a"); })();
     await open(nav[2]);   // dritter Bereich: Athleten bzw. Fahrer
-    await page.fill('.filters input[type="search"]', "zz");
+    const search = '.filter-bar input[type="search"]';
+    await page.fill(search, "zz");
+    await page.locator(".filter-bar .md-tabs button", { hasText: "Nur freie" }).click();
     await open(nav[0]);
     await open(nav[2]);
-    expect(await page.inputValue('.filters input[type="search"]')).toBe("zz");
-    await page.fill('.filters input[type="search"]', "");
+    expect(await page.inputValue(search)).toBe("zz");
+    expect(await page.locator(".filter-bar .md-tabs button.on", { hasText: "Nur freie" }).count()).toBe(1);
+    await page.fill(search, "");
+    await page.locator(".filter-bar .md-tabs button", { hasText: "Alle" }).first().click();
     expect(errors).toEqual([]);
   });
 
