@@ -635,3 +635,14 @@ img.team-badge { object-fit: cover; padding: 0; background: var(--surface-2); }
 .md-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .stack.tight { gap: 6px; }
 .league-title { gap: 10px; flex-wrap: nowrap; min-width: 0; }
+/* Filterleiste: Knöpfe zum Wischen, „Filter“ klappt die übrigen Auswahlen auf */
+.filter-bar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.filter-top { display: flex; gap: 8px; align-items: center; }
+.filter-top input { flex: 1; min-width: 0; padding-top: 6px; padding-bottom: 6px; }
+.filter-more { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; border: 1.5px solid var(--border);
+  background: var(--surface); color: var(--muted); font-weight: 650; white-space: nowrap; }
+.filter-more.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.filter-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.filter-panel > * { min-width: 0; }
+.filter-panel > .check, .filter-panel > button { grid-column: 1 / -1; justify-self: start; }
+.filter-panel input, .filter-panel select { padding-top: 6px; padding-bottom: 6px; }

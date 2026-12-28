@@ -15,6 +15,7 @@ export function More({ c }) {
       ${c.isAdmin && html`<${MenuItem} href=${`#/league/${L}/admin`} icon="gear" title="Admin" desc="Einstellungen, Mitglieder, Spieltage, Korrekturen" />`}
     </nav>
     <nav class="card menu">
+      ${c.me && html`<${MenuItem} href=${`#/league/${L}/team/logo`} icon="shirt" title="Teamname und Logo" desc="Eigenes Kürzel, Symbol oder Bild für dein Team" />`}
       <${MenuItem} href=${`#/league/${L}/feedback`} icon="chat" title="Feedback" desc="Fehler melden oder Ideen schicken" />
       <${MenuItem} href="#/" icon="home" title="Meine Ligen" desc="Liga wechseln oder neue anlegen" />
     </nav>

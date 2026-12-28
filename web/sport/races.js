@@ -2,6 +2,7 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { all, flag, fmtDate, fmtPts, Loading, nationCode, normName, openRider, q, sb, useLoad, useResultOwners, withFlag } from '../lib.js';
 import { labelText } from './index.js';
+import { FilterBar } from '../views/ui.js';
 import { byPlace, resultText } from './times.js';
 
 // Standard: WorldTour (Männer/Frauen), WM, EM
@@ -55,6 +56,8 @@ function RaceList({ c, races }) {
   const [mdId, setMdRaw] = useState(saved.md);
   const setMonth = keep('month', setMonthRaw), setTerm = keep('term', setTermRaw), setYear = keep('year', setYearRaw);
   const setMd = (v) => { keep('md', setMdRaw)(v); if (v) setYear(''); };
+  // Zeitraum: „2026“ oder „2026-03“ (Jahr bzw. Monat); schließt den Spieltag aus
+  const setPeriod = (v) => { setYear(v.slice(0, 4)); setMonth(v.slice(5, 7)); if (v) keep('md', setMdRaw)(''); };
   const years = useMemo(() => [...new Set(races.map((r) => (r.start_date || '').slice(0, 4)).filter(Boolean))].sort().reverse(), [races]);
   const year = yearSel === 'auto' ? (mode === 'results' ? today.slice(0, 4) : '') : yearSel;
   const matchdays = c.matchdays || [];
@@ -85,18 +88,16 @@ function RaceList({ c, races }) {
     <p class="muted small">${list.length} von ${byMode.length} Rennen${mode === 'calendar' ? ' · Startlisten liefert die UCI leider nicht' : ''}</p>
     ${mode === 'calendar' && byMode.length < 10 && html`<p class="note small">Die UCI trägt den Rennkalender der nächsten Saison erst nach und nach ein.
       Neue Rennen erscheinen hier automatisch (Abruf täglich um 20 Uhr).</p>`}
-    <div class="filters">
-      <input type="search" placeholder="Rennen suchen" value=${term} onInput=${(e) => setTerm(e.target.value)} />
-      <select value=${group} onChange=${(e) => setGroup(e.target.value)}>${CLASS_GROUPS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select>
-      <select value=${country} onChange=${(e) => setCountry(e.target.value)}><option value="">Alle Länder</option>${countries.map((x) => html`<option value=${x}>${withFlag(x)}</option>`)}</select>
-      <select value=${year} onChange=${(e) => setYear(e.target.value)}><option value="">Alle Jahre</option>
-        ${years.map((y) => html`<option value=${y}>${y}</option>`)}</select>
-      <select value=${year ? month : ''} disabled=${!year} onChange=${(e) => setMonth(e.target.value)}>
-        <option value="">${year ? `Alle Monate ${year}` : 'Monat (erst Jahr wählen)'}</option>
-        ${year && MONTHS.map((m, i) => html`<option value=${String(i + 1).padStart(2, '0')}>${m} ${year}</option>`)}</select>
-      ${matchdays.length > 0 && html`<select value=${md ? md.id : ''} onChange=${(e) => setMd(e.target.value)}><option value="">Alle Spieltage</option>
-        ${matchdays.map((m) => html`<option value=${m.id}>${m.name} (${fmtDate(m.starts_on)} – ${fmtDate(m.ends_on)})</option>`)}</select>`}
-    </div>
+    <${FilterBar} search=${html`<input type="search" placeholder="Rennen suchen" value=${term} onInput=${(e) => setTerm(e.target.value)} />`} count=${[group !== 'top', country, yearSel !== 'auto'].filter(Boolean).length}
+      onReset=${() => { setGroup('top'); setCountry(''); setYear('auto'); setMonth(''); }}
+      chips=${matchdays.length ? [{ key: 'all', label: 'Alle Spieltage', on: !mdId, onClick: () => setMd('') },
+        ...matchdays.map((m) => ({ key: m.id, label: m.name, on: m.id === mdId, onClick: () => setMd(m.id === mdId ? '' : m.id) }))] : []}>
+      <select value=${group} onChange=${(e) => setGroup(e.target.value)} aria-label="Rennklasse">${CLASS_GROUPS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select>
+      <select value=${country} onChange=${(e) => setCountry(e.target.value)} aria-label="Land"><option value="">Alle Länder</option>${countries.map((x) => html`<option value=${x}>${withFlag(x)}</option>`)}</select>
+      <select class="span2" value=${month ? `${year}-${month}` : year} onChange=${(e) => setPeriod(e.target.value)} aria-label="Zeitraum">
+        <option value="">Alle Jahre</option>${years.map((y) => html`<optgroup label=${y}><option value=${y}>${y}</option>
+          ${MONTHS.map((m, i) => html`<option value=${`${y}-${String(i + 1).padStart(2, '0')}`}>${m} ${y}</option>`)}</optgroup>`)}</select>
+    <//>
     ${races.length === 0 ? html`<p class="muted">Noch keine Rennen geladen – der Abruf läuft täglich um 20 Uhr.</p>` : html`
     <ul class="list race-list">${list.map((r) => html`<li key=${r.id} class=${r.start_date <= today && (r.end_date || r.start_date) >= today ? 'live' : ''}>
       <a class="race-link" href=${`#/league/${c.league.id}/races/${encodeURIComponent(r.id)}`}>
