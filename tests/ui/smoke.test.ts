@@ -212,6 +212,27 @@ describe("Oberfläche (iPhone)", () => {
     expect(errors).toEqual([]);
   });
 
+  it("Wettkämpfe: gemerkter Spieltag, der nicht mehr angezeigt wird, leert die Liste nicht", async () => {
+    await open("/");
+    const league = (await links('a[href^="#/league/"]'))[0];
+    const id = league.split("/").pop();
+    const [md] = await sql<{ id: string; name: string }>(
+      "select id, name from matchdays where league_id = $1 and starts_on <= current_date order by starts_on limit 1", [id]);
+    await open(`${league}/races`);
+    const all = await page.locator(".race-list li").count();
+    await page.locator(".filter-bar .md-tabs button", { hasText: md.name }).first().click();
+    // Spieltag liegt plötzlich in der Zukunft (z. B. vom Admin verschoben): kein Knopf mehr, also auch kein Filter
+    await sql("update matchdays set starts_on = starts_on + 400, ends_on = ends_on + 400 where id = $1", [md.id]);
+    try {
+      await open("/");
+      await open(`${league}/races`);
+      await expect.poll(() => page.locator(".race-list li").count()).toBe(all);
+    } finally {
+      await sql("update matchdays set starts_on = starts_on - 400, ends_on = ends_on - 400 where id = $1", [md.id]);
+    }
+    expect(errors).toEqual([]);
+  });
+
   it("Spieltage: Team antippen zeigt seine Punkte, nochmal antippen schließt", async () => {
     await open("/");
     const league = (await links('a[href^="#/league/"]'))[0];

@@ -61,7 +61,10 @@ function RaceList({ c, races }) {
   const years = useMemo(() => [...new Set(races.map((r) => (r.start_date || '').slice(0, 4)).filter(Boolean))].sort().reverse(), [races]);
   const year = yearSel === 'auto' ? (mode === 'results' ? heute.slice(0, 4) : '') : yearSel;
   const matchdays = c.matchdays || [];
-  const md = matchdays.find((m) => m.id === mdId);
+  // Ergebnisse: nur begonnene Spieltage, Kalender: nur noch nicht beendete; nur ein angezeigter Spieltag filtert
+  // (ein gemerkter, der nicht mehr passt, würde die Liste sonst unsichtbar leeren)
+  const mdChips = matchdays.filter((m) => (mode === 'calendar' ? m.ends_on >= heute : m.starts_on <= heute));
+  const md = mdChips.find((m) => m.id === mdId);
   const t = normName(term);
   const byMode = mode === 'calendar'
     ? races.filter((r) => (r.end_date || r.start_date) >= heute).sort((a, b) => (a.start_date > b.start_date ? 1 : -1))
@@ -79,8 +82,6 @@ function RaceList({ c, races }) {
   const countries = [...new Set([...base.map((r) => r.country), country].filter(Boolean))].sort();
   const list = base.filter((r) => !country || r.country === country);
 
-  // Ergebnisse: nur begonnene Spieltage, Kalender: nur noch nicht beendete
-  const mdChips = matchdays.filter((m) => (mode === 'calendar' ? m.ends_on >= heute : m.starts_on <= heute));
   return html`<section class="card">
     <div class="row between"><h2>Rennen</h2>
       <div class="seg small">
