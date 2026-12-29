@@ -32,28 +32,35 @@ export const windowStart = (c, md) => {
   return i > 0 ? c.matchdays[i - 1].deadline : null;
 };
 
+// Erster Spieltag der Liga: davor keine Wechsel-Runde, gleich nach dem Draft freie Phase (_first_matchday in der Datenbank)
+export const isFirstMatchday = (c, md) => c.matchdays[0]?.id === md.id;
+
 // Aktuelle Transferphase für den nächsten Spieltag
 export function transferPhase(c) {
   const md = c.nextMatchday;
   if (!md) return { md: null, phase: null };
-  const two = c.league.transfer_mode === 'waiver_free';
+  const first = isFirstMatchday(c, md);
+  const two = c.league.transfer_mode === 'waiver_free' && !first;   // Wechsel-Runde und danach freie Phase
   const wd = md.waiver_deadline || md.deadline;
-  const free = two && (md.waivers_done || new Date(wd) <= new Date());
-  return { md, two, wd, lock: md.deadline, phase: free ? 'free' : 'waiver' };
+  const free = first ? md.waivers_done : two && (md.waivers_done || new Date(wd) <= new Date());
+  return { md, two, first, wd, lock: md.deadline, phase: free ? 'free' : 'waiver' };
 }
 
 export function NextDeadline({ c, compact }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 60000); return () => clearInterval(t); }, []);
   if (c.league.status !== 'active') return null;
-  const { md, two, wd, lock, phase } = transferPhase(c);
+  const { md, two, first, wd, lock, phase } = transferPhase(c);
   const heute = today();
   const running = c.matchdays.find((m) => m.starts_on <= heute && m.ends_on >= heute);
   if (!md) return html`<section class="card deadline"><p class="muted small">Kein kommender Spieltag angelegt – Transfers und Aufstellung sind erst wieder möglich, wenn es einen nächsten Spieltag gibt.
     ${c.isAdmin ? html` <a href=${`#/league/${c.league.id}/admin`}>Jetzt anlegen →</a>` : ' Der Admin legt sie fest.'}</p></section>`;
   const lineup = c.league.scoring_mode === 'lineup';
   const next = two && phase === 'waiver' ? wd : lock;
-  const steps = two ? [
+  const steps = first ? [
+    ['Freie Phase', `bis ${fmtDeadline(lock)}`, `vor dem ersten Spieltag ohne ${SPORT.waiver}-Runde: freie ${SPORT.many} sofort holen und abgeben, wer zuerst kommt`, true],
+    ['Stichtag', `danach`, `Kader${lineup ? ' und Aufstellung' : ''} für ${md.name} sind fest`, false],
+  ] : two ? [
     [`${SPORT.waiver}-Runde`, `bis ${fmtDeadline(wd)}`, `Anträge stellen – ausgewertet in ${SPORT.waiver}-Reihenfolge`, phase === 'waiver'],
     ['Freie Phase', `bis ${fmtDeadline(lock)}`, `freie ${SPORT.many} sofort holen und abgeben, wer zuerst kommt`, phase === 'free'],
     ['Stichtag', `danach`, `Kader${lineup ? ' und Aufstellung' : ''} für ${md.name} sind fest`, false],
@@ -65,8 +72,8 @@ export function NextDeadline({ c, compact }) {
     <div class="deadline-head">
       <span class="deadline-icon" aria-hidden="true"><${Ico} name="clock" /></span>
       <div class="deadline-text">
-        <div class="muted small">${two && phase === 'free' ? 'Freie Phase läuft' : two ? `${SPORT.waiver}-Runde läuft` : 'Nächster Stichtag'} · für ${md.name} (${fmtDate(md.starts_on)} – ${fmtDate(md.ends_on)})</div>
-        <div class="deadline-time">${two && phase === 'waiver' ? `${SPORT.waiver} bis ` : two ? 'Frei bis ' : 'bis '}${fmtDeadline(next)}</div>
+        <div class="muted small">${phase === 'free' ? 'Freie Phase läuft' : two ? `${SPORT.waiver}-Runde läuft` : 'Nächster Stichtag'} · für ${md.name} (${fmtDate(md.starts_on)} – ${fmtDate(md.ends_on)})</div>
+        <div class="deadline-time">${two && phase === 'waiver' ? `${SPORT.waiver} bis ` : phase === 'free' ? 'Frei bis ' : 'bis '}${fmtDeadline(next)}</div>
       </div>
       <${Countdown} to=${next} />
     </div>

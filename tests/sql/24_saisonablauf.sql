@@ -45,6 +45,9 @@ create function pg_temp.has(m uuid, a text) returns boolean language sql as $$
 create function pg_temp.owner(a text) returns uuid language sql as $$
   select manager_id from roster_entries where league_id = test_support.league() and athlete_id = a and released_on is null $$;
 
+-- Ein schon gespielter Spieltag davor: die folgenden haben eine Wechsel-Runde (vor dem ersten gibt es keine, 26_erster_spieltag.sql)
+insert into matchdays (league_id, name, starts_on, ends_on, deadline, status, waivers_done, locked)
+values (league(), 'Spieltag 0', current_date - 20, current_date - 10, now() - interval '21 days', 'closed', true, true);
 -- Vor dem Draft: Fristen, die vor dem Draft liegen würden, rücken nach
 select login(1);
 insert into md select 1, upsert_matchday(league(), null, 'Spieltag 1', current_date + 1, current_date + 7,

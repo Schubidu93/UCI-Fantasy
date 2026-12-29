@@ -59,8 +59,8 @@ export function Matchdays({ c }) {
       <span class="md-no">${i + 1}</span>
       <span class="md-what"><strong>${m.name}</strong>
         <small>${fmtDate(m.starts_on)} – ${fmtDate(m.ends_on)}</small>
-        ${two && html`<small>${SPORT.waiver} bis ${fmtUntil(m.waiver_deadline || m.deadline)}</small>`}
-        <small>${two ? 'Freie Phase' : `${SPORT.waiver} & Aufstellung`} bis ${fmtUntil(m.deadline)}</small></span>
+        ${two && i > 0 && html`<small>${SPORT.waiver} bis ${fmtUntil(m.waiver_deadline || m.deadline)}</small>`}
+        <small>${i === 0 ? `Freie Phase (ohne ${SPORT.waiver}-Runde)` : two ? 'Freie Phase' : `${SPORT.waiver} & Aufstellung`} bis ${fmtUntil(m.deadline)}</small></span>
       <span class="md-actions">
         <span class="tag">${m.frozen ? 'eingefroren' : m.status === 'closed' ? 'abgeschlossen' : m.status === 'running' ? 'läuft' : locked(m) ? 'Frist vorbei' : 'geplant'}</span>
         ${!locked(m) && html`

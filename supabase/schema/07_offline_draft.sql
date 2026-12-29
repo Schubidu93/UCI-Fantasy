@@ -55,6 +55,7 @@ begin
     update draft_state set status = 'done' where league_id = p_league;
     perform _fit_deadlines(p_league, now());
     update leagues set status = 'active', last_waiver_run = now() where id = p_league;
+    perform _open_first_matchday(p_league);         -- vor dem ersten Spieltag gleich freie Phase
     perform _log(p_league, 'offline_import', jsonb_build_object('rows', jsonb_array_length(p_rows)));
   end if;
   drop table _imp;

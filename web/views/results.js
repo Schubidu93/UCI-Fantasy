@@ -62,7 +62,8 @@ function Schedule({ c, current }) {
       <span class="md-no">${i + 1}</span>
       <span class="md-what"><strong>${m.name}</strong>
         <small>${fmtDate(m.starts_on)} – ${fmtDate(m.ends_on)}</small>
-        ${c.league.transfer_mode === 'waiver_free'
+        ${i === 0 ? html`<small>frei bis ${fmtUntil(m.deadline)} (vor dem ersten Spieltag ohne ${SPORT.waiver}-Runde)</small>`
+          : c.league.transfer_mode === 'waiver_free'
           ? html`<small>${SPORT.waiver} bis ${fmtUntil(m.waiver_deadline || m.deadline)} · frei bis ${fmtUntil(m.deadline)}</small>`
           : html`<small>${SPORT.waiver}${c.league.scoring_mode === 'lineup' ? ' & Aufstellung' : ''} bis ${fmtUntil(m.deadline)}</small>`}</span>
       ${tag(m)}</li>`)}</ul>
