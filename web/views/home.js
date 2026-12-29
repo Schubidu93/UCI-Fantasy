@@ -57,12 +57,11 @@ export function Home({ session }) {
           <a class="card link" href=${`#/league/${m.leagues.id}`}>
             <span class="row between card-head"><span class="row league-title">${teams.data?.[m.leagues.id]
               && html`<${TeamBadge} c=${teams.data[m.leagues.id]} id=${m.id} name=${m.team_name} />`}<strong>${m.leagues.name}</strong></span>
-              <span class="row card-head-side">
-                ${m.leagues.admin_user === session.user.id && html`<span class="tag admin-tag" title="Du verwaltest diese Liga">Admin</span>`}
-                <${BellBadge} n=${unread.data?.[m.leagues.id] || 0} /></span></span>
+              <span class="row card-head-side"><${BellBadge} n=${unread.data?.[m.leagues.id] || 0} /></span></span>
             <span class="muted">${m.team_name} · ${genderLabel(m.leagues.gender)}</span>
             ${champs.data?.[m.leagues.id]?.champion && html`<span class="small">🏆 Meister: <strong>${champs.data[m.leagues.id].champion_team}</strong></span>`}
-            ${(([text, cls]) => html`<span class=${`tag ${cls}`}>${text}</span>`)(leagueStatus(m.leagues, (mds.data || []).filter((x) => x.league_id === m.leagues.id)))}
+            <span class="row card-tags">${(([text, cls]) => html`<span class=${`tag ${cls}`}>${text}</span>`)(leagueStatus(m.leagues, (mds.data || []).filter((x) => x.league_id === m.leagues.id)))}
+              ${m.leagues.admin_user === session.user.id && html`<span class="tag admin-tag" title="Du verwaltest diese Liga">Admin</span>`}</span>
             <span class="muted small">${fmtDate(m.leagues.season_start)} – ${fmtDate(m.leagues.season_end)}</span>
           </a></li>`)}</ul>`}
 

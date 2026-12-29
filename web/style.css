@@ -76,7 +76,7 @@ code { background: var(--surface-2); padding: 0 .3em; border-radius: 4px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); min-width: 0; }
 .card.link { display: flex; flex-direction: column; gap: 4px; color: var(--text); }
 .card.link:hover { border-color: var(--accent); }
-.cards { list-style: none; padding: 0; margin: 0 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.cards { list-style: none; padding: 0; margin: 0 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
 main.wrap > .cards, .stack > .cards { margin: 0; }
 
 label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
@@ -501,6 +501,10 @@ details.help li.chosen { background: var(--accent-soft); border-radius: 6px; pad
 .nowrap { white-space: nowrap; }
 .card-head { flex-wrap: nowrap; align-items: flex-start; }
 .card-head > strong { min-width: 0; overflow-wrap: anywhere; }
+/* Ligakarte: Name nimmt den Platz neben dem Logo, Glocke rechts; Admin steht bei den Hinweisen darunter */
+.card-head > .league-title { flex: 1; }
+.card-head .league-title strong { min-width: 0; overflow-wrap: anywhere; }
+.card-tags { gap: 6px; }
 .card-head-side { gap: 6px; flex: none; align-items: center; flex-wrap: nowrap; }
 .bell-badge { display: inline-block; padding: 2px; color: var(--muted); }
 .picker .list li { flex-wrap: nowrap; align-items: flex-start; }
