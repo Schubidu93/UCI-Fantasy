@@ -9,8 +9,8 @@ export const NAME_PLACEHOLDER = 'z. B. Tour de France';
 
 // Rennblöcke aus dem echten Kalender (inkl. vorläufiger Termine): die drei großen Rundfahrten sind je ein
 // eigener Spieltag, dazwischen Blöcke. Grenzen werden so verschoben, dass kein WorldTour-Rennen geteilt wird.
-const GT = [['Giro', /giro d.italia/i, 'Vor dem Giro'], ['Tour', /tour de france/i, 'Vor der Tour'],
-  ['Vuelta', /vuelta.*espa[ñn]a/i, 'Vor der Vuelta']];
+const GT = [['Giro', /giro d.italia/i, 'Giro-Vorbereitung'], ['Tour', /tour de france/i, 'Tour-Vorbereitung'],
+  ['Vuelta', /vuelta.*espa[ñn]a/i, 'Vuelta-Vorbereitung']];
 async function calendarProposal(league) {
   const races = await all(() => sb.from('competitions').select('name,category,start_date,end_date')
     .eq('gender', league.gender).lte('start_date', league.season_end).gte('end_date', league.season_start)

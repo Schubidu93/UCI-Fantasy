@@ -381,8 +381,11 @@ describe("Abläufe per Klick (iPhone)", () => {
     const logo = async () => (await sql<{ logo: string | null }>(
       "select m.logo from managers m join auth.users u on u.id = m.user_id where m.league_id = $1 and u.email like 'alice%'", [L]))[0]?.logo;
     await open(`/league/${L}/more`);
-    await page.locator(".menu-item", { hasText: "Teamname und Logo" }).click();   // Mehr → gleich aufgeklappt
+    await page.locator(".menu-item", { hasText: "Teamname und Logo" }).click();   // Mehr → eigene Seite
     await expect.poll(() => page.locator(".logo-grid button").count()).toBeGreaterThan(5);
+    await page.waitForTimeout(1500);   // nachladende Inhalte dürfen nichts verschieben (Laptop: sprang zurück zur Aufstellung)
+    expect(await page.locator(".logo-grid").isVisible() && await page.locator(".logo-grid").evaluate((e) => e.getBoundingClientRect().top < innerHeight)).toBe(true);
+    expect(await page.locator(".lineup").count()).toBe(0);
     await page.locator(".logo-grid button[aria-label=blitz]").click();
     await expect.poll(logo).toMatch(/^sym:blitz:\d+$/);
     await page.locator(".logo-colors button[aria-label='Farbe 4']").click();
