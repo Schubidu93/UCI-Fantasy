@@ -41,7 +41,9 @@
   `_sport_tick()` (Datenabruf-Zeiten), `_draft_open_slots()`/`_draft_fits()` (Snake-Draft: automatischer Pick füllt offene Positionen;
   vorher gilt die Vormerkliste `draft_queue`, `set_draft_queue`), `_league_lang()` (Sprache der Push-Texte je Liga), ggf. Positionen/Gruppen.
   Fristen nie vor dem Draft: `_fit_deadlines` (`08_spieltage.sql`) schiebt Waiver-Runde/Stichtag offener Spieltage hinter den Draft (+1/+2 Tage) –
-  bei Spieltag anlegen, Draft-Termin, Draft-Ende und im Zeitplaner, solange die Liga im Aufbau ist. Ganzer Saisonablauf mit Prüfungen: `tests/sql/24_saisonablauf.sql`. Draft-Uhr ohne offene App: `_draft_clock()` (`17_zeitplaner.sql`, pg_cron alle 10 Sekunden).
+  bei Spieltag anlegen, Draft-Termin, Draft-Ende und im Zeitplaner, solange die Liga im Aufbau ist.
+  Vor dem ersten Spieltag keine Wechsel-/Waiver-Runde (ausdrücklicher Wunsch des Nutzers): beim Draft-Ende setzt `_open_first_matchday` (`12_waiver.sql`)
+  die freie Phase, `_first_matchday`/`_free_phase` prüfen sie, in der App `isFirstMatchday` (`views/deadline.js`); Test `tests/sql/26_erster_spieltag.sql`. Ganzer Saisonablauf mit Prüfungen: `tests/sql/24_saisonablauf.sql`. Draft-Uhr ohne offene App: `_draft_clock()` (`17_zeitplaner.sql`, pg_cron alle 10 Sekunden).
   Erinnerung 24 Stunden vor Waiver-Runde und Stichtag: `remind_deadlines()` (`14_stichtage.sql`, aus `scheduler_tick`).
   Hinfällige Tauschangebote/Anträge beendet `_check_offers()` (`13_tausch.sql`, gleiche Prüfung wie bei der Ausführung: `_trade_problem`/`_claim_valid`)
   sofort mit Push – nach jeder Kaderänderung und im Zeitplaner; unbeantwortete Tauschangebote verfallen dort nach 14 Tagen.

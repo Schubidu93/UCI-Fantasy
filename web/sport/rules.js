@@ -37,7 +37,7 @@ export function Rules({ c }) {
         ${row('Draft', DRAFT[l.draft_mode] + (auction ? ` · ${l.draft_order === 'ranking' ? 'nach UCI-Rang' : 'reihum nominieren'}` : ''))}
         ${l.draft_mode !== 'offline' && row(l.draft_mode === 'snake' ? 'Zeit pro Pick' : l.draft_mode === 'blind' ? 'Zeit pro Fahrer' : 'Zeit pro Gebot', `${l.bid_seconds} Sekunden`)}
         ${draftCosts(l) ? row('Budget', `${l.budget} Punkte pro Manager`) : l.waiver_mode === 'faab' && row('FAAB-Budget', `${l.budget} Punkte für Waiver-Gebote`)}
-        ${row('Transfers', two ? 'Waiver-Runde, dann freie Phase' : 'nur Waiver')}
+        ${row('Transfers', two ? 'ab dem 2. Spieltag Waiver-Runde, dann freie Phase' : 'ab dem 2. Spieltag nur Waiver')}
         ${row('Waiver', l.waiver_mode === 'faab' ? 'FAAB (verdeckt bieten)' : 'Priorität (Letzter zuerst)')}
         ${l.keeper_count > 0 && row('Keeper', `bis ${l.keeper_count}, Preis Vorjahr + ${l.keeper_surcharge}`)}
       </tbody></table>
@@ -86,6 +86,7 @@ export function Rules({ c }) {
       <p class="muted small">Spieltage legt der Admin als Zeiträume fest (z. B. Klassiker, Giro, Tour, Vuelta); alle stehen unter Liga → Spieltage.</p>
       <h4 class="rule-sub">Ablauf vor jedem Spieltag</h4>
       <table class="tbl rule-tbl"><tbody>
+        ${row('Erster Spieltag', 'Keine Waiver-Runde: gleich nach dem Draft freie Fahrer sofort holen und abgeben – wer zuerst kommt.')}
         ${two ? html`
           ${row('Waiver-Runde', 'bis eine Woche vor Spieltagstart (bei kurzen Spieltagen bis zur Hälfte des vorigen), dann Auswertung.')}
           ${row('Freie Phase', 'danach bis zum Stichtag: freie Fahrer sofort holen und abgeben – wer zuerst kommt.')}

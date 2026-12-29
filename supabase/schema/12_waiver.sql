@@ -103,6 +103,27 @@ begin
    where manager_id = c.manager_id and status = 'pending' and c.drop_athlete is not null and drop_athlete = c.drop_athlete;
 end $$;
 
+-- Erster Spieltag der Liga: davor gibt es keine Wechsel-Runde (die Kader kommen gerade erst aus dem Draft) –
+-- freie Athleten sind gleich nach dem Draft frei zu holen, in jeder Liga. Ab dem zweiten Spieltag gilt der Transfermodus.
+create or replace function _first_matchday(p_md uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select not exists (select 1 from matchdays a join matchdays b on b.league_id = a.league_id and b.starts_on < a.starts_on
+                      where a.id = p_md) $$;
+
+-- Freie Phase für diesen Spieltag? (Wechsel-Runde vorbei und Liga mit freier Phase, oder erster Spieltag)
+create or replace function _free_phase(l leagues, md matchdays) returns boolean
+language sql stable security definer set search_path = public as $$
+  select md.waivers_done and (l.transfer_mode = 'waiver_free' or _first_matchday(md.id)) $$;
+
+-- Beim Draft-Ende: Wechsel-Runde des ersten Spieltags entfällt, die freie Phase beginnt sofort
+create or replace function _open_first_matchday(p_league uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update matchdays m set waiver_deadline = now(), waivers_done = true
+   where m.league_id = p_league and not m.locked and not m.waivers_done and m.deadline > now() and _first_matchday(m.id)
+     and not exists (select 1 from waiver_claims c where c.league_id = p_league and c.status = 'pending');
+end $$;
+
 -- Phase für den nächsten Spieltag: 'waiver' (Anträge sammeln), 'free' (sofort tauschen), null (kein Spieltag)
 create or replace function transfer_phase(p_league uuid) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -112,7 +133,7 @@ begin
   select * into md from matchdays where league_id = p_league and deadline > now() order by deadline limit 1;
   if not found then return jsonb_build_object('phase', null); end if;
   return jsonb_build_object('matchday', md.id,
-    'phase', case when l.transfer_mode = 'waiver_free' and md.waivers_done then 'free' else 'waiver' end,
+    'phase', case when _free_phase(l, md) then 'free' else 'waiver' end,
     'waiver_deadline', coalesce(md.waiver_deadline, md.deadline), 'deadline', md.deadline);
 end $$;
 
@@ -124,9 +145,10 @@ begin
   v_me := _require_member(p_league);
   perform process_due(p_league);
   select * into l from leagues where id = p_league;
-  if l.transfer_mode <> 'waiver_free' or l.status <> 'active' then raise exception 'In dieser Liga gibt es keine freie Phase.'; end if;
+  if l.status <> 'active' then raise exception 'In dieser Liga gibt es keine freie Phase.'; end if;
   select * into md from matchdays where league_id = p_league and deadline > now() order by deadline limit 1;
-  if not found or not md.waivers_done then raise exception 'Die freie Phase beginnt erst nach der %-Runde.', _word('waiver'); end if;
+  if found and l.transfer_mode <> 'waiver_free' and not _first_matchday(md.id) then raise exception 'In dieser Liga gibt es keine freie Phase.'; end if;
+  if not found or not _free_phase(l, md) then raise exception 'Die freie Phase beginnt erst nach der %-Runde.', _word('waiver'); end if;
   if p_drop is null then
     if _open_slots(v_me) <= 0 then raise exception 'Dein Kader ist voll – bitte einen % zum Abgeben wählen.', _word('oneAcc'); end if;
   else
@@ -234,3 +256,6 @@ begin
     'free', v_owner is null and _athlete_free(p_league, p_athlete, 'infinity'),
     'phase', transfer_phase(p_league) ->> 'phase');
 end $$;
+
+-- Laufende Ligen: Wechsel-Runde vor dem ersten Spieltag entfällt auch dort (ohne offene Anträge; einmalig, wiederholbar)
+select _open_first_matchday(id) from leagues where status = 'active';

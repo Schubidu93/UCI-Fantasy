@@ -18,6 +18,7 @@ begin
      where league_id = p_league;
     perform _fit_deadlines(p_league, now());     -- Fristen, die schon vor dem Draft-Ende lagen, rücken nach
     update leagues set status = 'active', last_waiver_run = now() where id = p_league;
+    perform _open_first_matchday(p_league);         -- vor dem ersten Spieltag gleich freie Phase
     perform _notify(m.id, '🏁 Draft beendet!', l.name || ': Dein Draft-Report mit Note ist da.', '#/league/' || p_league || '/draft')
        from managers m where m.league_id = p_league;
     return;

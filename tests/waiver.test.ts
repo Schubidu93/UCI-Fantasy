@@ -82,8 +82,10 @@ describe("Waiver", () => {
     await expect(db.query("select free_move($1, 'r-6', 'r-4')", [L.id])).rejects.toThrow(/schon vergeben/);
   });
 
-  it("nur reine Waiver-Liga: keine freie Phase", async () => {
+  it("nur reine Waiver-Liga: keine freie Phase (ab dem zweiten Spieltag; vor dem ersten gibt es keine Waiver-Runde)", async () => {
     const L = await league({ transfer_mode: "waiver" });
+    await db.query(`insert into matchdays (league_id, name, starts_on, ends_on, deadline, status, waivers_done, locked)
+      values ($1, 'Spieltag 0', current_date - 20, current_date - 10, now() - interval '21 days', 'closed', true, true)`, [L.id]);
     await runWaivers(L.md);
     expect((await db.one("select transfer_phase($1) p", [L.id])).p.phase).toBe("waiver");
     await expect(db.query("select free_move($1, 'r-6', 'r-2')", [L.id])).rejects.toThrow(/keine freie Phase/);
