@@ -1,6 +1,6 @@
 // Reiter Team: Kader (eigener und fremde), Aufstellung, laufender Spieltag, Teamname und Logo, Tausch-Seite.
 // Kaderregeln und Tausch prüft die Datenbank (propose_trade, respond_trade …).
-import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
+import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { FixedSlot, Lineup, loadFixedLineup } from '../sport/lineup.js';
 
 import { NextDeadline } from './deadline.js';
@@ -21,6 +21,10 @@ export function Team({ c, sub, sub2 }) {
   const running = [...c.matchdays].reverse().find((x) => new Date(x.deadline) <= new Date() && x.ends_on >= heute);
   const [view, setView] = useState('now');
   const showNow = running && view === 'now';
+  // Mehr → „Teamname und Logo“ (#/league/<id>/team/logo): eigene Seite, damit nachladender Kader nichts verschiebt
+  if (sub === 'logo' && c.me) {
+    return html`<div class="stack"><a class="back-link" href=${`#/league/${c.league.id}/more`}>‹ Mehr</a><${TeamName} c=${c} page /></div>`;
+  }
 
   return html`<div class="stack">
     ${isMe && html`<${NextDeadline} c=${c} compact />`}
@@ -38,7 +42,7 @@ export function Team({ c, sub, sub2 }) {
     ${!showNow && isMe && c.league.scoring_mode === 'lineup' && html`<${Lineup} c=${c} />`}
     ${!showNow && isMe && c.league.scoring_mode !== 'lineup' && html`<p class="muted small">In dieser Liga zählen alle ${SPORT.many} im Kader – eine Aufstellung gibt es nicht (Einstellung „Gesamtkader zählt“).</p>`}
     ${m && html`<${ManagerProfile} c=${c} managerId=${mid} key=${mid} />`}
-    ${isMe && html`<${TeamName} c=${c} open=${sub === 'logo'} />`}
+    ${isMe && html`<${TeamName} c=${c} />`}
     ${isMe && !c.isAdmin && html`<${LeaveLeague} c=${c} />`}
   </div>`;
 }
@@ -133,17 +137,16 @@ function MatchdayRoster({ c, managerId, md, points }) {
   </section>`;
 }
 
-// open: aus Mehr → „Teamname und Logo“ (#/league/<id>/team/logo) gleich aufgeklappt und sichtbar
-function TeamName({ c, open }) {
+// page: eigene Seite (aus Mehr), sonst zum Aufklappen unten auf der Team-Seite
+function TeamName({ c, page }) {
   const [name, setName] = useState(c.me.team_name);
   const a = useAction();
-  const ref = useRef(null);
-  useEffect(() => { if (open && ref.current) { ref.current.open = true; ref.current.scrollIntoView({ block: 'start' }); } }, [open]);
-  return html`<details class="card" ref=${ref}><summary>Teamname und Logo ändern</summary>
-    <form class="row" onSubmit=${(e) => { e.preventDefault(); a.run(async () => { await rpc('set_team_name', { p_league: c.league.id, p_team_name: name }); c.reload(); }, 'Gespeichert.'); }}>
+  const body = html`<form class="row" onSubmit=${(e) => { e.preventDefault(); a.run(async () => { await rpc('set_team_name', { p_league: c.league.id, p_team_name: name }); c.reload(); }, 'Gespeichert.'); }}>
       <input aria-label="Teamname" value=${name} onInput=${(e) => setName(e.target.value)} /><button disabled=${a.busy}>Speichern</button>
     </form><${Msg} msg=${a.msg} />
-    <${LogoPicker} c=${c} /></details>`;
+    <${LogoPicker} c=${c} />`;
+  return page ? html`<section class="card stack"><h2>Teamname und Logo</h2>${body}</section>`
+    : html`<details class="card"><summary>Teamname und Logo ändern</summary>${body}</details>`;
 }
 
 // Logo wählen: Kürzel oder Symbol in einer Farbe, oder ein eigenes Bild (sehen alle in der Liga); jede Wahl wird sofort gespeichert
