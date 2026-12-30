@@ -7,6 +7,7 @@
 const DICT = {};   // Sprache → { entries: [[Schlüssel, Übersetzung]], exact: Map, templates: [{ re, chunk, out, size }], patterns: [[RegExp, Ersatz]], cache: Map }
 let LANG = 'de';
 let observer = null;
+const SENTENCE = /(?<=[.!?…]) (?=[A-ZÄÖÜ„(])/;   // Grenze zwischen aneinandergehängten Sätzen
 const squash = (s) => s.replace(/\s+/g, ' ').trim();
 const escRe = (s) => s.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
 // Leerraum am Rand eines festen Stücks darf neben eingesetzten Werten fehlen (htm entfernt dort Zeilenumbrüche) – aber nur an einer
@@ -39,8 +40,9 @@ function lookup(d, key, language) {
     for (const t of d.templates) {
       if (!key.includes(t.chunk)) continue;
       const m = t.re.exec(key);
-      // kurze, allgemeine Vorlagen („{} ab {}“) nicht auf lange Sätze anwenden
-      if (!m || (t.size < 12 && m.slice(1).join('').length > 40)) continue;
+      // kurze, allgemeine Vorlagen („{} ab {}“) nicht auf lange Sätze anwenden; ein eingesetzter Wert reicht nie über ein
+      // Satzende hinaus (sonst verschluckt „… Platz {} von {}.“ im Draft-Report die folgenden Sätze samt ihrem Schlusspunkt)
+      if (!m || (t.size < 12 && m.slice(1).join('').length > 40) || m.slice(1).some((v) => SENTENCE.test(v))) continue;
       const vals = m.slice(1).map((v) => translate(v, language));
       out = typeof t.out === 'function' ? t.out(...vals) : t.out.replace(/\{(\d)\}/g, (_, i) => vals[i]);
       break;
@@ -70,7 +72,7 @@ function translateUncached(s, language, split, d) {
   let out = lookup(d, key, language);
   if (out == null && split) {
     // aneinandergehängte Sätze (z. B. Draft-Report): jeweils die längste Satzfolge, die im Wörterbuch steht
-    const sentences = key.split(/(?<=[.!?…]) (?=[A-ZÄÖÜ„(])/);
+    const sentences = key.split(SENTENCE);
     if (sentences.length > 1) {
       const t = [];
       for (let i = 0; i < sentences.length; ) {
