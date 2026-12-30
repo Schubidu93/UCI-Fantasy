@@ -119,8 +119,8 @@ function RaceList({ c, races }) {
 
 function RaceDetail({ c, slug, initialEvent }) {
   const data = useLoad(async () => {
-    const [race] = await q(sb.from('competitions').select('*').eq('id', slug));
-    const events = await q(sb.from('race_events').select('*').eq('competition_id', slug).order('stage_no').order('id'));
+    const [[race], events] = await Promise.all([q(sb.from('competitions').select('*').eq('id', slug)),   // gleichzeitig
+      q(sb.from('race_events').select('*').eq('competition_id', slug).order('stage_no').order('id'))]);
     // Rennen ohne Elite-Ergebnisliste (z. B. U23): nur die UCI-Punkte, die Elite-Fahrer dort geholt haben
     const points = events.length ? [] : await q(sb.from('results').select('athlete_id,label,result_date,rank,points')
       .eq('competition_id', slug).order('points', { ascending: false }).limit(300));
