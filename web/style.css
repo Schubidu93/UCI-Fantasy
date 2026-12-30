@@ -226,6 +226,7 @@ button.linkish:hover, button.linkish:focus-visible { color: var(--accent); text-
 .list li.clickable { cursor: pointer; }
 .list li.clickable:hover { background: var(--surface-2); }
 .modal-body { display: flex; flex-direction: column; gap: 12px; }
+.modal.loading { min-height: min(560px, 78vh); }   /* beim Laden schon fast in voller Höhe: das Fenster wächst danach nicht ruckartig */
 @media (max-width: 720px) { .modal-back { padding: 12px 8px calc(12px + env(safe-area-inset-bottom)); } }
 .card.link .tag { align-self: flex-start; }
 
@@ -680,3 +681,22 @@ details.cta-btn[open] > summary { background: var(--accent-soft); color: var(--a
 .top-val { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
 .one-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pts-right > span:first-child { min-width: 0; }
+
+/* Übergänge: Fenster gleiten von unten herein, Inhalt blendet weich ein, Platzhalter beim Laden (Loading in lib.js) */
+.modal-back { animation: back-in .2s ease-out; }
+.modal { animation: sheet-in .28s cubic-bezier(.2, .8, .2, 1); }
+.card:not(.modal), details[open] > :not(summary) { animation: rise .22s ease-out; }
+@keyframes back-in { from { background: rgba(0,0,0,0); } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(28px) scale(.98); } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+.skeleton { display: flex; flex-direction: column; gap: 12px; padding: 6px 0; opacity: 0; animation: show .3s ease .25s forwards; }
+.skeleton span, .skeleton-line { display: block; height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
+.skeleton span:nth-child(3n+1) { width: 92%; } .skeleton span:nth-child(3n+2) { width: 68%; } .skeleton span:nth-child(3n) { width: 80%; }
+.skeleton-line { width: 60%; height: 1em; margin: .1em 0; }
+@keyframes show { to { opacity: 1; } }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .modal-back, .modal, .card, details[open] > :not(summary), .skeleton span, .skeleton-line { animation: none; }
+  .skeleton { animation: none; opacity: 1; }
+}

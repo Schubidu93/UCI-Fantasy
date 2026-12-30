@@ -1,7 +1,7 @@
 // Glocke mit den Mitteilungen des Nutzers in der geöffneten Liga (dieselben wie die Push-Nachrichten, auch ohne eingeschaltete
 // Push-Nachrichten), die letzten 60 Tage. Öffnen markiert sie als gelesen; Antippen einer Mitteilung öffnet ihr Ziel in der App.
 import { html, useEffect, useState } from '../vendor/preact-htm.js';
-import { fmtDateTime, q, rpc, sb } from '../lib.js';
+import { fmtDateTime, Loading, q, rpc, sb } from '../lib.js';
 
 const load = (league) => q(sb.from('notifications').select('id, title, body, url, created_at, read_at')
   .eq('league_id', league).order('created_at', { ascending: false }).limit(50));
@@ -54,7 +54,7 @@ export function Bell({ league }) {
           <div class="modal-title"><h2>Mitteilungen</h2><div class="muted small">Diese Liga · die letzten 60 Tage</div></div>
           <button class="ghost small" onClick=${close} aria-label="Schließen">✕</button>
         </div>
-        ${error ? html`<p class="note err">${error}</p>` : !items ? html`<p class="muted">Lädt …</p>`
+        ${error ? html`<p class="note err">${error}</p>` : !items ? html`<${Loading} />`
           : items.length === 0 ? html`<p class="muted">Noch keine Mitteilungen.</p>`
           : html`<ul class="list inbox">${items.map((n) => html`<li key=${n.id} class=${`${n.url ? 'clickable' : ''} ${n.read_at ? '' : 'unread'}`}
               onClick=${() => go(n)}>

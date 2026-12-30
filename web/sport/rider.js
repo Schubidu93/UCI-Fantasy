@@ -1,7 +1,7 @@
 // Fahrer-Fenster: Stammdaten und alle Ergebnisse (Rang, Zeit, UCI-Punkte) – Klick springt ins Rennen
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { describeEvent } from './races.js';
-import { all, flag, fmtPts, q, sb, teamName } from '../lib.js';
+import { all, flag, fmtPts, Loading, q, sb, teamName } from '../lib.js';
 import { DraftActions } from '../views/draftactions.js';
 import { OwnerLine } from '../views/owner.js';
 import { StatTiles } from '../views/ui.js';
@@ -116,10 +116,10 @@ export function RiderModal() {
 
   if (!slug) return null;
   return html`<div class="modal-back" onClick=${() => setSlug(null)}>
-    <div class="modal card" role="dialog" aria-modal="true" aria-label="Fahrer" onClick=${(e) => e.stopPropagation()}>
+    <div class=${`modal card${data ? '' : ' loading'}`} role="dialog" aria-modal="true" aria-label="Fahrer" onClick=${(e) => e.stopPropagation()}>
       <div class="modal-head">
         <div class="modal-title">
-          <h2>${r?.nation ? `${flag(r.nation)} ` : ''}${r?.name || '…'}</h2>
+          <h2>${r?.nation ? `${flag(r.nation)} ` : ''}${r?.name || html`<span class="skeleton-line"></span>`}</h2>
           ${r && html`<div class="muted small">${[r.nation && r.nation.trim(),
             r.birth_date && `${r.birth_date.slice(0, 4)} (${Math.floor((Date.now() - new Date(r.birth_date)) / 31557600000)} J.)`,
             teamName(r.team)].filter(Boolean).join(' · ')}</div>`}
@@ -130,7 +130,7 @@ export function RiderModal() {
         </div>
         <button class="ghost small" onClick=${() => setSlug(null)} aria-label="Schließen">✕</button>
       </div>
-      ${error ? html`<p class="note err">${error}</p>` : !data ? html`<p class="muted">Lädt …</p>` : html`
+      ${error ? html`<p class="note err">${error}</p>` : !data ? html`<${Loading} lines=${8} />` : html`
         <h3 class="res-title">Ergebnisse</h3>
         <div class="md-tabs" role="group" aria-label="Jahr und Sortierung">${years.length > 1 && years.map((yy) =>
           html`<button type="button" key=${yy} class=${yy === y ? 'on' : ''} onClick=${() => setYear(yy)}>${yy}</button>`)}
