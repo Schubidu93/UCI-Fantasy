@@ -106,6 +106,8 @@ export function RiderModal() {
     if (!g) groups.push(g = { slug: x.ev.competition_id, race: x.race, rows: [], sum: 0 });
     g.rows.push(x); g.sum += Number(x.points) || 0;
   }
+  // Rundfahrten: die Gesamtwertung (GC) immer ganz oben, darunter die Tage neueste zuerst
+  for (const g of groups) g.rows.sort((a, b) => (label(b) === 'GC') - (label(a) === 'GC'));
   // Beste Ergebnisse: jedes einzelne Ergebnis mit Punkten, absteigend
   const best = withPoints.filter((x) => yearOf(x) === y)
     .sort((a, b) => Number(b.points) - Number(a.points) || (b.ev.event_date || '').localeCompare(a.ev.event_date || ''));
