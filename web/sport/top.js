@@ -31,8 +31,17 @@ export function TopResults({ c }) {
   const win = wt.data ? recentWindow(wt.data.map((r) => r.start_date), heute) : 30;
   const [periodRaw, setPeriodRaw] = useState(saved.period || (running ? `md:${running.id}` : ''));
   const ready = !!periodRaw || !!wt.data || !!wt.error;
-  const period = !periodRaw || (periodRaw.startsWith('md:') && !started.some((m) => `md:${m.id}` === periodRaw)) ? String(win) : periodRaw;
-  const periods = win > 30 ? [...PERIODS.slice(0, 2), [String(win), `Letzte ${win} Tage`], ...PERIODS.slice(2)] : PERIODS;
+  // Zeiträume ohne ein einziges Ergebnis mit Punkten (z. B. 7 Tage im Winter) bekommen keinen Knopf
+  const filled = useLoad(() => Promise.all(['7', '30', 'year'].map((k) => {
+    const [x, y] = range(k, '', '', []);
+    return rpc('top_results', { p_gender: c.league.gender, p_from: x, p_to: y, p_limit: 1, p_league: c.league.id, p_manager: null })
+      .then((r) => [k, (r || []).length > 0]);
+  })).then(Object.fromEntries), [c.league.id, c.league.gender]);
+  const periods = (win > 30 ? [...PERIODS.slice(0, 2), [String(win), `Letzte ${win} Tage`], ...PERIODS.slice(2)] : PERIODS)
+    .filter(([k]) => filled.data?.[k] !== false || k === String(win));
+  const shown = (k) => periods.some(([x]) => x === k);
+  const period = !periodRaw || (periodRaw.startsWith('md:') ? !started.some((m) => `md:${m.id}` === periodRaw) : !shown(periodRaw))
+    ? String(win) : periodRaw;
   const [from, setFromRaw] = useState(saved.from);
   const [to, setToRaw] = useState(saved.to);
   const [teamRaw, setTeamRaw] = useState(saved.team);
