@@ -1,9 +1,12 @@
-// Top-Ergebnisse: einzelne Ergebnisse mit den meisten Punkten in einem Zeitraum (Standard: laufender Spieltag, sonst letzte 30 Tage);
+// Top-Ergebnisse: einzelne Ergebnisse mit den meisten Punkten in einem Zeitraum (Standard: laufender Spieltag, sonst so viele Tage,
+// dass die letzten zwei WorldTour-Rennen drin sind – mindestens 30, sonst eine runde Zahl wie 60 oder 90, siehe recentWindow);
 // Filter: freie bzw. vergebene Fahrer, ab dem ersten Spieltag auch nur die Ergebnisse, die einem Team der Liga Punkte gebracht haben
 import { html, useState } from '../vendor/preact-htm.js';
 import { FilterBar } from '../views/ui.js';
-import { daysAgo, flag, fmtDate, fmtPts, Loading, openRider, rpc, today, useLoad, useResultOwners } from '../lib.js';
+import { daysAgo, flag, fmtDate, fmtPts, Loading, openRider, q, rpc, sb, today, useLoad, useResultOwners } from '../lib.js';
 import { labelText } from './index.js';
+import { WT } from './races.js';
+import { recentWindow } from './periods.js';
 
 const PERIODS = [['7', 'Letzte 7 Tage'], ['30', 'Letzte 30 Tage'], ['year', 'Dieses Jahr'], ['custom', 'Eigener Zeitraum']];
 function range(period, from, to, matchdays) {
@@ -22,8 +25,14 @@ export function TopResults({ c }) {
   const heute = today();
   const started = (c.matchdays || []).filter((m) => m.starts_on <= heute);
   const running = started.find((m) => m.ends_on >= heute);
-  const [periodRaw, setPeriodRaw] = useState(saved.period || (running ? `md:${running.id}` : '30'));
-  const period = periodRaw.startsWith('md:') && !started.some((m) => `md:${m.id}` === periodRaw) ? '30' : periodRaw;
+  // die letzten zwei WorldTour-Rennen (Start) für den Standard-Zeitraum
+  const wt = useLoad(() => q(sb.from('competitions').select('start_date').eq('gender', c.league.gender).in('category', WT)
+    .not('dataride_id', 'is', null).lte('start_date', heute).order('start_date', { ascending: false }).limit(2)), [c.league.gender]);
+  const win = wt.data ? recentWindow(wt.data.map((r) => r.start_date), heute) : 30;
+  const [periodRaw, setPeriodRaw] = useState(saved.period || (running ? `md:${running.id}` : ''));
+  const ready = !!periodRaw || !!wt.data || !!wt.error;
+  const period = !periodRaw || (periodRaw.startsWith('md:') && !started.some((m) => `md:${m.id}` === periodRaw)) ? String(win) : periodRaw;
+  const periods = win > 30 ? [...PERIODS.slice(0, 2), [String(win), `Letzte ${win} Tage`], ...PERIODS.slice(2)] : PERIODS;
   const [from, setFromRaw] = useState(saved.from);
   const [to, setToRaw] = useState(saved.to);
   const [teamRaw, setTeamRaw] = useState(saved.team);
@@ -33,8 +42,8 @@ export function TopResults({ c }) {
   const team = started.length && c.managers.some((m) => m.id === teamRaw) ? teamRaw : '';
   const who = ['free', 'taken'].includes(teamRaw) ? teamRaw : '';
   const [a, b] = range(period, from, to, started);
-  const list = useLoad(() => rpc('top_results', { p_gender: c.league.gender, p_from: a, p_to: b, p_limit: 300,
-    p_league: c.league.id, p_manager: team || null }), [c.league.id, c.league.gender, a, b, team]);
+  const list = useLoad(() => (ready ? rpc('top_results', { p_gender: c.league.gender, p_from: a, p_to: b, p_limit: 300,
+    p_league: c.league.id, p_manager: team || null }) : Promise.resolve(null)), [c.league.id, c.league.gender, a, b, team, ready]);
   const rows = (list.data || []).filter((r) => !who || (who === 'free') === !c.owner[r.athlete_id]).slice(0, 100);
   const counted = useResultOwners(c, rows.map((r) => r.competition_id));   // Team, für das ein Ergebnis gezählt hat
 
@@ -43,7 +52,7 @@ export function TopResults({ c }) {
     <p class="muted small">Die einzelnen Ergebnisse mit den meisten Punkten.${team ? ' Nur Ergebnisse, die diesem Team in der Liga Punkte gebracht haben.' : ''}</p>
     <${FilterBar} count=${[team || who].filter(Boolean).length} onReset=${() => { setTeam(''); }}
       chips=${[...[...started].reverse().map((m) => ({ key: m.id, label: m.name, on: period === `md:${m.id}`, onClick: () => setPeriod(`md:${m.id}`) })),
-        ...PERIODS.map(([k, l]) => ({ key: k, label: l, on: period === k, onClick: () => setPeriod(k) }))]}>
+        ...periods.map(([k, l]) => ({ key: k, label: l, on: period === k, onClick: () => setPeriod(k) }))]}>
       <select value=${team || who} onChange=${(e) => setTeam(e.target.value)} aria-label="Team">
         <option value="">Alle Fahrer</option><option value="free">Freie Fahrer</option><option value="taken">In einem Kader</option>
         ${started.length > 0 && html`<optgroup label="Gezählt für">${c.managers.map((m) => html`<option value=${m.id}>${m.team_name}</option>`)}</optgroup>`}</select>

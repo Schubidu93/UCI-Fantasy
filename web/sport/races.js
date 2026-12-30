@@ -6,7 +6,7 @@ import { FilterBar } from '../views/ui.js';
 import { byPlace, resultText } from './times.js';
 
 // Standard: WorldTour (Männer/Frauen), WM, EM
-const WT = ['1.UWT', '2.UWT', '1.WWT', '2.WWT'];
+export const WT = ['1.UWT', '2.UWT', '1.WWT', '2.WWT'];
 const isChampionship = (r) => r.category === 'CM' || (r.category === 'CC' && /europ/i.test(r.name));
 const isDefault = (r) => WT.includes(r.category) || isChampionship(r);
 
