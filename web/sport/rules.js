@@ -134,7 +134,7 @@ export function Rules({ c }) {
         ${row('Ergebnislisten', 'WorldTour, ProSeries und WM vollständig; sonst Top 25 und alle Plätze mit Punkten.')}
         ${row('Fahrer', 'täglich 6 Uhr: alle mit UCI-Punkten (Rang, Team, Nation); neue sind automatisch frei.')}
         ${row('Abgleich', 'mit der UCI-Weltrangliste; Punkte aus Mannschaftswertungen (z. B. Mixed-Staffel der WM) werden nachgetragen.')}
-        ${row('Kalender', 'mit dem Ergebnisabruf, inkl. nächster Saison; noch nicht in DataRide stehende Rennen als „vorläufig“.')}
+        ${row('Kalender', 'täglich mit dem Ergebnisabruf aus dem UCI-Wettkampfverzeichnis, inkl. nächster Saison: neue Rennen kommen dazu, verschobene oder gestrichene werden übernommen.')}
         ${row('„Punkte 2026“', 'alle Rennen vom 1.1. bis 31.12.2026; die Weltrangliste (52 Wochen) steht getrennt.')}
       </tbody></table>
       <p class="muted small">Bei falschen Daten kann der Admin Punkte korrigieren – jede Korrektur wird protokolliert.</p>
