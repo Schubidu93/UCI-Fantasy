@@ -172,8 +172,10 @@ export function useAction() {
 export const Msg = ({ msg }) =>
   msg ? html`<p class=${msg.ok ? 'note ok' : 'note err'} role="status">${msg.text}</p>` : null;
 
-export const Loading = ({ error }) =>
-  error ? html`<p class="note err">${error}</p>` : html`<p class="muted">Lädt …</p>`;
+// Beim Laden graue Platzhalter-Balken statt Text; sie erscheinen erst nach kurzer Pause (style.css), damit schnelle Antworten nicht aufblitzen
+export const Loading = ({ error, lines = 3 }) =>
+  error ? html`<p class="note err">${error}</p>`
+    : html`<div class="skeleton" role="status" aria-label="Lädt …">${Array.from({ length: lines }, (_, i) => html`<span key=${i}></span>`)}</div>`;
 
 // Profil einer Person öffnen (Ergebnisse und Punkte der Saison), siehe sport/rider.js
 /** Rückfrage mit OK/Abbrechen in der Sprache der Liga (Browser-Abfragen übersetzt die Seite sonst nicht) */

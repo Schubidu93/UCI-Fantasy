@@ -2,7 +2,7 @@
 // Erwartet die Liga im Kontext c (app.js); die Regeln prüft die Datenbank (start_draft, draft_pick …).
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { DraftReport } from './report.js';
-import { ask, Msg, openRider, q, rpc, sb, useAction } from '../lib.js';
+import { ask, Loading, Msg, openRider, q, rpc, sb, useAction } from '../lib.js';
 import { pid, RiderCell, selectable, SPORT } from '../sport/index.js';
 import { DraftRoster } from '../sport/lineup.js';
 import { RiderPicker } from './picker.js';
@@ -85,7 +85,7 @@ function DraftRoom({ c }) {
     return () => { document.title = title; };
   }, [myTurnNow, d?.lot_no]);
 
-  if (!d) return html`<p class="muted">Lädt …</p>`;
+  if (!d) return html`<${Loading} />`;
   if (d.status === 'done') return html`<${DraftSummary} c=${c} lots=${lots} />`;
   if (d.phase === 'snake') return html`<${SnakeRoom} c=${c} d=${d} lots=${lots} remaining=${remaining} load=${load} />`;
 

@@ -156,7 +156,7 @@ const Scroll = ({ children }) => html`<div class="scroll">${children}</div>`;
 function App() {
   const session = useSession();
   const hash = useHash();
-  if (session === undefined) return html`<${Scroll}><main class="wrap"><p class="muted">Lädt …</p></main><//>`;
+  if (session === undefined) return html`<${Scroll}><main class="wrap"><${Loading} /></main><//>`;
   const parts = hash.split('/').filter(Boolean);
   if (!session) {
     if (parts[0] === 'join') sessionStorage.setItem('joinAfterLogin', parts[1]);
