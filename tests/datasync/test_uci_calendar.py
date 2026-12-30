@@ -4,7 +4,7 @@ from datetime import date
 
 from helpers import FakeDb
 import uci_calendar
-from uci_calendar import genders, provisional_rows
+from uci_calendar import gender_dates, genders, provisional_rows
 
 TODAY = date(2026, 11, 17)
 
@@ -35,6 +35,26 @@ class Genders(unittest.TestCase):
         self.assertEqual(genders(item("Junioren-Rundfahrt", "2.1", "2027-04-17", cats=["WJ"])), [])
         self.assertEqual(genders(item("UEC Road European Championships", "CC", "2027-09-28",
                                       cats=["ME", "MJ", "MU", "WE", "WJ"])), ["men", "women"])
+
+
+class GenderDates(unittest.TestCase):
+    def race(self, cat, day):
+        return {"categoryCode": cat, "startDate": day, "endDate": day}
+
+    def test_wm_je_wertung(self):
+        # WM 2027: Männer-Straßenrennen 29.8., Zeitfahren 1.9., Mixed-Staffel 2.9.; Frauen-Straßenrennen 5.9.
+        wm = item("2027 UCI Cycling World Championships - Road", "CM", "2027-08-24", "2027-09-05")
+        wm["races"] = [self.race("MJ", "2027-08-27"), self.race("ME", "2027-08-29"), self.race("ME", "2027-09-01"),
+                       self.race("WE", "2027-09-01"), self.race("XE", "2027-09-02"), self.race("WE", "2027-09-05")]
+        self.assertEqual(gender_dates(wm, "men"), ("2027-08-29", "2027-09-02"))
+        self.assertEqual(gender_dates(wm, "women"), ("2027-09-01", "2027-09-05"))
+        self.assertEqual(provisional_rows([wm], "men", [], set(), TODAY)[0]["start_date"], "2027-08-29")
+
+    def test_platzhalter_ganzes_rennen(self):
+        wm = item("WM", "CM", "2027-08-24", "2027-09-05")
+        wm["races"] = [self.race("ME", "2027-08-24"), self.race("WE", "2027-08-24")]
+        self.assertEqual(gender_dates(wm, "men"), ("2027-08-24", "2027-09-05"))
+        self.assertEqual(gender_dates(item("Tour", "2.UWT", "2027-07-02", "2027-07-25"), "men"), ("2027-07-02", "2027-07-25"))
 
 
 class ProvisionalRows(unittest.TestCase):

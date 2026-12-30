@@ -118,3 +118,32 @@ begin
   insert into schema_changes (name) values ('legacy_trades_2026_12');
   perform _push_soon();
 end $$;
+
+-- Dezember 2026: In Männerligen liegt die WM 2027 (Straßenrennen 29.8., Zeitfahren 1.9., Mixed-Staffel 2.9.) vor der
+-- Vuelta (ab 4.9.). Wunsch des Nutzers: Spieltag „Vuelta-Vorbereitung + WM“ bis 3.9., danach die Vuelta als eigener
+-- Spieltag – wie im neuen Vorschlag (web/sport/matchday-plan.js). Nur Spieltage, die noch nicht begonnen haben und
+-- ohne Aufstellungen/Anträge; Fristen wie bei den übrigen Spieltagen (Waiver-Runde 6 Tage, Stichtag 1 Tag vorher, 0 Uhr).
+do $$
+declare m matchdays; v_new uuid;
+begin
+  if exists (select 1 from schema_changes where name = 'wm_vuelta_2027') then return; end if;
+  for m in select x.* from matchdays x join leagues l on l.id = x.league_id
+            where l.gender = 'men' and x.starts_on = date '2027-07-26' and x.ends_on in (date '2027-09-03', date '2027-09-26')
+              and not x.locked and x.status = 'planned' and x.deadline > now()
+              and not exists (select 1 from lineups u where u.matchday_id = x.id)
+              and not exists (select 1 from waiver_claims w where w.matchday_id = x.id) loop
+    update matchdays set name = 'Vuelta-Vorbereitung + WM', ends_on = date '2027-09-03' where id = m.id;
+    if m.ends_on = date '2027-09-26' then
+      insert into matchdays (league_id, name, starts_on, ends_on, waiver_deadline, deadline)
+      values (m.league_id, 'La Vuelta Ciclista a España', date '2027-09-04', date '2027-09-26',
+              timestamptz '2027-08-29 00:00 Europe/Berlin', timestamptz '2027-09-04 00:00 Europe/Berlin')
+      returning id into v_new;
+      perform _log(m.league_id, 'matchday_split', jsonb_build_object('matchday', m.id, 'new', v_new));
+      perform _notify(g.id, '📅 Spieltage angepasst', (select name from leagues where id = m.league_id)
+          || ': Die WM liegt jetzt im Spieltag „Vuelta-Vorbereitung + WM“ (26.7.–3.9.), die Vuelta ist ein eigener Spieltag (4.–26.9.).',
+          '#/league/' || m.league_id)
+        from managers g where g.league_id = m.league_id;
+    end if;
+  end loop;
+  insert into schema_changes (name) values ('wm_vuelta_2027');
+end $$;

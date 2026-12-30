@@ -42,8 +42,29 @@ def fetch(date_from):
         items += d.get("items") or []
         offset += 100
         if offset >= (d.get("count") or 0) or not d.get("items"):
-            return items
+            break
         time.sleep(PAUSE)
+    # Meisterschaften (WM, EM …): Einzelrennen mit eigenem Datum je Wertung stehen nur in der Detailansicht
+    for it in items:
+        if it.get("classCode") in ("CC", "CM") and it.get("id"):
+            time.sleep(PAUSE)
+            r = s.get(f"{API}/{it['id']}", timeout=60)
+            if r.ok:
+                it["races"] = r.json().get("races") or []
+    return items
+
+
+def gender_dates(item, gender):
+    """Termin einer Wertung: bei Meisterschaften nur die Tage ihrer Elite-Rennen (inkl. Mixed-Staffel), sonst das
+    ganze Rennen. Solange die UCI allen Einzelrennen nur den ersten Tag einträgt (Platzhalter), gilt das ganze Rennen."""
+    start, end = item["startDate"], item.get("endDate") or item["startDate"]
+    races = item.get("races") or []
+    if len({r.get("startDate") for r in races}) <= 1:
+        return start, end
+    cat = {"men": "ME", "women": "WE"}[gender]
+    days = [d for r in races if r.get("categoryCode") in (cat, "XE")
+            for d in (r.get("startDate"), r.get("endDate") or r.get("startDate")) if d]
+    return (min(days), max(days)) if days else (start, end)
 
 
 def genders(item):
@@ -78,9 +99,10 @@ def provisional_rows(items, gender, dataride_cal, taken_slugs, today):
             continue
         if slug in rows and RANK.index(rows[slug]["category"]) <= RANK.index(it["classCode"]):
             continue   # gleicher Name im selben Jahr: das höher eingestufte Rennen behalten
+        first, last = gender_dates(it, gender)
         rows[slug] = {"id": slug, "name": it["name"].strip(), "gender": gender, "category": it["classCode"],
-                      "country": it.get("countryCode"), "start_date": it["startDate"],
-                      "end_date": it.get("endDate") or it["startDate"], "season": it.get("seasonYear"),
+                      "country": it.get("countryCode"), "start_date": first,
+                      "end_date": last, "season": it.get("seasonYear"),
                       "provisional": True}
     return list(rows.values())
 
