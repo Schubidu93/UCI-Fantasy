@@ -98,3 +98,27 @@ begin
   alter publication supabase_realtime add table draft_state;
 exception when duplicate_object or undefined_object then null;
 end $$;
+
+-- Nur-Lese-Zugang für Mitentwickler (Rolle nur_lesen, z. B. für Auswertungen/Prognosen): darf alle Spiel- und Renndaten lesen,
+-- nichts ändern. Ohne persönliche Daten: kein Schema auth (E-Mails), keine Push-Geräte, Mitteilungen, Feedback und Einstellungen
+-- (app_config enthält Schlüssel). Angelegt ohne Passwort – der Projektbesitzer setzt es im Supabase-SQL-Editor
+-- (alter role nur_lesen with password '…') und gibt es direkt weiter, nie über GitHub oder den Chat.
+do $$
+declare t text;
+begin
+  if not exists (select 1 from pg_roles where rolname = 'nur_lesen') then
+    create role nur_lesen login;
+  end if;
+  alter role nur_lesen bypassrls connection limit 3;   -- Zeilenschutz gilt sonst nur für angemeldete App-Nutzer: ohne sähe die Rolle nichts
+  alter role nur_lesen set default_transaction_read_only = on;
+  alter role nur_lesen set statement_timeout = '60s';
+  grant usage on schema public to nur_lesen;
+  for t in select tablename from pg_tables where schemaname = 'public' loop
+    if t in ('app_config', 'push_subscriptions', 'notifications', 'feedback', 'feedback_images') then
+      execute format('revoke all on table public.%I from nur_lesen', t);
+    else
+      execute format('grant select on table public.%I to nur_lesen', t);
+    end if;
+  end loop;
+exception when insufficient_privilege then raise notice 'Rolle nur_lesen nicht eingerichtet: %', sqlerrm;
+end $$;

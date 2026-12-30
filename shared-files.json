@@ -61,6 +61,7 @@
   "tests/sql/24_saisonablauf.sql": "a5715bb455956990",
   "tests/sql/25_indizes.sql": "f12d87e76bc22e68",
   "tests/sql/26_erster_spieltag.sql": "f4c70790c2d9719c",
+  "tests/sql/27_nur_lesen.sql": "72274bf0a93293b2",
   "tests/sql/_tap.sql": "bf82c6e041cf0545",
   "tests/supabase-stub.sql": "fd01d58c3044bcb4",
   "tests/ui/mock-api.ts": "db245d1d3863fd64",
