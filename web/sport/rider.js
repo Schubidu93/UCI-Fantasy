@@ -8,7 +8,7 @@ import { StatTiles } from '../views/ui.js';
 import { resultText } from './times.js';
 
 // Ergebnisse werden ab dieser Saison geladen; ältere Einzeldaten sind lückenhaft und werden nicht angezeigt
-const FIRST_YEAR = 2025;
+const FIRST_YEAR = 2023;
 
 // Zwischenstand einer Rundfahrt nach einer Etappe, z. B. „Etappe 7 · GC“
 const isInterim = (x) => /^(Etappe \d+|Prolog) · /.test(describeEvent(x.ev.stage_name, x.ev.event_name));

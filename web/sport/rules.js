@@ -127,7 +127,7 @@ export function Rules({ c }) {
 
     <details class="card rule-sec">
       <summary><h3>Daten</h3></summary>
-      <p class="muted small">Alles von der UCI: Ergebnisse aus UCI DataRide, künftige Rennen zusätzlich aus dem UCI-Wettkampfverzeichnis. Ergebnisse ab 2025.</p>
+      <p class="muted small">Alles von der UCI: Ergebnisse aus UCI DataRide, künftige Rennen zusätzlich aus dem UCI-Wettkampfverzeichnis. Ergebnisse ab 2023.</p>
       <table class="tbl rule-tbl"><tbody>
         ${row('Ergebnisse', 'täglich 20 Uhr: neue Rennen, Rundfahrten Etappe für Etappe, Rennen der letzten 3 Tage. WorldTour-Rennen und WM zusätzlich am Renntag 15–22 Uhr alle 30 Minuten, sobald die UCI das Ergebnis veröffentlicht hat. Kleine Rennen oft 1–2 Tage später.')}
         ${row('Kontrolle', 'mittwochs alle Rennen der letzten 3 Wochen neu – Korrekturen der UCI kommen so an.')}

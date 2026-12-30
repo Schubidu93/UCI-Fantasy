@@ -45,11 +45,20 @@ class FakeDataRide:
                 {"DisplayName": "", "SortOrder": 3, "Rank": "3"}]
 
 
-def run(dr):
+class PastSeason(FakeDataRide):
+    """Frühere Saison nachladen (Eingabe saison): DataRide liefert die gewünschte Saison."""
+
+    def season(self, year=None):
+        y = year or TODAY.year
+        return {"Id": y, "Name": str(y), "Year": y}
+
+
+def run(dr, fetch=None, sync=None, env=None):
     db = FakeDb({"athletes": [{"id": "uci-1", "name": "Anna Erste"}]}).install()
     with mock.patch.object(rr, "DataRide", lambda: dr), \
-         mock.patch.object(rr.uci_calendar, "fetch", lambda today: []), \
-         mock.patch.object(rr.uci_calendar, "sync", mock.Mock()), \
+         mock.patch.object(rr.uci_calendar, "fetch", fetch or (lambda today: [])), \
+         mock.patch.object(rr.uci_calendar, "sync", sync or mock.Mock()), \
+         mock.patch.dict("os.environ", env or {}), \
          mock.patch.object(rr, "DRY_RUN", False), mock.patch.object(rr, "LIVE", False), \
          mock.patch.object(rr, "LIMIT", 0), mock.patch.object(rr, "CLASSES", set()), \
          mock.patch("builtins.print"):
@@ -84,6 +93,14 @@ class Main(unittest.TestCase):
         self.assertEqual(db.of("upsert", "race_events"), [])
         self.assertEqual(db.of("upsert", "event_results"), [])
         self.assertIn("run_maintenance", [c[1] for c in db.of("rpc")])
+
+    def test_fruehere_saison_laesst_kuenftigen_kalender_unberuehrt(self):
+        fetch, sync = mock.Mock(return_value=[]), mock.Mock()
+        db = run(PastSeason(), fetch, sync, {"SEASON_YEAR": str(TODAY.year - 2)})
+        fetch.assert_not_called()
+        sync.assert_not_called()
+        self.assertEqual(db.of("delete", "competitions"), [], "keine Rennen entfernt, keine vorläufigen Termine ersetzt")
+        self.assertTrue(db.of("upsert", "event_results"), "Ergebnisse der Saison trotzdem geladen")
 
 
 if __name__ == "__main__":

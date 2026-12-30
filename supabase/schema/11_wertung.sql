@@ -18,7 +18,7 @@ begin
            else trim(e.stage_name) || ' · ' || trim(e.event_name) end, ''), 'Ergebnis'), 200),
          e.event_date, er.rank, er.points
     from event_results er join race_events e on e.id = er.event_id
-   where er.athlete_id is not null and er.points > 0 and e.event_date >= date '2025-01-01'
+   where er.athlete_id is not null and er.points > 0 and e.event_date >= date '2023-01-01'
      and exists (select 1 from athletes x where x.id = er.athlete_id)
      -- nicht doppelt zählen: gleiches Ergebnis (Fahrer, Tag, Punkte) schon unter anderem Namen gespeichert
      and not exists (select 1 from results r where r.athlete_id = er.athlete_id and r.result_date = e.event_date

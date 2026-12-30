@@ -13,7 +13,7 @@ Umgebung:
   GENDERS=men,women   welche Wertungen
   LIMIT=5             nur so viele Rennen je Wertung (zum Testen)
   REFRESH=1           auch schon geladene Rennen neu holen
-  SEASON_YEAR=2025    andere Saison laden (Standard: aktuelle)
+  SEASON_YEAR=2024    andere (frühere) Saison nachladen (Standard: aktuelle); lässt den Kalender künftiger Rennen unberührt
   CLASSES=CN,CC,CM    nur diese Rennklassen (z. B. Meisterschaften gezielt neu laden)
   DRY_RUN=1           nichts speichern, nur anzeigen
   LIVE=1              Renntag-Abruf: nur heute laufende WorldTour-Rennen und WM, nur der heutige Renntag
@@ -163,7 +163,7 @@ def stage_order(race):
     return 999
 
 
-FIRST_YEAR = 2025          # ältere Ergebnisse werden nicht gespeichert (Speicherplatz)
+FIRST_YEAR = 2023          # ältere Ergebnisse werden nicht gespeichert (Speicherplatz)
 
 
 def select_todo(comps, loaded, today, live=None):
@@ -207,11 +207,12 @@ def main():
     today = date.today()
     started = time.time()
     print(f"Saison {season['Name']} (ID {season['Id']})")
-    future = None if LIVE else fetch_future(today)
+    past = season["Year"] < dr.season()["Year"]     # frühere Saison nachladen: künftige Termine nicht anfassen
+    future = None if LIVE or past else fetch_future(today)
     if LIVE:
         print("Renntag-Abruf: nur heute laufende WorldTour-Rennen und WM, nur der heutige Renntag")
     for gender in GENDERS:
-        sync_gender(dr, season, gender, today, future)
+        sync_gender(dr, season, gender, today, future, past)
     errors = [] if DRY_RUN else finish(season, today)
     print(f"\nFertig nach {int(time.time() - started) // 60} Minuten.")
     if errors:
@@ -229,7 +230,7 @@ def fetch_future(today):
         return None
 
 
-def sync_gender(dr, season, gender, today, future):
+def sync_gender(dr, season, gender, today, future, past=False):
     """Eine Wertung (Männer oder Frauen): Kalender speichern, dann die fälligen gestarteten Rennen laden."""
     name_to_slug, loaded = ({}, {}) if DRY_RUN else known_riders_and_races(gender)
     comps = dr.competitions(gender, season["Id"])
@@ -244,7 +245,7 @@ def sync_gender(dr, season, gender, today, future):
             c["_season"] = nxt["Year"]
         upcoming += nxt_comps
         comps += nxt_comps   # die UCI-Saison beginnt im Herbst – schon gefahrene Rennen gleich mitladen
-    save_calendar(gender, comps, upcoming, season, today, future)
+    save_calendar(gender, comps, upcoming, season, today, future, past)
     # bereits gestartete Rennen – laufende Rundfahrten mit den Etappen, die schon gefahren sind
     comps = [c for c in comps if (ms_date(c.get("StartDate")) or today) <= today
              and (ms_date(c.get("EndDate")) or today).year >= FIRST_YEAR]
@@ -286,7 +287,7 @@ def race_row(c, gender, today):
             "start_date": start.isoformat() if start else None, "end_date": end.isoformat() if end else None}
 
 
-def save_calendar(gender, comps, upcoming, season, today, future):
+def save_calendar(gender, comps, upcoming, season, today, future, past=False):
     """Kommende Rennen speichern, vorläufige Termine abgleichen, Saisons setzen und nicht mehr gelistete Rennen entfernen."""
     cal = [race_row(c, gender, today) for c in upcoming if ms_date(c.get("StartDate"))]
     cal = list({r["id"]: r for r in cal}.values())
@@ -298,7 +299,7 @@ def save_calendar(gender, comps, upcoming, season, today, future):
         db.upsert("competitions", cal, "id")
     if LIVE:
         return
-    complete = not LIMIT and not CLASSES      # nur ein vollständiger Lauf darf Termine ersetzen und Rennen entfernen
+    complete = not LIMIT and not CLASSES and not past      # nur ein vollständiger Lauf darf Termine ersetzen und Rennen entfernen
     if complete:
         if future is not None:
             uci_calendar.sync(gender, cal, today, future)

@@ -127,7 +127,7 @@ richtet `.claude/hooks/session-start.sh` Pakete und das Test-PostgreSQL ein.
   `pool_rank`), Rennen in `competitions` (`id` z. B. `tour-de-france/2026`, Klasse `category`), UCI-Punkte `results.points` bzw.
   `event_results.points`. Bis November 2026 hießen sie `riders`/`pcs_slug`/`rider_slug`/`races`/`race_slug`/`uci_*` – die
   Umbenennung steht oben in `supabase/schema/01_tabellen.sql` (in beiden Apps gleich).
-- Daten erst ab Saison 2025. Ländercodes in der App einheitlich IOC (`nationCode` in `web/lib.js`).
+- Daten ab Saison 2023 (2023/2024 einmalig nachgeladen mit „Rennergebnisse laden“, Eingabe `saison`). Ländercodes in der App einheitlich IOC (`nationCode` in `web/lib.js`).
 
 ## Push „Neue Punkte“ und heiße freie Fahrer
 
