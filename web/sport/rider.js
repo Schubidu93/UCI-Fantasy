@@ -32,28 +32,34 @@ const shortDate = (d) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.` : '');
 
 const leagueId = () => (location.hash.match(/^#\/league\/([^/]+)/) || [])[1];
 
+// Stücke einer Liste gleichzeitig abfragen (lange id-Listen passen nicht in eine Adresse)
+const inChunks = async (list, size, query) => {
+  const parts = [];
+  for (let i = 0; i < list.length; i += size) parts.push(q(query(list.slice(i, i + size))));
+  return (await Promise.all(parts)).flat();
+};
+
+// Anfragen so weit wie möglich gleichzeitig (nacheinander summierten sich die Wartezeiten im Mobilfunknetz auf mehrere Sekunden)
 async function loadRider(slug) {
-  const [rider] = await q(sb.from('athletes').select('*').eq('id', slug));
-  const rows = await all(() => sb.from('event_results').select('event_id,rank,rank_text,result,points')
-    .eq('athlete_id', slug).order('event_id'));
+  const [[rider], rows, stats] = await Promise.all([
+    q(sb.from('athletes').select('*').eq('id', slug)),
+    all(() => sb.from('event_results').select('event_id,rank,rank_text,result,points').eq('athlete_id', slug).order('event_id')),
+    // Saisonplätze aller Jahre direkt mitladen (fest gespeichert, keine Berechnung nötig)
+    q(sb.from('athlete_season_stats').select('year,season_rank,points,athletes').eq('athlete_id', slug)),
+  ]);
   const ids = [...new Set(rows.map((r) => r.event_id))];
-  const events = {};
-  for (let i = 0; i < ids.length; i += 150) {
-    for (const e of await q(sb.from('race_events').select('id,competition_id,stage_name,stage_no,event_name,event_date').in('id', ids.slice(i, i + 150)))) events[e.id] = e;
-  }
-  // Siegerzeit je Wertung – alle anderen sehen ihren Rückstand
+  const [eventRows, winnerRows] = await Promise.all([
+    inChunks(ids, 150, (part) => sb.from('race_events').select('id,competition_id,stage_name,stage_no,event_name,event_date').in('id', part)),
+    // Siegerzeit je Wertung – alle anderen sehen ihren Rückstand
+    inChunks(ids, 150, (part) => sb.from('event_results').select('event_id,result').eq('rank', 1).in('event_id', part)),
+  ]);
+  const events = Object.fromEntries(eventRows.map((e) => [e.id, e]));
   const winner = {};
-  for (let i = 0; i < ids.length; i += 150) {
-    for (const w of await q(sb.from('event_results').select('event_id,result').eq('rank', 1).in('event_id', ids.slice(i, i + 150)))) winner[w.event_id] ??= w.result;
-  }
-  const slugs = [...new Set(Object.values(events).map((e) => e.competition_id))];
-  const races = {};
-  for (let i = 0; i < slugs.length; i += 100) {
-    for (const r of await q(sb.from('competitions').select('id,name,category,country,start_date,season').in('id', slugs.slice(i, i + 100)))) races[r.id] = r;
-  }
-  // Saisonplätze aller Jahre direkt mitladen (fest gespeichert, keine Berechnung nötig)
-  const season = Object.fromEntries((await q(sb.from('athlete_season_stats').select('year,season_rank,points,athletes').eq('athlete_id', slug)))
-    .map((x) => [x.year, x]));
+  for (const w of winnerRows) winner[w.event_id] ??= w.result;
+  const slugs = [...new Set(eventRows.map((e) => e.competition_id))];
+  const races = Object.fromEntries((await inChunks(slugs, 100, (part) => sb.from('competitions').select('id,name,category,country,start_date,season').in('id', part)))
+    .map((r) => [r.id, r]));
+  const season = Object.fromEntries(stats.map((x) => [x.year, x]));
   const results = rows.filter((r) => events[r.event_id]).map((r) => ({ ...r, result: resultText(r.result, winner[r.event_id], r.rank), ev: events[r.event_id], race: races[events[r.event_id].competition_id] }));
   return { rider, results, season };
 }
