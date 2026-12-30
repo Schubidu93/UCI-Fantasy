@@ -57,10 +57,12 @@ select ok((select waiver_deadline >= now() + interval '1 day' and deadline >= wa
              from matchdays where id = (select id from md where n = 1)),
   'Fristen vor dem Draft: Waiver-Runde frühestens einen Tag nach jetzt, Stichtag einen Tag danach');
 select lives_ok($$select schedule_draft(league(), now() + interval '3 days')$$, 'Draft drei Tage später geplant');
-select is((select waiver_deadline from matchdays where id = (select id from md where n = 1)), now() + interval '4 days',
-  'Waiver-Runde einen Tag nach dem geplanten Draft');
-select is((select deadline from matchdays where id = (select id from md where n = 1)), now() + interval '5 days',
+select is((select waiver_deadline from matchdays where id = (select id from md where n = 1)), _clean_deadline(now() + interval '4 days'),
+  'Waiver-Runde einen Tag nach dem geplanten Draft (nächste Mitternacht)');
+select is((select deadline from matchdays where id = (select id from md where n = 1)), _clean_deadline(now() + interval '4 days') + interval '1 day',
   'Stichtag einen Tag nach der Waiver-Runde');
+select is((select (deadline at time zone 'Europe/Berlin')::time from matchdays where id = (select id from md where n = 1)), time '00:00',
+  'Nachgerückte Fristen ohne krumme Uhrzeit');
 select ok((select b.waiver_deadline > a.deadline and b.deadline >= b.waiver_deadline from matchdays a, matchdays b
             where a.id = (select id from md where n = 1) and b.id = (select id from md where n = 2)),
   'Folgender Spieltag bleibt in der Reihenfolge (Waiver-Runde nach dem vorigen Stichtag)');
@@ -79,7 +81,7 @@ do $$ begin
   end loop;
 end $$;
 select is((select status from leagues where id = league()), 'active', 'Draft beendet, Liga läuft');
-select ok((select waiver_deadline = now() + interval '1 day' and deadline = now() + interval '2 days' and not waivers_done and not locked
+select ok((select waiver_deadline = _clean_deadline(now() + interval '1 day') and deadline = _clean_deadline(now() + interval '1 day') + interval '1 day' and not waivers_done and not locked
              from matchdays where id = (select id from md where n = 1)),
   'Fristen aus der Zeit vor dem Draft-Ende rücken nach (Waiver-Runde +1 Tag, Stichtag +2 Tage)');
 select is(process_due(league()), 0, 'Nach dem Draft keine sofortige Waiver-Runde');
