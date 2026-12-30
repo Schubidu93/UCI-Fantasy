@@ -11,10 +11,10 @@ const isChampionship = (r) => r.category === 'CM' || (r.category === 'CC' && /eu
 const isDefault = (r) => WT.includes(r.category) || isChampionship(r);
 
 const CLASS_GROUPS = [
-  ['top', 'WorldTour + WM + EM'], ['wt', 'nur WorldTour'], ['champ', 'Meisterschaften'],
+  ['top', 'WorldTour + WM + EM'], ['toppro', 'WorldTour + ProSeries + WM + EM'], ['wt', 'nur WorldTour'], ['champ', 'Meisterschaften'],
   ['pro', 'ProSeries (.Pro)'], ['1', 'Klasse .1'], ['2', 'Klasse .2'], ['all', 'Alle Rennen'],
 ];
-const matchClass = (r, g) => g === 'all' ? true : g === 'top' ? isDefault(r) : g === 'wt' ? WT.includes(r.category)
+const matchClass = (r, g) => g === 'all' ? true : g === 'top' ? isDefault(r) : g === 'toppro' ? isDefault(r) || /\.Pro$/i.test(r.category || '') : g === 'wt' ? WT.includes(r.category)
   : g === 'champ' ? ['CM', 'CC', 'NC'].includes(r.category) || /champ/i.test(r.name)
   : g === 'pro' ? /\.Pro$/i.test(r.category || '') : (r.category || '').endsWith(`.${g}`);
 
@@ -31,7 +31,7 @@ const MONTHS_SHORT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', '
 
 export function Races({ c, sub, sub2 }) {
   // Ergebnisse gibt es ab der Saison 2025
-  const races = useLoad(() => all(() => sb.from('competitions').select('id,name,category,country,start_date,end_date,provisional')
+  const races = useLoad(() => all(() => sb.from('competitions').select('id,name,category,country,start_date,end_date')
     .eq('gender', c.league.gender).or('dataride_id.not.is.null,provisional.is.true')
     .gte('start_date', '2025-01-01').order('start_date', { ascending: false })), [c.league.gender]);
   if (sub) return html`<${RaceDetail} key=${sub + (sub2 || '')} c=${c} slug=${decodeURIComponent(sub)} initialEvent=${sub2 ? +sub2 : null} />`;
@@ -110,7 +110,7 @@ function RaceList({ c, races }) {
         <a class="race-link cal-item" href=${`#/league/${c.league.id}/races/${encodeURIComponent(r.id)}`}>
           <span class="cal-text"><span class="race-date">${fmtDate(r.start_date)}${r.end_date && r.end_date !== r.start_date ? ` – ${fmtDate(r.end_date)}` : ''}</span>
             <span class="race-name"><strong>${r.name}</strong>${r.country && html`<small>${withFlag(r.country)}</small>`}</span></span>
-          <span class="race-tags">${live ? html`<span class="tag ok">läuft</span>` : ''}${r.provisional ? html`<span class="tag warn" title="Termin aus dem UCI-Wettkampfverzeichnis – wird ersetzt, sobald die UCI das Rennen in DataRide einträgt">vorläufig</span>` : ''}<span class="tag">${r.category}</span></span>
+          <span class="race-tags">${live ? html`<span class="tag ok">läuft</span>` : ''}<span class="tag">${r.category}</span></span>
         </a></li>`;
       })}</ul>`)}
     ${list.length > 300 && html`<p class="muted small">Die ersten 300 – Filter oder Suche grenzen die Liste ein.</p>`}`}
