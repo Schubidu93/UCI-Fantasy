@@ -29,6 +29,13 @@ class Genders(unittest.TestCase):
         self.assertEqual(genders(item("Giro d'Italia Donne", "2.1", "2027-07-05")), ["women"])
         self.assertEqual(genders(item("Paris-Roubaix", "1.UWT", "2027-04-11")), ["men"])
 
+    def test_junioren_und_u23_keine_elite(self):
+        self.assertEqual(genders(item("Ronde van Vlaanderen", "1.1", "2027-05-09", cats=["MJ"])), [])
+        self.assertEqual(genders(item("Liège-Bastogne-Liège", "1.2U", "2027-04-17", cats=["MU"])), [])
+        self.assertEqual(genders(item("Junioren-Rundfahrt", "2.1", "2027-04-17", cats=["WJ"])), [])
+        self.assertEqual(genders(item("UEC Road European Championships", "CC", "2027-09-28",
+                                      cats=["ME", "MJ", "MU", "WE", "WJ"])), ["men", "women"])
+
 
 class ProvisionalRows(unittest.TestCase):
     def test_filter(self):
@@ -51,6 +58,16 @@ class ProvisionalRows(unittest.TestCase):
         self.assertEqual(pr, {"id": "paris-roubaix/2027", "name": "Paris-Roubaix", "gender": "men",
                               "category": "1.UWT", "country": "FRA", "start_date": "2027-04-11",
                               "end_date": "2027-04-11", "season": 2027, "provisional": True})
+
+    def test_gleicher_name_junioren_ueberschreiben_nicht(self):
+        # echtes Beispiel 2027: Junioren-Ronde (1.1, MJ) am 9. Mai nach der Elite-Ronde (1.UWT) am 4. April
+        items = [item("Ronde van Vlaanderen", "1.UWT", "2027-04-04", cats=["ME"]),
+                 item("Ronde van Vlaanderen", "1.1", "2027-05-09", cats=["MJ"]),
+                 item("Liège-Bastogne-Liège", "1.UWT", "2027-04-25", cats=["ME"]),
+                 item("Liège-Bastogne-Liège", "1.1", "2027-05-08")]          # ohne Kategorie: niedrigere Klasse verliert
+        rows = {r["id"]: r for r in provisional_rows(items, "men", [], set(), TODAY)}
+        self.assertEqual(rows["ronde-van-vlaanderen/2027"]["start_date"], "2027-04-04")
+        self.assertEqual(rows["liege-bastogne-liege/2027"]["category"], "1.UWT")
 
     def test_frauen_eigene_id(self):
         rows = provisional_rows([item("Paris-Roubaix Femmes", "1.WWT", "2027-04-10")], "women", [], set(), TODAY)

@@ -5,6 +5,10 @@ Die UCI trägt Rennen in DataRide erst kurz vorher ein; im Wettkampfverzeichnis 
 Monate früher (Name, Termin, Land, Klasse). Diese Termine werden als „vorläufig“ gespeichert
 (races.provisional) und automatisch ersetzt, sobald DataRide das Rennen liefert.
 
+Nur Straße (disciplineCode ROA: kein Cross, keine Bahn, kein MTB) und nur Rennen mit Elite-Wertung
+(Kategorie ME bzw. WE); reine Junioren-/U23-Rennen gleichen Namens zählen nicht. WM (CM) und Kontinental-
+meisterschaften wie die EM (CC) gelten für Männer und Frauen.
+
 Abrufe sparsam (100 Rennen je Abfrage, Pause dazwischen) und mit ehrlicher Kennung.
 """
 import re
@@ -20,6 +24,8 @@ PAUSE = 1.0
 
 # Elite-Rennen, die auch DataRide führt (ohne U23, Nationencup, Junioren, nationale Meisterschaften)
 CLASSES = {"1.UWT", "2.UWT", "1.WWT", "2.WWT", "1.Pro", "2.Pro", "1.1", "2.1", "1.2", "2.2", "CC", "CM"}
+# Rangfolge der Klassen (höher zuerst), falls zwei Rennen eines Jahres dieselbe ID bekämen
+RANK = ["CM", "1.UWT", "2.UWT", "1.WWT", "2.WWT", "CC", "1.Pro", "2.Pro", "1.1", "2.1", "1.2", "2.2"]
 WOMEN_WORDS = re.compile(r"women|woman|femen|f[eé]minin|femmes|donne|dames|ladies|vrouwen|frauen|\bwe\b", re.I)
 
 
@@ -44,7 +50,7 @@ def genders(item):
     """Wertungen eines Rennens: aus den Kategorien, sonst aus Klasse bzw. Name."""
     cats = set(item.get("categoryCodes") or [])
     g = [x for x, c in (("men", "ME"), ("women", "WE")) if c in cats]
-    if g:
+    if g or cats:   # nur Junioren/U23 (MJ, MU …): keine Elite-Wertung – sonst überschreibt z. B. die Junioren-Ronde die echte
         return g
     cls = item.get("classCode")
     if cls in ("CC", "CM"):
@@ -70,6 +76,8 @@ def provisional_rows(items, gender, dataride_cal, taken_slugs, today):
         slug = competition_id(it["name"], start.year, gender)
         if slug in taken_slugs:
             continue
+        if slug in rows and RANK.index(rows[slug]["category"]) <= RANK.index(it["classCode"]):
+            continue   # gleicher Name im selben Jahr: das höher eingestufte Rennen behalten
         rows[slug] = {"id": slug, "name": it["name"].strip(), "gender": gender, "category": it["classCode"],
                       "country": it.get("countryCode"), "start_date": it["startDate"],
                       "end_date": it.get("endDate") or it["startDate"], "season": it.get("seasonYear"),
