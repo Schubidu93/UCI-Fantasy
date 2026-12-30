@@ -30,10 +30,10 @@ const overlapsMonth = (r, ym) => (r.start_date || '').slice(0, 7) <= ym && (r.en
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
 export function Races({ c, sub, sub2 }) {
-  // Ergebnisse gibt es ab der Saison 2025
+  // Ergebnisse gibt es ab der Saison 2023
   const races = useLoad(() => all(() => sb.from('competitions').select('id,name,category,country,start_date,end_date')
     .eq('gender', c.league.gender).or('dataride_id.not.is.null,provisional.is.true')
-    .gte('start_date', '2025-01-01').order('start_date', { ascending: false })), [c.league.gender]);
+    .gte('start_date', '2023-01-01').order('start_date', { ascending: false })), [c.league.gender]);
   if (sub) return html`<${RaceDetail} key=${sub + (sub2 || '')} c=${c} slug=${decodeURIComponent(sub)} initialEvent=${sub2 ? +sub2 : null} />`;
   if (!races.data) return html`<${Loading} error=${races.error} />`;
   return html`<${RaceList} c=${c} races=${races.data.map((r) => ({ ...r, country: r.country && nationCode(r.country) }))} />`;

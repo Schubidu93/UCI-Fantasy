@@ -13,9 +13,9 @@ end $$;
 -- Einmalig/bei jedem Einspielen: fehlende Punkte nachtragen
 select results_from_events();
 
--- Ergebnisse vor 2025 werden nicht gespeichert (auch keine Rennen der Saison 2025, die schon im Herbst 2024 lagen)
-delete from results where result_date < date '2025-01-01';
-delete from competitions where coalesce(end_date, start_date) < date '2025-01-01';
+-- Ergebnisse vor 2023 werden nicht gespeichert (auch keine Rennen der Saison 2023, die schon im Herbst 2022 lagen)
+delete from results where result_date < date '2023-01-01';
+delete from competitions where coalesce(end_date, start_date) < date '2023-01-01';
 
 -- Saison bisher nicht bekannter Rennen vorläufig schätzen (ab 20. Oktober zählt die nächste UCI-Saison);
 -- der nächste Ergebnisabruf setzt den genauen Wert aus DataRide
@@ -24,7 +24,7 @@ update competitions set season = extract(year from start_date)::int
  where season is null and start_date is not null;
 
 -- Saisonwertungen beim Einspielen aufbauen (bzw. aktualisieren)
-select refresh_season_stats(y) from generate_series(2025, extract(year from current_date)::int) y;
+select refresh_season_stats(y) from generate_series(2023, extract(year from current_date)::int) y;
 
 -- Einmalig: Spieltage nach der alten festen Vorlage (Richtwerte 2026) an die echten Termine 2027 anpassen,
 -- damit kein WorldTour-Rennen auf zwei Spieltage fällt (Romandie, Tour ab 2.7., Vuelta bis 26.9.).

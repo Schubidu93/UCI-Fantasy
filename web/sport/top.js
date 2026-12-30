@@ -13,7 +13,7 @@ function range(period, from, to, matchdays) {
   const md = period.startsWith('md:') && matchdays.find((m) => `md:${m.id}` === period);
   if (md) return [md.starts_on, md.ends_on < today() ? md.ends_on : today()];
   if (period === 'year') return [`${new Date().getFullYear()}-01-01`, today()];
-  if (period === 'custom') return [from || '2025-01-01', to || today()];
+  if (period === 'custom') return [from || '2023-01-01', to || today()];
   return [daysAgo(Number(period) - 1), today()];
 }
 
