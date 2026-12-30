@@ -1,6 +1,6 @@
 // Rennen der Saison mit Ergebnislisten (Rang, Fahrer, Team, Zeit, UCI-Punkte)
-import { html, useState, useMemo } from '../vendor/preact-htm.js';
-import { all, byMonth, flag, fmtDate, fmtPts, Loading, monthTitle, nationCode, normName, openRider, q, sb, today, useLoad, useResultOwners, withFlag } from '../lib.js';
+import { html, useState } from '../vendor/preact-htm.js';
+import { all, byMonth, flag, fmtDate, fmtPts, Loading, monthTitle, MONTHS, nationCode, normName, openRider, q, sb, today, useLoad, useResultOwners, withFlag } from '../lib.js';
 import { labelText } from './index.js';
 import { FilterBar } from '../views/ui.js';
 import { byPlace, resultText } from './times.js';
@@ -27,7 +27,6 @@ const latestDay = (r, heute) => { const e = r.end_date || r.start_date; return e
 // Rennen läuft (zumindest teilweise) im Monat ym = 'JJJJ-MM'
 const overlapsMonth = (r, ym) => (r.start_date || '').slice(0, 7) <= ym && (r.end_date || r.start_date || '').slice(0, 7) >= ym;
 
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
 export function Races({ c, sub, sub2 }) {
   // Ergebnisse gibt es ab der Saison 2023
@@ -49,17 +48,16 @@ function RaceList({ c, races }) {
   const [mode, setModeRaw] = useState(saved.mode);      // results | calendar
   const [group, setGroupRaw] = useState(saved.group);
   const [country, setCountryRaw] = useState(saved.country);
-  const [month, setMonthRaw] = useState(saved.month);
+  const [monthSel, setMonthRaw] = useState(saved.month);
   const [term, setTermRaw] = useState(saved.term);
   const setMode = keep('mode', setModeRaw), setGroup = keep('group', setGroupRaw), setCountry = keep('country', setCountryRaw);
   const [yearSel, setYearRaw] = useState(saved.year);
   const [mdId, setMdRaw] = useState(saved.md);
   const setMonth = keep('month', setMonthRaw), setTerm = keep('term', setTermRaw), setYear = keep('year', setYearRaw);
   const setMd = (v) => { keep('md', setMdRaw)(v); if (v) setYear(''); };
-  // Zeitraum: „2026“ oder „2026-03“ (Jahr bzw. Monat); schließt den Spieltag aus
-  const setPeriod = (v) => { setYear(v.slice(0, 4)); setMonth(v.slice(5, 7)); if (v) keep('md', setMdRaw)(''); };
-  const years = useMemo(() => [...new Set(races.map((r) => (r.start_date || '').slice(0, 4)).filter(Boolean))].sort().reverse(), [races]);
-  const year = yearSel === 'auto' ? (mode === 'results' ? heute.slice(0, 4) : '') : yearSel;
+  // Jahr bzw. Monat schließen den Spieltag aus; ein neues Jahr setzt den Monat zurück
+  const pickYear = (v) => { setYear(v); setMonth(''); if (v) keep('md', setMdRaw)(''); };
+  const pickMonth = (v) => { setMonth(v); if (v) keep('md', setMdRaw)(''); };
   const matchdays = c.matchdays || [];
   // Ergebnisse: nur begonnene Spieltage, Kalender: nur noch nicht beendete; nur ein angezeigter Spieltag filtert
   // (ein gemerkter, der nicht mehr passt, würde die Liste sonst unsichtbar leeren)
@@ -73,11 +71,23 @@ function RaceList({ c, races }) {
       const la = latestDay(a, heute), lb = latestDay(b, heute);
       return la !== lb ? (la < lb ? 1 : -1) : (a.start_date < b.start_date ? 1 : -1);
     });
+  // Auswahl nur mit Jahren und Monaten, in denen es hier Rennen gibt (Ergebnisse: neueste zuerst, Kalender: nächste zuerst)
+  const years = [...new Set(byMode.map((r) => (r.start_date || '').slice(0, 4)).filter(Boolean))].sort();
+  if (mode === 'results') years.reverse();
+  const wanted = yearSel === 'auto' ? (mode === 'results' ? heute.slice(0, 4) : '') : yearSel;
+  const year = years.includes(wanted) ? wanted : '';
+  const months = year ? MONTHS.map((_, i) => String(i + 1).padStart(2, '0'))
+    .filter((m) => byMode.some((r) => overlapsMonth(r, `${year}-${m}`))) : [];
+  if (mode === 'results') months.reverse();
+  const month = months.includes(monthSel) ? monthSel : '';
   // alle Filter außer dem Land – daraus auch die Länder-Auswahl (nur Länder, die hier vorkommen)
   const base = byMode.filter((r) => matchClass(r, group)
     && (!year || (month ? overlapsMonth(r, `${year}-${month}`)
       : (r.start_date || '').slice(0, 4) === year || (r.end_date || '').slice(0, 4) === year))
-    && (!md || (r.start_date <= md.ends_on && (r.end_date || r.start_date) >= md.starts_on))
+    // Spieltag – Kalender: Rennen, die in ihm beginnen (die WM über zwei Spieltage steht so nur einmal);
+    // Ergebnisse: alle, die in ihn hineinreichen (Punkte zählen am Tag des Ergebnisses)
+    && (!md || (mode === 'calendar' ? r.start_date >= md.starts_on && r.start_date <= md.ends_on
+      : r.start_date <= md.ends_on && (r.end_date || r.start_date) >= md.starts_on))
     && (!t || t.split(' ').every((w) => normName(r.name).includes(w))));
   const countries = [...new Set([...base.map((r) => r.country), country].filter(Boolean))].sort();
   const list = base.filter((r) => !country || r.country === country);
@@ -95,11 +105,14 @@ function RaceList({ c, races }) {
       onReset=${() => { setGroup('top'); setCountry(''); setYear('auto'); setMonth(''); }}
       chips=${mdChips.length ? [{ key: 'all', label: 'Alle Spieltage', on: !mdId, onClick: () => setMd('') },
         ...mdChips.map((m) => ({ key: m.id, label: m.name, on: m.id === mdId, onClick: () => setMd(m.id === mdId ? '' : m.id) }))] : []}>
-      <select value=${group} onChange=${(e) => setGroup(e.target.value)} aria-label="Rennklasse">${CLASS_GROUPS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select>
-      <select value=${country} onChange=${(e) => setCountry(e.target.value)} aria-label="Land"><option value="">Alle Länder</option>${countries.map((x) => html`<option value=${x}>${withFlag(x)}</option>`)}</select>
-      <select class="span2" value=${month ? `${year}-${month}` : year} onChange=${(e) => setPeriod(e.target.value)} aria-label="Zeitraum">
-        <option value="">Alle Jahre</option>${years.map((y) => html`<optgroup label=${y}><option value=${y}>${y}</option>
-          ${MONTHS_SHORT.map((m, i) => html`<option value=${`${y}-${String(i + 1).padStart(2, '0')}`}>${m} ${y}</option>`)}</optgroup>`)}</select>
+      
+      
+<select class="span2" value=${group} onChange=${(e) => setGroup(e.target.value)} aria-label="Rennklasse">${CLASS_GROUPS.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select>
+      <select value=${year} onChange=${(e) => pickYear(e.target.value)} aria-label="Jahr">
+        <option value="">Alle Jahre</option>${years.map((y) => html`<option value=${y}>${y}</option>`)}</select>
+      <select value=${month} disabled=${!year} onChange=${(e) => pickMonth(e.target.value)} aria-label="Monat">
+        <option value="">${year ? 'Alle Monate' : 'Monat'}</option>${months.map((m) => html`<option value=${m}>${MONTHS[+m - 1]}</option>`)}</select>
+      <select class="span2" value=${country} onChange=${(e) => setCountry(e.target.value)} aria-label="Land"><option value="">Alle Länder</option>${countries.map((x) => html`<option value=${x}>${withFlag(x)}</option>`)}</select>
     <//>
     ${races.length === 0 ? html`<p class="muted">Noch keine Rennen geladen – der Abruf läuft täglich um 20 Uhr.</p>` : html`
     ${byMonth(list.slice(0, 300)).map((m) => html`
