@@ -26,12 +26,6 @@ export function untilText(d) {
   return `in ${min} Min.`;
 }
 
-// Zeitraum, in dem Anträge/Aufstellung für einen Spieltag gelten: vom vorigen Stichtag bis zu seinem eigenen
-export const windowStart = (c, md) => {
-  const i = c.matchdays.findIndex((m) => m.id === md.id);
-  return i > 0 ? c.matchdays[i - 1].deadline : null;
-};
-
 // Erster Spieltag der Liga: davor keine Wechsel-Runde, gleich nach dem Draft freie Phase (_first_matchday in der Datenbank)
 export const isFirstMatchday = (c, md) => c.matchdays[0]?.id === md.id;
 
