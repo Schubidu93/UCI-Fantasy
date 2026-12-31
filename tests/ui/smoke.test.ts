@@ -286,6 +286,30 @@ describe("Oberfläche (iPhone)", () => {
     if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/profil.png` });
     expect(errors).toEqual([]);
   });
+
+  it("Profil zeigt eine Sperre mit Ende und Quelle", async () => {
+    await page.goto("about:blank");   // offenes Profil aus dem Test davor würde Klicks abfangen
+    await open("/");
+    const league = (await links('a[href^="#/league/"]'))[0];
+    const main = (await (async () => { await open(league); return links(".mainnav a"); })())[2];
+    await open(main);
+    const name = (await page.locator(".rider-name").first().innerText()).trim();
+    const [a] = await sql<{ id: string }>("select id from athletes where name = $1 limit 1", [name]);
+    await sql("update athletes set inactive = true, inactive_reason = 'suspended', inactive_until = '2027-06-30', inactive_url = 'https://example.org/x' where id = $1", [a.id]);
+    try {
+      await page.goto("about:blank");
+      await open(main);
+      await page.click(".rider-name");
+      await page.waitForSelector(".modal .note.warn");
+      const note = await page.locator(".modal .note.warn").innerText();
+      expect(note).toContain("Gesperrt bis 30.06.27");
+      expect(await page.locator('.modal .note.warn a[href="https://example.org/x"]').count()).toBe(1);
+      if (process.env.SMOKE_DIR) await page.screenshot({ path: `${process.env.SMOKE_DIR}/profil-gesperrt.png` });
+    } finally {
+      await sql("update athletes set inactive = false, inactive_reason = null, inactive_until = null, inactive_url = null where id = $1", [a.id]);
+    }
+    expect(errors).toEqual([]);
+  });
 });
 
 describe("Abläufe per Klick (iPhone)", () => {

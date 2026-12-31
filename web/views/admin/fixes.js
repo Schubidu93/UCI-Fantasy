@@ -1,8 +1,9 @@
 // Admin → Korrekturen: Punkte, Kader, Karriereende/Sperre
 import { html, useState } from '../../vendor/preact-htm.js';
-import { Msg, q, rpc, sb, useAction, useLoad } from '../../lib.js';
+import { fmtDate, Msg, q, rpc, sb, today, useAction, useLoad } from '../../lib.js';
 import { pid, SPORT } from '../../sport/index.js';
 import { RiderPicker } from '../picker.js';
+import { INACTIVE_REASONS } from '../ui.js';
 
 export function Fixes({ c }) {
   return html`<div class="stack">
@@ -77,14 +78,28 @@ function RosterFix({ c }) {
 
 function Inactive({ c }) {
   const a = useAction();
+  const [f, setF] = useState({ reason: 'suspended', until: '', url: '' });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const owned = c.active.map((r) => c.riderMap[r.athlete_id]).filter(Boolean);
   return html`<section class="card stack">
     <h3>Karriereende / Sperre</h3>
-    <p class="muted small">Als inaktiv markierte ${SPORT.many} kann ihr Manager außer der Reihe sofort per ${SPORT.waiver} ersetzen.</p>
-    <ul class="list compact">${owned.filter((r) => r.inactive).map((r) => html`<li key=${pid(r)}><span>${r.name}</span>
+    <p class="muted small">Als inaktiv markierte ${SPORT.many} kann ihr Manager außer der Reihe sofort per ${SPORT.waiver} ersetzen.
+      Im Profil steht der Grund mit Quelle – bitte nur nach einer offiziellen Meldung (z. B. der Athletics Integrity Unit) eintragen.</p>
+    <ul class="list compact">${owned.filter((r) => r.inactive).map((r) => html`<li key=${pid(r)}><span>${r.name}
+      <span class="muted small"> · ${INACTIVE_REASONS[r.inactive_reason] || 'inaktiv'}${r.inactive_until ? ` bis ${fmtDate(r.inactive_until)}` : ''}</span></span>
       <button class="small" onClick=${() => a.run(async () => { await rpc('admin_mark_inactive', { p_league: c.league.id, p_rider: pid(r), p_inactive: false }); c.reload(); })}>Wieder aktiv</button></li>`)}</ul>
+    <div class="grid2 compact">
+      <label>Grund<select value=${f.reason} onChange=${set('reason')}>
+        ${Object.entries(INACTIVE_REASONS).map(([k, v]) => html`<option key=${k} value=${k}>${v}</option>`)}</select></label>
+      ${f.reason !== 'retired' && html`<label>Gesperrt bis (falls bekannt)<input type="date" min=${today()} value=${f.until} onInput=${set('until')} /></label>`}
+      <label class="span2">Quelle (Link)<input type="url" placeholder="https://…" value=${f.url} onInput=${set('url')} /></label>
+    </div>
     <${RiderPicker} people=${owned.filter((r) => !r.inactive)} limit=${6} action="Inaktiv setzen"
-      onPick=${(r) => a.run(async () => { await rpc('admin_mark_inactive', { p_league: c.league.id, p_rider: pid(r), p_inactive: true }); c.reload(); })} />
+      onPick=${(r) => a.run(async () => {
+        await rpc('admin_mark_inactive', { p_league: c.league.id, p_rider: pid(r), p_inactive: true, p_reason: f.reason,
+          p_until: f.reason !== 'retired' && f.until ? f.until : null, p_url: f.url.trim() || null });
+        setF({ reason: 'suspended', until: '', url: '' }); c.reload();
+      })} />
     <${Msg} msg=${a.msg} />
   </section>`;
 }

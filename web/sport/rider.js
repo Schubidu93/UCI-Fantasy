@@ -4,7 +4,7 @@ import { describeEvent } from './races.js';
 import { all, flag, fmtPts, Loading, q, sb, teamName } from '../lib.js';
 import { DraftActions } from '../views/draftactions.js';
 import { OwnerLine } from '../views/owner.js';
-import { StatTiles } from '../views/ui.js';
+import { InactiveNote, StatTiles } from '../views/ui.js';
 import { resultText } from './times.js';
 
 // Ergebnisse werden ab dieser Saison geladen; ältere Einzeldaten sind lückenhaft und werden nicht angezeigt
@@ -133,6 +133,7 @@ export function RiderModal() {
             teamName(r.team)].filter(Boolean).join(' · ')}</div>`}
           ${rankLine && html`<div class="small"><strong>${rankLine}</strong></div>`}
           ${r && y && html`<${StatTiles} items=${[[fmtPts(total), `Punkte ${y}`], [sr ? `${sr.season_rank}.` : '–', `Platz ${y}`]]} />`}
+          <${InactiveNote} r=${r} />
           ${r && L && html`<${OwnerLine} league=${L} athleteId=${r.id} onGo=${() => setSlug(null)} />`}
           ${r && L && html`<${DraftActions} league=${L} athleteId=${r.id} name=${r.name} />`}
         </div>

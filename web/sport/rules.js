@@ -106,7 +106,7 @@ export function Rules({ c }) {
           : 'Priorität: Tabellenletzter zuerst; reihum je ein Fahrer, dann wieder von vorn, solange Anträge gültig sind; vor dem ersten Spieltag umgekehrte Draft-Reihenfolge.'}</li>
         <li>Wird ein Antrag durch eine andere Änderung unmöglich (Wunsch-Fahrer vergeben, abzugebender Fahrer weg), endet er sofort – mit Push-Nachricht.</li>
         <li>${two ? 'In der Waiver-Runde Abgegebene sind ab der freien Phase wieder frei, in der freien Phase Abgegebene sofort.' : 'Abgegebene sind bis zum nächsten Stichtag gesperrt.'}</li>
-        <li>Fahrer mit Karriereende oder Sperre (vom Admin markiert) sind sofort ersetzbar; der Ersatz punktet ab sofort${lineup ? ' (aufgestellt ab dem nächsten Spieltag)' : ''}.</li>
+        <li>Fahrer mit Karriereende oder Sperre (vom Admin markiert, mit Grund und Quelle im Profil) sind sofort ersetzbar; der Ersatz punktet ab sofort${lineup ? ' (aufgestellt ab dem nächsten Spieltag)' : ''}.</li>
       </ul>
       <h4 class="rule-sub">Tausch</h4>
       <ul>
