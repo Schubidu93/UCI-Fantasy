@@ -21,7 +21,12 @@ select cancel_waiver((select id from c where n = 1));
 select is((select status from waiver_claims where id = (select id from c where n = 1)), 'cancelled', 'Eigener Antrag wird zurückgezogen');
 -- Sofort-Ersatz nur bei Karriereende/Sperre
 select throws_ok($$select submit_waiver(league(), rider(7), rider(2), 0, true)$$, 'P0001', 'Sofort-Ersatz nur für ' || _word('many') || ' mit Karriereende oder Sperre.', 'Sofort-Ersatz nur für inaktive Sportler');
-select admin_mark_inactive(league(), rider(2), true);
+select throws_ok($$select admin_mark_inactive(league(), rider(2), true)$$, 'P0001', 'Bitte angeben: Sperre, vorläufige Sperre oder Karriereende.', 'Inaktiv nur mit Grund');
+select throws_ok($$select admin_mark_inactive(league(), rider(2), true, 'suspended', null, 'javascript:alert(1)')$$, 'P0001',
+  'Die Quelle muss ein Link sein, der mit https:// beginnt.', 'Quelle nur als https-Link');
+select admin_mark_inactive(league(), rider(2), true, 'suspended', '2027-06-30', 'https://example.org/meldung');
+select is((select inactive_reason || ' ' || inactive_until || ' ' || inactive_url from athletes where id = rider(2)),
+  'suspended 2027-06-30 https://example.org/meldung', 'Grund, Ende und Quelle der Sperre gespeichert');
 select lives_ok($$select submit_waiver(league(), rider(7), rider(2), 0, true)$$, 'Inaktiver Sportler wird sofort ersetzt');
 select ok(exists (select 1 from roster_entries where manager_id = manager(1) and athlete_id = rider(7) and released_on is null)
       and not exists (select 1 from roster_entries where manager_id = manager(1) and athlete_id = rider(2) and released_on is null), 'Ersatz ist im Kader, inaktiver Sportler nicht mehr');

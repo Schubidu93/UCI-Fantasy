@@ -157,6 +157,7 @@ button.small { padding: 4px 10px; font-size: .85rem; }
 .note { padding: 8px 12px; border-radius: 8px; margin: 0; }
 .note.ok { background: var(--ok-soft); color: var(--ok); }
 .note.err { background: var(--err-soft); color: var(--err); }
+.note.warn { background: var(--surface-2); border-left: 3px solid var(--err); margin: 2px 0 10px; }
 .tag { display: inline-block; font-size: .75rem; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); }
 .tag.ok { background: var(--ok-soft); color: var(--ok); }
 .tag.warn { background: var(--warn-soft); color: var(--warn); }

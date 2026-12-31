@@ -40,10 +40,28 @@ begin
   perform _check_offers(p_league);
 end $$;
 
-create or replace function admin_mark_inactive(p_league uuid, p_rider text, p_inactive boolean) returns void
+-- Karriereende/Sperre: Grund, Ende der Sperre und Quelle (Link) stehen im Profil; der Manager kann den Sportler sofort ersetzen
+alter table athletes add column if not exists inactive_reason text;   -- 'suspended' | 'provisional' | 'retired'
+alter table athletes add column if not exists inactive_until date;    -- Sperre bis (nur Anzeige)
+alter table athletes add column if not exists inactive_url text;      -- Quelle, z. B. Meldung der Athletics Integrity Unit
+
+drop function if exists admin_mark_inactive(uuid, text, boolean);
+create or replace function admin_mark_inactive(p_league uuid, p_rider text, p_inactive boolean, p_reason text default null,
+                                               p_until date default null, p_url text default null) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   perform _require_admin(p_league);
-  update athletes set inactive = p_inactive where id = p_rider;
-  perform _log(p_league, 'mark_inactive', jsonb_build_object('rider', p_rider, 'inactive', p_inactive));
+  if p_inactive and coalesce(p_reason, '') not in ('suspended', 'provisional', 'retired') then
+    raise exception 'Bitte angeben: Sperre, vorläufige Sperre oder Karriereende.';
+  end if;
+  if p_url is not null and (p_url !~ '^https://[^\s]+$' or length(p_url) > 300) then
+    raise exception 'Die Quelle muss ein Link sein, der mit https:// beginnt.';
+  end if;
+  update athletes set inactive = p_inactive,
+         inactive_reason = case when p_inactive then p_reason end,
+         inactive_until = case when p_inactive and p_reason <> 'retired' then p_until end,
+         inactive_url = case when p_inactive then nullif(p_url, '') end
+   where id = p_rider;
+  if not found then raise exception '% nicht gefunden.', _word('one'); end if;
+  perform _log(p_league, 'mark_inactive', jsonb_build_object('rider', p_rider, 'inactive', p_inactive, 'reason', p_reason));
 end $$;

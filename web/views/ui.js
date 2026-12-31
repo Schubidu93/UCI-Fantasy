@@ -1,7 +1,7 @@
 // Gestaltungs-Bausteine für alle Seiten: Team-Kürzel mit Farbe, Medaillen, Auf-/Abstieg, Linien-Symbole, Ranglisten-Zeilen
 // Erwartet den Liga-Kontext c (managers, me). Ohne gewähltes Logo (managers.logo) entstehen Farbe und Kürzel aus dem Team.
 import { html, useState } from '../vendor/preact-htm.js';
-import { fmtPts } from '../lib.js';
+import { fmtDate, fmtPts } from '../lib.js';
 import { SPORT_LOGOS } from '../sport/logos.js';
 
 // gleiche Farbe je Team überall (Kürzel, Verlauf): Reihenfolge der Manager in der Liga
@@ -133,6 +133,13 @@ export function FilterBar({ search, chips, count, onReset, children }) {
 }
 
 /** Kennzahlen nebeneinander: [[Wert, Bezeichnung], …] */
+// Karriereende/Sperre im Profil (Admin → Korrekturen, admin_mark_inactive): Grund, Ende der Sperre, Quelle
+export const INACTIVE_REASONS = { suspended: 'Gesperrt', provisional: 'Vorläufig gesperrt', retired: 'Karriereende' };
+export const InactiveNote = ({ r }) => (r?.inactive ? html`<p class="note warn small">
+  <strong>${r.inactive_reason === 'retired' ? '🏁' : '🚫'} ${INACTIVE_REASONS[r.inactive_reason] || 'Nicht aktiv (Karriereende oder Sperre)'}${r.inactive_until ? ` bis ${fmtDate(r.inactive_until)}` : ''}</strong>
+  ${r.inactive_url && html` · <a href=${r.inactive_url} target="_blank" rel="noopener">Quelle ↗</a>`}
+  <br />Holt keine neuen Punkte; im Kader sofort ersetzbar.</p>` : '');
+
 export const StatTiles = ({ items }) => html`<div class="stat-tiles">${items.filter(Boolean).map(([v, l]) => html`<div key=${l}>
   <strong>${v}</strong><span>${l}</span></div>`)}</div>`;
 
