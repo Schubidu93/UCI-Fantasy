@@ -150,11 +150,11 @@ richtet `.claude/hooks/session-start.sh` Pakete und das Test-PostgreSQL ein.
 - Datenbank: `submit_feedback` → Tabellen `feedback`/`feedback_images`; startet sofort „Feedback senden“ (`feedback.yml`,
   `datasync/send_feedback.py`, SMTP-Secrets). Bilder werden nach dem Versand gelöscht.
 
-## Offene Punkte (Stand November 2026)
+## Offene Punkte (Stand Dezember 2026)
 
-- GitHub-Secret `GH_DISPATCH_TOKEN` muss vom Repo-Besitzer eingetragen werden (Fine-grained Token, nur dieses Repo,
-  „Actions: Read and write“, danach „Datenbank einrichten“ einmal starten). Ohne es starten Zeitplaner-Abläufe
-  (Ergebnisse 20 Uhr, Fahrerliste 6 Uhr, Push, Wochen-Zusammenfassung) nicht automatisch. Ablauf des Tokens nach ~1 Jahr.
-- Künftige Rennen sind vorläufig (`competitions.provisional`, aus dem Wettkampfverzeichnis; Geschlecht ohne Angabe per Name/Klasse
-  geschätzt), werden bei jedem Abruf neu gesetzt und durch DataRide ersetzt (gleiche Klasse, ±3 Tage).
-- Ideen für später: Startlisten (UCI liefert keine), Verletzungen/Pausen markieren, mehrere Admins pro Liga.
+- GitHub-Secret `GH_DISPATCH_TOKEN` (Zeitplaner startet Abläufe): eingetragen; läuft um den 6.11.2027 ab (Erinnerung ist geplant).
+- Künftige Rennen aus dem Wettkampfverzeichnis stehen intern als `competitions.provisional` (in der App ohne Etikett; Geschlecht
+  ohne Angabe per Name/Klasse geschätzt), werden bei jedem Abruf neu gesetzt und durch DataRide ersetzt (gleiche Klasse, ±3 Tage).
+  WM/EM: Termine je Wertung aus den Einzelrennen (`gender_dates`), sobald die UCI sie datiert.
+- Ideen für später: Startlisten (UCI liefert keine), Verletzungen/Pausen markieren, mehrere Admins pro Liga,
+  Prognose erwarteter Punkte (Elo je Renntyp, Simulation – Konzept im Chat vom 31.12.2026, zurückgestellt).

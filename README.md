@@ -81,9 +81,9 @@ einfrieren) erledigt die Datenbank selbst.
 - DataRide hat keine dokumentierte API; der Abruf nutzt die Abfragen der Website mit ehrlicher
   Kennung und Pausen zwischen den Abfragen. Künftige Rennen
   kommen zusätzlich aus dem UCI-Wettkampfverzeichnis (uci-competition.tech.uci.ch, öffentliche Schnittstelle der Website,
-  `datasync/uci_calendar.py`) und gelten als „vorläufig“, bis DataRide sie führt. Andere Quellen (z. B. ProCyclingStats)
+  `datasync/uci_calendar.py`) und werden intern als vorläufig geführt (`competitions.provisional`), bis DataRide sie führt. Andere Quellen (z. B. ProCyclingStats)
   werden nicht verwendet.
 - Fahrer stehen in `athletes` (ID `uci-<DataRide-ID>`), Rennen in `competitions` – dieselben Namen wie in Athletics Fantasy.
-- Ergebnisse werden ab der Saison 2025 gespeichert.
+- Ergebnisse werden ab der Saison 2023 gespeichert.
 - Live-Updates im Draft-Raum laufen über Supabase Realtime; fällt das aus, fragt die App alle 1,5 s nach.
 - Die Spielregeln stehen in der App unter *Mehr → Regeln* und passen sich den Liga-Einstellungen an.
