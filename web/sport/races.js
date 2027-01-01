@@ -39,7 +39,7 @@ export function Races({ c, sub, sub2 }) {
 }
 
 // Filter bleiben beim Zurückkehren aus einem Rennen erhalten
-// year 'auto': Ergebnisse = aktuelles Jahr, Kalender = alle Jahre
+// year 'auto': Ergebnisse = aktuelles Jahr (ohne Rennen darin: letztes Jahr mit Rennen), Kalender = alle Jahre
 const saved = { mode: 'results', group: 'top', country: '', month: '', term: '', year: 'auto', md: '' };
 const keep = (key, setter) => (v) => { saved[key] = v; setter(v); };
 
@@ -75,7 +75,7 @@ function RaceList({ c, races }) {
   const years = [...new Set(byMode.map((r) => (r.start_date || '').slice(0, 4)).filter(Boolean))].sort();
   if (mode === 'results') years.reverse();
   const wanted = yearSel === 'auto' ? (mode === 'results' ? heute.slice(0, 4) : '') : yearSel;
-  const year = years.includes(wanted) ? wanted : '';
+  const year = years.includes(wanted) ? wanted : (yearSel === 'auto' && mode === 'results' ? years[0] || '' : '');
   const months = year ? MONTHS.map((_, i) => String(i + 1).padStart(2, '0'))
     .filter((m) => byMode.some((r) => overlapsMonth(r, `${year}-${m}`))) : [];
   if (mode === 'results') months.reverse();
