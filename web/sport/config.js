@@ -1,10 +1,17 @@
 // Sportart Radsport: alles, worin sich UCI Fantasy von Athletics Fantasy unterscheidet (Begriffe,
 // Texte). Die Datenbank-Namen sind in beiden Apps gleich (athletes, athlete_id, competitions …).
 // Der übrige App-Code ist in beiden Apps gleich und liest diese Werte hier.
-// Reine Daten ohne Abhängigkeiten – auch von web/lib.js genutzt.
+// Den App-Namen nur im Feld "name" in web/manifest.webmanifest ändern.
+const manifest = document.querySelector('link[rel="manifest"]');
+const app = await fetch(manifest.href).then(r => r.json()).then(m => m.name).catch(() => document.title);
+document.title = app;
+document.querySelector('meta[name="apple-mobile-web-app-title"]').content = app;
 
 export const SPORT = {
-  app: 'UCI Fantasy', emoji: '🚴', source: 'UCI DataRide',
+  app, emoji: '🚴', source: 'UCI DataRide',
+  welcomeTitle: 'Dein Team.',
+  welcomeAccent: 'Deine Liga.',
+  welcomeText: 'Stell dein Team aus Radprofis zusammen und tritt gegen Freunde an. Die UCI-Punkte aus echten Rennen zählen für deine Liga.',
   // Begriffe in den gebrauchten Fällen: ein Fahrer, einen Fahrer, die Fahrer, den Fahrern (Dativ Plural), des Fahrers
   waiver: 'Waiver',                          // Anträge auf freie Fahrer (Athletics Fantasy: „Wechsel“); der Waiver, die Waiver
   one: 'Fahrer', oneAcc: 'Fahrer', many: 'Fahrer', manyDat: 'Fahrern', oneGen: 'Fahrers',

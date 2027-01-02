@@ -1,6 +1,5 @@
 {
   "name": "UCI Fantasy",
-  "short_name": "UCI Fantasy",
   "description": "Fantasy-Radsport mit echten UCI-Punkten",
   "start_url": "./",
   "scope": "./",

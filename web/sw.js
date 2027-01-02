@@ -4,13 +4,14 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('push', (event) => {
   let d = {};
-  try { d = event.data ? event.data.json() : {}; } catch { d = { title: 'UCI Fantasy', body: event.data?.text() }; }
-  event.waitUntil(self.registration.showNotification(d.title || 'UCI Fantasy', {
+  try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data?.text() }; }
+  const title = d.title || fetch('manifest.webmanifest').then(r => r.json()).then(m => m.name).catch(() => 'Fantasy-Radsport');
+  event.waitUntil(Promise.resolve(title).then(name => self.registration.showNotification(name, {
     body: d.body || '',
     icon: 'icon-192.png',
     badge: 'icon-192.png',
     data: { url: d.url || '' },
-  }));
+  })));
 });
 
 self.addEventListener('notificationclick', (event) => {

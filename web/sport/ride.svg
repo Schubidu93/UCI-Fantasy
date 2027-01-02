@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-600 0 2800 440" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <linearGradient id="ridge" x2="0" y2="1">
+      <stop stop-color="#7eb1ed"/><stop offset="1" stop-color="#d5e8ff"/>
+    </linearGradient>
+    <path id="pine" d="M0 0l-10 30 5-2-10 24 6-2-12 30h42L9 50l6 2L5 28l5 2Z"/>
+    <g id="wood">
+      <use href="#pine" transform="translate(0 18) scale(.8)"/>
+      <use href="#pine" x="21"/>
+      <use href="#pine" transform="translate(41 29) scale(.7)"/>
+      <use href="#pine" transform="translate(62 10) scale(.9)"/>
+    </g>
+    <g id="rider" stroke-linecap="round" stroke-linejoin="round">
+      <g fill="none" stroke="#091935" stroke-width="6">
+        <circle cx="0" cy="0" r="36"/><circle cx="112" cy="0" r="36"/>
+        <path d="M28-70h22m41 3h17q14 0 8 12l-6 3M39-70l19 73"/>
+      </g>
+      <path d="M0 0L42-57l55 1L58 3 0 0M94-67l18 67" stroke="currentColor" fill="none" stroke-width="5"/>
+      <path d="M53-74L49-36 37-6h15" stroke="#142344" fill="none" stroke-width="11"/>
+      <circle cx="58" cy="3" r="9" fill="#0b1830"/>
+      <path d="M58 3l17 14" stroke="#091935" stroke-width="4"/>
+      <path d="M70-52L82-39 72 12" stroke="#bd6747" stroke-width="13" fill="none"/>
+      <path d="M76-6L72 12" stroke="white" stroke-width="12"/>
+      <path d="M71 12l15 5" stroke="#0a1631" stroke-width="10"/>
+      <path d="M32-81Q31-63 56-55L69-43 83-61 57-85Z" fill="#091935"/>
+      <path d="M80-114l14-10 17 10-4 21-12-3-7-10Z" fill="#df8959"/>
+      <path d="M90-114l22 4-4 7-10-4Z" fill="#091935"/>
+      <path d="M78-117q12-23 32-8l7 12-29-2-5 5Z" fill="currentColor"/>
+      <path d="M86-121l12-5m-6 7 11-5" stroke="#0b2145" stroke-width="3"/>
+      <path d="M32-81Q42-101 70-111Q87-118 93-100L60-75Z" fill="currentColor"/>
+      <path d="M45-96l10 15" stroke="white" stroke-width="6"/>
+      <path d="M83-97L87-77 111-65" stroke="#e99661" stroke-width="11" fill="none"/>
+      <path d="M82-101L85-89" stroke="currentColor" stroke-width="17"/>
+      <path d="M109-66l6 3" stroke="#081b38" stroke-width="9"/>
+    </g>
+  </defs>
+  <path fill="#183f89" d="M-600 85L0 98V440H-600ZM1600 26L2200 96V440H1600Z"/>
+  <circle cx="971" cy="121" r="67" fill="#ffce55"/>
+  <path fill="url(#ridge)" d="M0 140L244 16 418 168 529 94 620 150 738 43 827 118 866 99 910 146 978 124 1022 153 1170 44 1310 130 1470 10 1600 70V440H0Z"/>
+  <path fill="#f3f9ff" d="M650 123l88-80 89 75-59-33 10 28-45-49-33 49 6-26ZM1082 109l88-65 73 45-61-20 12 23-26-29-44 42 13-27Z"/>
+  <path fill="#6096df" d="M0 70L207 127 323 108 480 201 571 158 781 252 931 198 994 207 1261 76 1443 143 1600 52V440H0Z"/>
+  <path fill="#346ac0" d="M0 98Q340 100 650 276L826 331 1110 194 1240 170 1600 26V440H0Z"/>
+  <g fill="#183f89">
+    <use href="#wood" transform="translate(482 185) scale(1.5)"/>
+    <use href="#wood" x="588" y="239"/>
+    <use href="#wood" transform="translate(1012 174) scale(.85)"/>
+    <use href="#wood" transform="translate(1080 114) scale(1.4)"/>
+    <path d="M0 100L452 250 800 355 1060 208 1600 90V440H0Z"/>
+  </g>
+  <g transform="translate(800 303) rotate(-8)">
+    <path fill="#0a214c" d="M-1500 0H1500V400H-1500Z"/>
+    <path fill="#f8faff" d="M-1500 0H1500V6H-1500Z"/>
+    <path stroke="#6886ad" stroke-width="5" stroke-dasharray="82 57" d="M-1500 43H1500"/>
+    <use href="#rider" transform="translate(-155 -32) scale(.94)" color="#ff6040"/>
+    <use href="#rider" transform="translate(30 -37) scale(1.08)" color="#ffcc25"/>
+  </g>
+</svg>

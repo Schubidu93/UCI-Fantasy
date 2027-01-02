@@ -1,9 +1,11 @@
 // Anmeldung per E-Mail-Link oder Passwort (Supabase Auth).
-import { html, useState } from '../vendor/preact-htm.js';
+import { html, useRef, useState } from '../vendor/preact-htm.js';
 import { Msg, sb, useAction } from '../lib.js';
 import { SPORT } from '../sport/index.js';
 
 export function Login() {
+  const dialog = useRef(null);
+  const invited = !!sessionStorage.getItem('joinAfterLogin');
   const [mode, setMode] = useState('login');   // login | signup | magic
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -31,12 +33,39 @@ export function Login() {
     });
   };
 
-  return html`<main class="wrap narrow">
-    <div class="brand"><img src="logo.svg" alt="" class="logo-img" /> ${SPORT.app}</div>
-    <div class="card">
-      <div class="seg" role="tablist">
-        ${[['login', 'Anmelden'], ['signup', 'Registrieren'], ['magic', 'Magic Link']].map(([k, l]) =>
-          html`<button type="button" class=${mode === k ? 'active' : ''} onClick=${() => { setMode(k); a.setMsg(null); }}>${l}</button>`)}
+  const open = (next) => {
+    setMode(next);
+    a.setMsg(null);
+    if (!dialog.current.open) dialog.current.showModal();
+  };
+
+  if (location.hash === '#/impressum' || location.hash === '#/agb') {
+    const legal = location.hash === '#/impressum';
+    return html`<main class="welcome legal-page">
+      <header><a class="brand" href="#/"><img src="logo.svg" alt="" class="logo-img" /> ${SPORT.app}</a><a href="#/">Zur Startseite</a></header>
+      <article class="card legal-card"><h1>${legal ? 'Impressum' : 'AGB'}</h1>
+        <p>Diese Angaben müssen vor dem öffentlichen Start ergänzt werden.</p>
+        <p class="muted">${legal ? 'Betreiber, ladungsfähige Anschrift und Kontaktmöglichkeit eintragen.' : 'Verbindliche Nutzungsbedingungen für Liga, Draft, Transfers und Wertung eintragen.'}</p>
+      </article>
+    </main>`;
+  }
+
+  return html`<main class="landing"><div class="welcome">
+    <header>
+      <div class="brand"><img src="logo.svg" alt="" class="logo-img" /> ${SPORT.app}</div>
+      <button class="ghost" onClick=${() => open('login')}>Anmelden</button>
+    </header>
+    <section>
+      <h1>${SPORT.welcomeTitle}<br /><span>${SPORT.welcomeAccent}</span></h1>
+      <p>${invited ? 'Du wurdest in eine Liga eingeladen. Melde dich an oder erstelle ein Konto, um beizutreten.' : SPORT.welcomeText}</p>
+      <button class="primary" onClick=${() => open('signup')}>Registrieren
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+      </button>
+    </section>
+    <dialog ref=${dialog} aria-labelledby="auth-title">
+      <div class="row between">
+        <h2 id="auth-title">${mode === 'signup' ? 'Registrieren' : mode === 'magic' ? 'Magic Link' : 'Anmelden'}</h2>
+        <button class="ghost" aria-label="Schließen" onClick=${() => dialog.current.close()}>×</button>
       </div>
       <button type="button" class="google" disabled=${a.busy}
         onClick=${() => a.run(async () => {
@@ -56,7 +85,26 @@ export function Login() {
         </button>
         <${Msg} msg=${a.msg} />
       </form>
+      <div class="auth-options">
+        ${mode === 'login' && html`<button onClick=${() => open('magic')}>Ohne Passwort per Magic Link</button>`}
+        <button onClick=${() => open(mode === 'login' ? 'signup' : 'login')}>
+          ${mode === 'login' ? 'Neues Konto erstellen' : 'Zur Anmeldung'}
+        </button>
+      </div>
+    </dialog>
     </div>
-    <p class="muted small center">Mit einem Einladungslink kommst du nach der Anmeldung direkt in die Liga.</p>
+    <section class="welcome-details" aria-labelledby="unique-title">
+      <h2 id="unique-title">Jeder Profi fährt<br /><span>für genau ein Team.</span></h2>
+      <p>Ihr wollt beide denselben Sprinter? Wer ihn im Draft holt, hat ihn in eurer Liga exklusiv. Brauchst du vor der Tour noch einen Kletterer, kannst du einen freien Fahrer verpflichten oder einen Tausch anbieten.</p>
+    </section>
+    <section class="welcome-details welcome-guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">So spielt <span>ihr.</span></h2>
+      <ol class="welcome-steps">
+        <li><h3>Liga gründen</h3><p>Lade Freunde ein oder tritt per Link bei. Ihr legt fest, welche Rennen zu euren Spieltagen gehören.</p></li>
+        <li><h3>Team aufbauen</h3><p>Beim Draft wählt ihr reihum eure Profis aus oder bietet bei einer Auktion um die Wette.</p></li>
+        <li><h3>Punkte sammeln</h3><p>Die UCI-Punkte aus den Rennen zählen für eure Tabelle. Je nach Liga punktet dein ganzer Kader oder deine Aufstellung.</p></li>
+      </ol>
+    </section>
+    <footer class="welcome-footer"><nav aria-label="Rechtliches"><a href="#/impressum">Impressum</a><a href="#/agb">AGB</a></nav></footer>
   </main>`;
 }

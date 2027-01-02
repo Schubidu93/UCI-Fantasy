@@ -1,5 +1,6 @@
 // Spielregeln – allgemeine Regeln plus die Einstellungen der aktuellen Liga
 import { html } from '../vendor/preact-htm.js';
+import { SPORT } from './config.js';
 import { draftCosts, fmtDate } from '../lib.js';
 
 const DRAFT = {
@@ -17,7 +18,7 @@ export function Rules({ c }) {
   const row = (k, v) => html`<tr><td>${k}</td><td>${v}</td></tr>`;
   return html`<div class="stack rules">
     <section class="card">
-      <h2>So funktioniert UCI Fantasy</h2>
+      <h2>So funktioniert ${SPORT.app}</h2>
       <ol class="rule-steps">
         <li><strong>Team draften:</strong> ${l.roster_size} Radprofis pro Manager.</li>
         ${lineup ? html`<li><strong>Aufstellen:</strong> vor jedem Spieltag ${l.lineup_size} der ${l.roster_size} Fahrer.</li>` : html`<li><strong>Alle zählen:</strong> jeder Fahrer im Kader punktet.</li>`}
